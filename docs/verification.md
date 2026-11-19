@@ -1404,6 +1404,12 @@ definen `APP_STORE` para el código C y Swift compartido.
   `files.user-selected.read-only`, `files.bookmarks.app-scope`, `network.client`,
   `content-filter-provider`, `system-extension.install`, app group). El filtro mantiene
   `content-filter-provider`, sandbox y app group.
+- El filtro **no** lleva `com.apple.security.network.server`: solo escucha XPC
+  (`NSXPCListener(machServiceName:)`), no TCP/UDP. El entitlement no se declara en ningún
+  `.entitlements`; lo sintetiza Xcode desde `ENABLE_INCOMING_NETWORK_CONNECTIONS` en el target
+  `KancerberoFilter`, que debe quedarse en `NO` en sus tres configuraciones. App Review rechaza
+  la app si reaparece (`network.server` sin funcionalidad entrante). `ENABLE_OUTGOING_NETWORK_CONNECTIONS`
+  sigue en `YES` para conservar `network.client`.
 - `Config/KancerberoAppStore.xcconfig` y `Config/AppStore.xcconfig`: firma automática (Apple
   Development al compilar; Apple Distribution y perfiles Mac Team Store al exportar). El daemon no
   forma parte de la variante. El filtro usa las mismas versiones que la app en `AppStore`.
@@ -1427,7 +1433,9 @@ App Store Connect > Validate App (firma automática). Comprobar el paquete:
 
 ```bash
 APP="build/AppStore/KancerberoAppStore.xcarchive/Products/Applications/KancerberoAppStore.app"
-codesign -d --entitlements :- "$APP" | plutil -p -   # app-sandbox = true
+EXT="$APP/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension"
+codesign -d --entitlements :- "$APP" | plutil -p -   # app-sandbox = true, network.client = true
+codesign -d --entitlements :- "$EXT" | plutil -p -   # sandbox y client; SIN network.server
 security cms -D -i "$APP/Contents/embedded.provisionprofile" | plutil -extract Name raw -
 find "$APP" \( -name Sparkle.framework -o -path "*LaunchDaemons*" \)   # debe estar vacío
 codesign -dvv "$APP" 2>&1 | grep Authority                             # Apple Distribution
@@ -1489,6 +1497,12 @@ runtime y timestamp; que la app no lleva `get-task-allow`; que ambas firmas llev
 `com.apple.developer.system-extension.install`); y que app y extensión tienen
 `Contents/embedded.provisionprofile`. `spctl -a -vvv -t exec` debe aceptar la app como
 `Notarized Developer ID`.
+
+La extensión tampoco debe llevar `com.apple.security.network.server`: su canal con la app es XPC
+(`NSXPCListener(machServiceName:)` en `Sources/KancerberoFilter/FilterCore.swift`), no TCP/UDP.
+No se declara en el `.entitlements`; lo sintetiza Xcode desde
+`ENABLE_INCOMING_NETWORK_CONNECTIONS` en el target `KancerberoFilter`, que se mantiene en `NO`
+para no reintroducirlo en el build Mac App Store.
 
 ### Problemas conocidos: sysextd rechaza la activación
 
