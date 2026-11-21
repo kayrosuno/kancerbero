@@ -108,10 +108,6 @@ struct NetworkingView: View {
                     activityColumn
                     traffic
                         .frame(minWidth: 260, maxWidth: .infinity)
-                    DNSProxyCard(onOpenDNS: {
-                        withAnimation(pillAnimation) { tab = .dns }
-                    })
-                    .frame(width: 170)
                 }
                 .frame(height: KBTheme.cardStripHeight)
                 .transition(.opacity)

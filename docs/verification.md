@@ -1681,9 +1681,8 @@ hacer falta reiniciar (ver «Actualizar la extensión» del filtro).
 
 ### Activación independiente
 
-1. Con el **filtro de contenido apagado**, pulsar **Enable** en la card **DNS
-   queries** o en la pestaña **DNS**.
-2. Aprobar la extensión si macOS lo pide; la card pasa por
+1. Con el **filtro de contenido apagado**, pulsar **Enable** en la pestaña **DNS**.
+2. Aprobar la extensión si macOS lo pide; la pestaña pasa por
    *Approval required* → *Activating…* → *Capturing*.
 3. `launchctl print system/uno.kayros.kancerbero.filter` debe mostrar el job y
    `log stream --predicate 'subsystem == "uno.kayros.kancerbero.filter"'` los
@@ -1711,8 +1710,9 @@ Comprobar en la pestaña **DNS**:
 - Respuestas A/AAAA/CNAME/PTR/SRV coherentes con `dig +short`.
 - UDP y TCP (las de `dig +tcp`).
 - Búsqueda, selección y orden; la selección se conserva al cambiar de pestaña.
-- La card muestra consultas, q/min, dominios únicos, fallos y las últimas
-  consultas; **Details** abre la pestaña.
+- La barra de la pestaña, junto al filtro, muestra en una línea el estado de captura y los
+  contadores de consultas, q/min, dominios únicos y fallos; al buscar, el contexto indica
+  «N of M queries».
 
 Atribución: `dig` y `nslookup` aparecen con su propio PID y ruta; las consultas
 del resolvedor del sistema pueden aparecer como `mDNSResponder`, que es
@@ -1726,12 +1726,12 @@ log stream --predicate 'subsystem == "uno.kayros.kancerbero.filter"' --info --de
 ```
 
 - Una consulta del cliente debe producir un reenvío del provider al resolver,
-  sin cadena creciente ni duplicados en la card.
+  sin cadena creciente ni duplicados en la pestaña.
 - Un paquete DNS malformado (por ejemplo, truncado) debe reenviarse igualmente:
   la captura nunca precede al reenvío.
 - Los logs no deben contener nombres de dominio ni rutas de proceso, solo
   contadores, tipo, transporte y rcode.
-- Desactivar DNS en la card/pestaña con `dig` en marcha: `scutil --dns` vuelve al
+- Desactivar DNS en la pestaña con `dig` en marcha: `scutil --dns` vuelve al
   estado normal y `dig` sigue resolviendo. La tabla conserva la última captura
   con un banner de estado.
 - Desconectar la red y consultar: la fila queda `timeout`/`failed`; al
@@ -1742,11 +1742,11 @@ log stream --predicate 'subsystem == "uno.kayros.kancerbero.filter"' --info --de
 ### Otras apps y DoH
 
 - Activar otro DNS proxy (p. ej. otra herramienta): nuestro
-  `NEDNSProxyManager.isEnabled` pasa a `false` y la card se refresca a *Off*
+  `NEDNSProxyManager.isEnabled` pasa a `false` y la pestaña se refresca a *Off*
   mediante `NEDNSProxyConfigurationDidChange`.
 - Activar el nuestro desactiva el de la otra app; solo puede haber uno.
-- Una app con DNS over HTTPS no genera flujos al puerto 53 y no aparece. La card
-  y la pestaña lo indican.
+- Una app con DNS over HTTPS no genera flujos al puerto 53 y no aparece. La
+  pestaña lo indica.
 
 ### Captura visual
 
@@ -1762,9 +1762,9 @@ $K --screenshot /tmp/kb-dns-min.png --section networking --tab dns \
 
 Para una captura poblada, usar el build Release instalado con DNS activo,
 ejecutar varios `dig` y lanzar la captura con delay suficiente. A 1340×700 las
-cuatro cards caben en una fila en el orden Statistics → Activity/Protocols →
-Traffic → DNS; comprobar que la leyenda de Traffic no se recorta y que la card
-DNS compacta mide 170 pt y mantiene sus cuatro contadores y botones.
+tres cards caben en una fila en el orden Statistics → Activity/Protocols →
+Traffic; comprobar que la leyenda de Traffic no se recorta y que la pestaña DNS
+muestra estado y contadores en una sola línea junto al filtro.
 `--cards-collapsed` oculta la franja y la pestaña DNS sigue accesible.
 
 ## Rendimiento

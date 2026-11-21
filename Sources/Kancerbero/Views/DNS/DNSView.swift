@@ -3,8 +3,8 @@ import SwiftUI
 import KancerberoFilterContract
 
 /// Full DNS capture tab: every query and response observed by the DNS proxy,
-/// with search, selection and per-column sorting. The card in the Networking
-/// strip is the summary.
+/// with search, selection and per-column sorting. The toolbar shows the
+/// capture state and counters next to the filter.
 struct DNSView: View {
     @Environment(FilterModel.self) private var filter
     @Environment(UIState.self) private var ui
@@ -74,10 +74,12 @@ struct DNSView: View {
                 .frame(width: 240)
                 .help("Filter by domain, process, path, type, answer, rcode or resolver")
 
+            summary
+
             Spacer()
 
-            if !filter.dnsQueries.isEmpty {
-                Text(contextLabel)
+            if rows.count != filter.dnsQueries.count {
+                Text("\(rows.count) of \(filter.dnsQueries.count) queries")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -106,14 +108,47 @@ struct DNSView: View {
         }
     }
 
-    private var contextLabel: String {
-        let total = filter.dnsQueries.count
-        let shown = rows.count
-        let domains = filter.dnsUniqueDomains
-        if shown != total {
-            return "\(shown) of \(total) queries · \(domains) domains"
+    // MARK: - Summary
+
+    private var summary: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { context in
+            HStack(spacing: 10) {
+                HStack(spacing: 5) {
+                    LiveDot(isLive: filter.dns.isCapturing && filter.isConnected)
+                        .accessibilityHidden(true)
+                    Text(shortStateLabel)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .help(note)
+                }
+
+                summaryMetric("Queries",
+                              KBFormat.compactCount(filter.dnsQueries.count))
+                summaryMetric("Per min",
+                              "\(filter.dnsQueriesLastMinute(at: context.date))")
+                summaryMetric("Domains",
+                              KBFormat.compactCount(filter.dnsUniqueDomains))
+                summaryMetric("Failures",
+                              "\(filter.dnsFailures)",
+                              tint: filter.dnsFailures > 0 ? .orange : nil)
+            }
+            .accessibilityElement(children: .combine)
         }
-        return "\(total) queries · \(domains) domains"
+    }
+
+    private func summaryMetric(_ label: String, _ value: String,
+                               tint: Color? = nil) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(tint ?? .primary)
+        }
+        .lineLimit(1)
     }
 
     // MARK: - Table
@@ -222,6 +257,41 @@ struct DNSView: View {
         var lines = ["PID \(record.pid)"]
         if !record.executablePath.isEmpty { lines.append(record.executablePath) }
         return lines.joined(separator: "\n")
+    }
+
+    // MARK: - State labels
+
+    private var shortStateLabel: String {
+        switch filter.dns.state {
+        case .unsupported: return "Unavailable"
+        case .notInstalled: return "Waiting"
+        case .requiresApproval: return "Approve"
+        case .activating: return "Activating"
+        case .disabled: return "Off"
+        case .enabled: return "Capturing"
+        case .failed: return "Error"
+        }
+    }
+
+    private var note: String {
+        switch filter.dns.state {
+        case .unsupported:
+            return "DNS capture needs the network extension entitlement."
+        case .disabled:
+            return "DNS capture is off. Queries are kept in memory only; DNS over HTTPS is not visible."
+        case .requiresApproval:
+            return "Approve the extension in Login Items & Extensions."
+        case .activating:
+            return "Activating the network extension…"
+        case .notInstalled:
+            return filter.extensionNeedsUpdate
+                ? "The running extension is an older build."
+                : "Waiting for the extension."
+        case .failed(let message):
+            return message
+        case .enabled:
+            return "Capturing DNS queries. Session only; DNS over HTTPS is not visible."
+        }
     }
 
     // MARK: - States

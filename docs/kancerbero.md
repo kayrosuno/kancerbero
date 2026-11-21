@@ -87,9 +87,8 @@ El detalle de binarios, permisos, instalación y librerías está en
   `GB`). El selector de **Interval** ajusta la cadencia real de Networking y CPU; con el daemon
   conectado reenvía la suscripción y en local despierta el bucle de polling. Al cambiarlo, los
   historiales se reinician para que el eje temporal del gráfico coincida con la nueva cadencia.
-- **DNS** — card compacta **DNS** al final de la franja y sub-pestaña **DNS**. La card, de 170 pt,
-  muestra el estado de captura y cuatro contadores (consultas totales, q/min, dominios únicos y
-  fallos); **Details** abre la pestaña, donde está la tabla completa. La captura se activa con
+- **DNS** — sub-pestaña **DNS**; la barra del filtro reúne, junto a la búsqueda, el estado de
+  captura y cuatro contadores (consultas totales, q/min, dominios únicos y fallos). La captura se activa con
   `NEDNSProxyManager` de forma independiente
   del filtro de contenido: la extensión reenvía cada consulta a su resolver original y observa la
   respuesta. La tabla muestra Time, Process, Domain, Type, Answer, Latency, RCode y Resolver, con
