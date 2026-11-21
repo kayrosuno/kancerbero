@@ -1756,9 +1756,10 @@ $K --screenshot /tmp/kb-dns-min.png --section networking --tab dns \
 
 Para una captura poblada, usar el build Release instalado con DNS activo,
 ejecutar varios `dig` y lanzar la captura con delay suficiente. A 1340×700 las
-cuatro cards caben en una fila; comprobar que la leyenda de Traffic no se
-recorta (la card DNS mide 240 pt). `--cards-collapsed` oculta la franja y la
-pestaña DNS sigue accesible.
+cuatro cards caben en una fila en el orden Statistics → Activity/Protocols →
+Traffic → DNS; comprobar que la leyenda de Traffic no se recorta y que la card
+DNS compacta mide 170 pt y mantiene sus cuatro contadores y botones.
+`--cards-collapsed` oculta la franja y la pestaña DNS sigue accesible.
 
 ## Rendimiento
 

@@ -805,8 +805,9 @@
   empuja en `FilterPush.dns` (máximo 64 por flush) con `removedDNS`; el snapshot inicial incluye
   `dnsQueries`. `FilterStatus` añade `dnsProxyRunning` y `dnsLastError`. Los campos son opcionales
   y no se sube el schema, así que app y extensión de versiones distintas siguen conectando.
-- UI: card **DNS queries** en la franja de Networking (240 pt; captura, 2×2 contadores y las
-  últimas consultas) y sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla Time/Process/Domain/
+- UI: card compacta **DNS** al final de la franja de Networking (170 pt; estado y 2×2
+  contadores, sin lista de consultas) y sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla
+  Time/Process/Domain/
   Type/Answer/Latency/RCode/Resolver, búsqueda, selección y orden, estados de captura y aviso de
   build antiguo. La card y la pestaña muestran la última captura aunque el proxy esté apagado.
 - Entitlements: `dns-proxy-systemextension` (Release) o `dns-proxy` (Debug/App Store) en app y

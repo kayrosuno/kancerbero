@@ -1,8 +1,7 @@
 import SwiftUI
-import KancerberoFilterContract
 
-/// Fourth card of the Networking strip: DNS capture state, a small summary and
-/// the most recent queries. The full table lives in the DNS tab.
+/// Compact DNS summary at the end of the Networking strip: capture state and
+/// the four counters. Recent queries and the full table live in the DNS tab.
 struct DNSProxyCard: View {
     let onOpenDNS: () -> Void
 
@@ -13,16 +12,12 @@ struct DNSProxyCard: View {
     private var tint: Color { KBTheme.dnsTint }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             header
             TimelineView(.periodic(from: .now, by: 5)) { context in
                 metrics(now: context.date)
             }
-            Rectangle()
-                .fill(.quaternary.opacity(0.5))
-                .frame(height: 1)
-            recentQueries
-            Spacer(minLength: 2)
+            Spacer(minLength: 4)
             footer
         }
         .padding(10)
@@ -73,7 +68,7 @@ struct DNSProxyCard: View {
                 }
                 .accessibilityHidden(true)
 
-            Text("DNS queries")
+            Text("DNS")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -82,15 +77,18 @@ struct DNSProxyCard: View {
 
             LiveDot(isLive: filter.dns.isCapturing && filter.isConnected)
                 .accessibilityHidden(true)
-            Text(stateLabel)
+
+            Text(shortStateLabel)
                 .font(.system(size: 8, weight: .medium))
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .help(note)
         }
         .frame(height: 18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("DNS queries")
-        .accessibilityValue(stateLabel)
+        .accessibilityValue(note)
     }
 
     // MARK: - Metrics
@@ -99,7 +97,7 @@ struct DNSProxyCard: View {
         VStack(spacing: 4) {
             HStack(spacing: 8) {
                 metric("Queries", value: KBFormat.compactCount(filter.dnsQueries.count))
-                metric("Per minute", value: "\(filter.dnsQueriesLastMinute(at: now))")
+                metric("Per min", value: "\(filter.dnsQueriesLastMinute(at: now))")
             }
             HStack(spacing: 8) {
                 metric("Domains", value: KBFormat.compactCount(filter.dnsUniqueDomains))
@@ -121,6 +119,7 @@ struct DNSProxyCard: View {
                 .font(.system(size: 8.5, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -128,83 +127,10 @@ struct DNSProxyCard: View {
         .accessibilityValue(value)
     }
 
-    // MARK: - Recent queries
-
-    private var recentQueries: some View {
-        let rows = filter.recentDNSQueries(limit: 3)
-        return VStack(alignment: .leading, spacing: 2) {
-            if rows.isEmpty {
-                Text(emptyMessage)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 6)
-            } else {
-                ForEach(rows) { record in
-                    row(record)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func row(_ record: DNSQueryRecord) -> some View {
-        HStack(spacing: 4) {
-            Text(record.processName)
-                .font(.system(size: 8))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-                .frame(width: 58, alignment: .leading)
-            Text(record.normalizedName)
-                .font(.system(size: 9))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-            Spacer(minLength: 2)
-            Text(record.type)
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(tint)
-            Text(record.latencyText)
-                .font(.system(size: 8, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(record.isFailure ? .orange : .secondary)
-                .frame(width: 34, alignment: .trailing)
-        }
-        .help(help(record))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(record.normalizedName), \(record.type), \(record.processName)")
-        .accessibilityValue("\(record.status.rawValue), \(record.latencyText)")
-    }
-
-    private func help(_ record: DNSQueryRecord) -> String {
-        var lines = ["\(record.normalizedName) \(record.type) · \(record.transportLabel)"]
-        lines.append("Process: \(record.processName) (PID \(record.pid))")
-        if !record.executablePath.isEmpty {
-            lines.append(record.executablePath)
-        }
-        if let resolver = record.resolver {
-            lines.append("Resolver: \(resolver.display)")
-        }
-        lines.append("Answer: \(record.answerHelp)")
-        lines.append("RCode: \(record.rcodeText)")
-        return lines.joined(separator: "\n")
-    }
-
     // MARK: - Footer
 
     private var footer: some View {
         HStack(spacing: 6) {
-            Text(note)
-                .font(.system(size: 7.5))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .layoutPriority(0)
-                .help(note)
-
-            Spacer(minLength: 2)
-
             if let title = actionTitle {
                 Button(title, action: performAction)
                     .buttonStyle(.borderless)
@@ -212,6 +138,8 @@ struct DNSProxyCard: View {
                     .font(.system(size: 9, weight: .medium))
                     .tint(tint)
             }
+
+            Spacer(minLength: 0)
 
             Button("Details", action: onOpenDNS)
                 .buttonStyle(.borderless)
@@ -221,12 +149,26 @@ struct DNSProxyCard: View {
         }
     }
 
+    // MARK: - State
+
+    private var shortStateLabel: String {
+        switch filter.dns.state {
+        case .unsupported: return "Unavailable"
+        case .notInstalled: return "Waiting"
+        case .requiresApproval: return "Approve"
+        case .activating: return "Activating"
+        case .disabled: return "Off"
+        case .enabled: return "Capturing"
+        case .failed: return "Error"
+        }
+    }
+
     private var note: String {
         switch filter.dns.state {
         case .unsupported:
             return "DNS capture needs the network extension entitlement."
         case .disabled:
-            return "Session only · DNS over HTTPS is not visible."
+            return "DNS capture is off. Queries are kept in memory only; DNS over HTTPS is not visible."
         case .requiresApproval:
             return "Approve the extension in Login Items & Extensions."
         case .activating:
@@ -238,12 +180,8 @@ struct DNSProxyCard: View {
         case .failed(let message):
             return message
         case .enabled:
-            return "Session only · DNS over HTTPS is not visible."
+            return "Capturing DNS queries. Session only; DNS over HTTPS is not visible."
         }
-    }
-
-    private var stateLabel: String {
-        filter.dns.state.title
     }
 
     private var actionTitle: String? {
@@ -253,7 +191,7 @@ struct DNSProxyCard: View {
         case .disabled, .notInstalled:
             return "Enable"
         case .requiresApproval:
-            return "How to approve"
+            return "Approve"
         case .enabled:
             return "Turn Off"
         case .failed:
@@ -273,23 +211,6 @@ struct DNSProxyCard: View {
             Task { await filter.retryDNSConnection() }
         case .unsupported, .activating:
             break
-        }
-    }
-
-    private var emptyMessage: String {
-        switch filter.dns.state {
-        case .disabled:
-            return "Enable DNS capture to see queries."
-        case .unsupported:
-            return "This build cannot capture DNS."
-        case .requiresApproval, .activating:
-            return "Waiting for approval."
-        case .notInstalled:
-            return "Waiting for the extension."
-        case .failed:
-            return "DNS capture is not running."
-        case .enabled:
-            return "Waiting for DNS traffic."
         }
     }
 }
