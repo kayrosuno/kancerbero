@@ -300,11 +300,10 @@ embebidos), y la relanza.
   (launchctl mata el job); `KeepAlive.SuccessfulExit=false` hace que launchd lo relance desde el
   bundle nuevo. Si el stop falla, cae a `repairDaemonService()` y muestra el estado en **System
   status**. Una build de la app que no cambia el daemon no lo reinicia.
-- **Identidad del servicio**: desde esta versión el daemon usa
-  `uno.kayros.kancerbero.daemon.service` (antes `.v2`). En la primera ejecución tras actualizar, la
-  app desregistra una vez el servicio antiguo con el plist legado incrustado; como la identidad
-  cambia, macOS pide aprobar de nuevo el background item en Login Items. El plist legado y su
-  código de limpieza se retiran tras un ciclo de release.
+- **Identidad del servicio**: el daemon usa `uno.kayros.kancerbero.daemon.service` y el plist
+  `uno.kayros.kancerbero.daemon.service.plist`. El binario vive en `Contents/MacOS` y el plist en
+  `Contents/Library/LaunchDaemons`. Si el layout cambia, la app re-registra una vez tras actualizar
+  y macOS puede pedir aprobar de nuevo el background item en Login Items.
 - **System extension**: el `CFBundleVersion` del filtro solo cambia cuando cambia el componente.
   Al arrancar, `FilterModel.start()` llama `ensureInstalled()` si el filtro está habilitado;
   sysextd recibe una activation request `.replace` y staged la versión nueva. Si macOS responde

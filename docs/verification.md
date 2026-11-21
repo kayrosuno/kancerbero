@@ -1342,9 +1342,8 @@ open /Applications/Kancerbero.app
   `codesign -dvvv .../KancerberoDaemon` debe mostrar `Identifier=uno.kayros.kancerbero` (el mismo
   que la app) y `codesign -d --entitlements - --xml` un diccionario vacío. Si launchd lo mata,
   el log del kernel muestra `AMFI: Launch Constraint Violation ... c[5]p[1]m[1]e[0]` y Login
-  Items sigue diciendo “enabled”. Un registro BTM antiguo que no coincide no se arregla
-  re-registrando el mismo label: `sudo sfltool resetbtm` + reinicio es el último recurso. La
-  identidad actual `...daemon.service` es nueva y no arrastra constraints del label histórico.
+  Items sigue diciendo “enabled”. Un registro BTM que no resuelve el contenedor no se arregla
+  re-registrando el mismo label: `sudo sfltool resetbtm` + reinicio es el último recurso.
 - La app registra el servicio sola al arrancar si está en `/Applications` y el usuario no lo ha
   desactivado; un cambio de ejecutable/plist la re-registra una vez por ejecución. System status
   muestra el proceso real (`Daemon process`), su PID y el último error de conexión.
@@ -1353,17 +1352,24 @@ open /Applications/Kancerbero.app
 - Sin notarización, Gatekeeper marca la app como “Unnotarized Developer ID” y el registro del
   daemon no es fiable; completar `notarytool store-credentials` + `scripts/notarize.sh`.
 
-### Migración `.v2` → `.service`
+### BTM y LaunchServices
 
-1. Con la build anterior instalada y el servicio `.v2` aprobado:
-   `launchctl print system/uno.kayros.kancerbero.daemon.v2` debe mostrar el job.
-2. Instalar la build nueva notarizada, abrirla y aprobar el nuevo item en Login Items.
-3. Comprobar:
-   - `.v2` ya no existe; `launchctl print system/uno.kayros.kancerbero.daemon.service` está running;
-   - hay un solo proceso `KancerberoDaemon`;
-   - `defaults read uno.kayros.kancerbero daemon.legacyV2CleanupDone` vale `1`;
-   - la app muestra “Daemon connected” y XPC privilegiado funciona.
-4. Reabrir la app: el cleanup no se repite y `.v2` no reaparece.
+- `sudo sfltool dumpbtm | grep -i -B5 -A15 kancerbero`: el ítem
+  `16.uno.kayros.kancerbero.daemon.service` debe tener `LaunchServices registered: true` y un
+  contenedor; si aparece `fullPath is nil` o `no container item`, ejecutar
+  `sudo sfltool resetbtm` + reinicio.
+- Listar los registros del bundle y desregistrar rutas inexistentes:
+
+  ```bash
+  LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  "$LSREGISTER" -dump | grep -c 'identifier: uno.kayros.kancerbero'
+  "$LSREGISTER" -u <ruta>
+  ```
+
+  No debe devolver decenas de entradas; no usar `-kill -r ...` salvo último recurso.
+- En el bundle solo debe existir
+  `Contents/Library/LaunchDaemons/uno.kayros.kancerbero.daemon.service.plist`; el ejecutable debe
+  estar en `Contents/MacOS/KancerberoDaemon`.
 
 ### Verificación visual de la ventana
 
@@ -1948,7 +1954,7 @@ gh release download v<build> --repo kayrosuno/kancerbero
 | Offline | Desconectar red y pulsar Check | Error controlado |
 | App fuera de /Applications | Copiar a ~/Applications | Aviso; no se permite instalar |
 | Daemon viejo | Instalar versión anterior y actualizar | El PID del daemon cambia; hello reporta la versión/build nuevos |
-| Cambio de identidad del daemon | Actualizar desde una build con `.v2` aprobado | `.v2` desaparece; `.service` pide aprobación; tras aprobar, un solo daemon y XPC OK |
+| Cambio de layout del daemon | Actualizar desde una build con el binario en `Contents/Library/LaunchDaemons` | La app re-registra una vez; tras aprobar, `launchctl print` muestra `Contents/MacOS/KancerberoDaemon` |
 | Stop del daemon falla | Daemon sin `daemonAction` | Fallback a `repairDaemonService`; aviso, sin bucle |
 | Schema incompatible | Cambiar `KBVersion.schema` en una build de prueba | El handshake falla y se reinicia el daemon |
 | Filtro reemplazado | Actualizar con el filtro activo | `systemextensionsctl list` muestra el build nuevo; el filtro sigue |

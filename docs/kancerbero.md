@@ -452,7 +452,8 @@ Detalle de binarios, permisos, instalación y desinstalación en `daemons-and-li
 ### Servicio en background (SMAppService)
 
 La app embebe el helper y su plist en
-`Kancerbero.app/Contents/Library/LaunchDaemons/` y los registra con
+`Kancerbero.app/Contents/MacOS/KancerberoDaemon`, con el plist en
+`Kancerbero.app/Contents/Library/LaunchDaemons/`, y los registra con
 `SMAppService.daemon(plistName:)` al arrancar (una sola vez, salvo que el usuario lo haya
 desactivado) o desde la ventana **System status** / el menú **Daemon**. macOS lo muestra en
 **Ajustes → General → Login Items & Extensions → Allow in the Background** con el icono de
@@ -460,11 +461,9 @@ Kancerbero (vía `AssociatedBundleIdentifiers`); el usuario debe aprobarlo. La a
 `NSXPCConnection` privilegiado para el daemon de sistema.
 
 El servicio usa la identidad `uno.kayros.kancerbero.daemon.service` (label y Mach service) y el
-plist `uno.kayros.kancerbero.daemon.service.plist`. Es un identificador nuevo que evita los
-registros de ServiceManagement/BTM de versiones anteriores: macOS guarda un *launch constraint*
-por label y, si ya no coincide, volver a registrar el mismo label no lo refresca (`Launch
-Constraint Violation`). La actualización desregistra una vez el servicio anterior `.v2`; al cambiar
-la identidad, macOS pide aprobar de nuevo el background item en Login Items.
+plist `uno.kayros.kancerbero.daemon.service.plist`. macOS guarda un *launch constraint* por label;
+si el layout del bundle cambia, la app re-registra una vez para que launchd resuelva el nuevo
+`BundleProgram` y macOS puede pedir aprobar de nuevo el background item en Login Items.
 
 El daemon se firma con el **mismo identificador de code signing que la app**
 (`-i uno.kayros.kancerbero`) y sin ningún entitlement. ServiceManagement construye el launch

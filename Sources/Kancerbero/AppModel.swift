@@ -122,6 +122,10 @@ final class AppModel {
     private var daemonUpdateRestartInFlight = false
     var serviceStatus: SMAppService.Status = .notRegistered
     var serviceError: String?
+    /// True when SMAppService rejected registration because macOS disabled the
+    /// background item. The UI then sends the user to Login Items instead of
+    /// offering another register attempt.
+    var serviceNeedsApproval = false
     var serviceActionInFlight = false
     /// Whether a `KancerberoDaemon` process is visible in the process table.
     /// `SMAppService.Status.enabled` only means "registered and eligible to
@@ -160,10 +164,6 @@ final class AppModel {
     private var batteryGraphFetchedAt = Date.distantPast
     private var batteryGraphFetchInFlight = false
     private static let daemonServicePlist = "uno.kayros.kancerbero.daemon.service.plist"
-    /// Previous service identity. The plist is embedded only so an updated app
-    /// can unregister the old registration; it is never registered again.
-    /// Remove it, its Xcode entries and the cleanup code after one release.
-    private static let daemonLegacyPlist = "uno.kayros.kancerbero.daemon.plist"
 
     private var daemonService: SMAppService {
         .daemon(plistName: Self.daemonServicePlist)
@@ -198,9 +198,14 @@ final class AppModel {
     private var unresolvedHostNames: Set<String> = []
     private var resolvingHostNames: Set<String> = []
     private var registrationCheckTask: Task<Void, Never>?
-    private var legacyDaemonCleanupTask: Task<Void, Never>?
     private static let daemonFingerprintKey = "daemon.registrationFingerprint"
-    private static let legacyDaemonCleanupKey = "daemon.legacyV2CleanupDone"
+    /// Bumped when the embedded daemon layout or BundleProgram changes. The app
+    /// repairs the registration once after such an update.
+    private static let daemonLayoutVersionKey = "daemon.registrationLayoutVersion"
+    private static let currentDaemonLayoutVersion = 2
+    private static let smErrorOperationNotPermitted = 1
+    private static let smErrorJobNotFound = 6
+    private static let smErrorAlreadyRegistered = 12
     /// Set when the user explicitly disables the background service, so the
     /// automatic recovery on launch does not override that decision.
     private static let autoRegisterDisabledKey = "daemon.autoRegisterDisabled"
@@ -264,8 +269,23 @@ final class AppModel {
     }
 
     private var daemonExecutableURL: URL {
-        daemonBundleDirectory.appendingPathComponent("KancerberoDaemon")
+        Bundle.main.bundleURL
+            .appendingPathComponent("Contents/MacOS", isDirectory: true)
+            .appendingPathComponent("KancerberoDaemon")
     }
+
+    /// The daemon can only own the shared background-item identity when it is
+    /// registered from the installed app. Development builds (and builds run
+    /// from `build/`) must never register it.
+    private var daemonRegistrationAllowed: Bool {
+        #if DEBUG
+        return false
+        #else
+        return appIsInApplications
+        #endif
+    }
+
+    var canManageDaemonService: Bool { daemonRegistrationAllowed }
 
     /// Identity of the registration inputs: the daemon executable and its
     /// launchd plist. SMAppService must be re-registered when either changes,
@@ -284,8 +304,7 @@ final class AppModel {
     }
 
     var daemonHelperPresent: Bool {
-        FileManager.default.isExecutableFile(
-            atPath: daemonBundleDirectory.appendingPathComponent("KancerberoDaemon").path)
+        FileManager.default.isExecutableFile(atPath: daemonExecutableURL.path)
     }
 
     var daemonPlistPresent: Bool {
@@ -299,6 +318,14 @@ final class AppModel {
 
     private var helperMissingMessage: String {
         "The background helper is missing from this app bundle. Reinstall a complete signed build in /Applications."
+    }
+
+    private var registrationLocationMessage: String {
+        "The background daemon can only be registered from the installed app in /Applications."
+    }
+
+    private var approvalRequiredMessage: String {
+        "macOS has disabled the background item. Enable Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background, then try again. If it still fails, run sudo sfltool resetbtm and restart the Mac."
     }
 
     var modeDescription: String {
@@ -418,6 +445,9 @@ final class AppModel {
 
     func refreshServiceStatus() {
         serviceStatus = daemonService.status
+        if serviceStatus == .enabled {
+            serviceNeedsApproval = false
+        }
         updateDaemonProcessState()
     }
 
@@ -476,54 +506,15 @@ final class AppModel {
         daemonProcessRunning = match != nil
     }
 
-    /// The service identity changed from `...daemon.v2` to `...daemon.service`.
-    /// The previous plist is still embedded so this build can unregister the old
-    /// registration; otherwise the old job and its Login Items entry would
-    /// survive the update. Best effort: retry on the next launch on failure.
-    private func cleanupLegacyDaemonRegistrationIfNeeded() async {
-        guard !UserDefaults.standard.bool(forKey: Self.legacyDaemonCleanupKey) else { return }
-        if let legacyDaemonCleanupTask {
-            await legacyDaemonCleanupTask.value
-            return
-        }
-        let legacyPlist = Self.daemonLegacyPlist
-        let legacyURL = daemonBundleDirectory.appendingPathComponent(legacyPlist)
-        guard FileManager.default.fileExists(atPath: legacyURL.path) else {
-            UserDefaults.standard.set(true, forKey: Self.legacyDaemonCleanupKey)
-            return
-        }
-        let task = Task { [weak self] in
-            guard let self else { return }
-            let status = SMAppService.daemon(plistName: legacyPlist).status
-            do {
-                try await Task.detached(priority: .utility) {
-                    try SMAppService.daemon(plistName: legacyPlist).unregister()
-                }.value
-                UserDefaults.standard.set(true, forKey: Self.legacyDaemonCleanupKey)
-                UserDefaults.standard.removeObject(forKey: Self.daemonFingerprintKey)
-                logger.notice("legacy daemon unregistered (was \(String(describing: status), privacy: .public))")
-            } catch {
-                let nsError = error as NSError
-                // kSMErrorJobNotFound = 6: there was nothing left to remove.
-                if nsError.code == 6 {
-                    UserDefaults.standard.set(true, forKey: Self.legacyDaemonCleanupKey)
-                    UserDefaults.standard.removeObject(forKey: Self.daemonFingerprintKey)
-                    logger.notice("legacy daemon was already unregistered (was \(String(describing: status), privacy: .public))")
-                } else {
-                    logger.error("legacy daemon unregister failed: \(nsError.localizedDescription, privacy: .public)")
-                }
-            }
-        }
-        legacyDaemonCleanupTask = task
-        await task.value
-        legacyDaemonCleanupTask = nil
-    }
-
     func registerDaemonService() async {
 #if APP_STORE
         serviceError = AppStoreLimitations.daemonUnavailable
         return
 #endif
+        guard daemonRegistrationAllowed else {
+            serviceError = registrationLocationMessage
+            return
+        }
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
@@ -533,11 +524,15 @@ final class AppModel {
 
     private func registerDaemonServiceInternal() async {
         serviceError = nil
+        serviceNeedsApproval = false
+        guard daemonRegistrationAllowed else {
+            serviceError = registrationLocationMessage
+            return
+        }
         guard daemonHelperPresent && daemonPlistPresent else {
             serviceError = helperMissingMessage
             return
         }
-        await cleanupLegacyDaemonRegistrationIfNeeded()
         let plistName = Self.daemonServicePlist
         var alreadyRegistered = false
         do {
@@ -546,14 +541,17 @@ final class AppModel {
             }.value
         } catch {
             let nsError = error as NSError
-            // kSMErrorAlreadyRegistered = 12: the existing registration may be
-            // stale, so don't record this bundle as registered; the health
-            // check will re-register if the daemon is not running.
-            if nsError.code == 12 {
+            logger.error("register failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) \(nsError.localizedDescription, privacy: .public)")
+            switch nsError.code {
+            case Self.smErrorAlreadyRegistered:
+                // The registration exists. Let the connection attempt decide
+                // whether launchd bootstrapped the job.
                 alreadyRegistered = true
-            } else {
+            case Self.smErrorOperationNotPermitted:
+                serviceNeedsApproval = true
+                serviceError = approvalRequiredMessage
+            default:
                 serviceError = nsError.localizedDescription
-                logger.error("register failed: \(nsError.localizedDescription, privacy: .public)")
             }
         }
         if !alreadyRegistered && serviceError == nil {
@@ -563,8 +561,7 @@ final class AppModel {
         refreshServiceStatus()
         if serviceStatus == .requiresApproval {
             openLoginItemsSettings()
-        }
-        if serviceStatus == .enabled {
+        } else if serviceStatus == .enabled {
             lastDaemonAttempt = .distantPast
             connectDaemon()
         }
@@ -575,6 +572,10 @@ final class AppModel {
         serviceError = AppStoreLimitations.daemonUnavailable
         return
 #endif
+        guard daemonRegistrationAllowed else {
+            serviceError = registrationLocationMessage
+            return
+        }
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
@@ -594,6 +595,7 @@ final class AppModel {
         daemonSupportsTrash = false
         daemonSupportsKill = false
         serviceError = nil
+        serviceNeedsApproval = false
         let plistName = Self.daemonServicePlist
         do {
             try await Task.detached(priority: .userInitiated) {
@@ -601,10 +603,9 @@ final class AppModel {
             }.value
         } catch {
             let nsError = error as NSError
-            // kSMErrorJobNotFound = 6
-            if nsError.code != 6 {
+            logger.error("unregister failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) \(nsError.localizedDescription, privacy: .public)")
+            if nsError.code != Self.smErrorJobNotFound {
                 serviceError = nsError.localizedDescription
-                logger.error("unregister failed: \(nsError.localizedDescription, privacy: .public)")
             }
         }
         UserDefaults.standard.removeObject(forKey: Self.daemonFingerprintKey)
@@ -618,6 +619,10 @@ final class AppModel {
         serviceError = AppStoreLimitations.daemonUnavailable
         return
 #endif
+        guard daemonRegistrationAllowed else {
+            serviceError = registrationLocationMessage
+            return
+        }
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
@@ -626,6 +631,9 @@ final class AppModel {
             return
         }
         await unregisterDaemonServiceInternal()
+        // unregister() and an immediate register() race in smd: the background
+        // item can stay disabled and register() then fails with Code 1.
+        try? await Task.sleep(for: .milliseconds(750))
         await registerDaemonServiceInternal()
     }
 
@@ -652,17 +660,13 @@ final class AppModel {
 
     private func evaluateDaemonRegistration() async {
         #if !DEBUG && !APP_STORE
-        guard appIsInApplications,
+        guard daemonRegistrationAllowed,
               !serviceActionInFlight,
               daemonHelperPresent,
               daemonPlistPresent,
               !daemonConnecting,
               !daemonUpdateRestartInFlight else { return }
 
-        // The service identity changed in this version. Remove the previous
-        // `.v2` registration before registering the new one, even when the user
-        // disabled auto-registration.
-        await cleanupLegacyDaemonRegistrationIfNeeded()
         guard !usingDaemon else { return }
         refreshServiceStatus()
 
@@ -675,19 +679,15 @@ final class AppModel {
             return
         }
 
-        guard serviceStatus == .enabled, !usingDaemon else { return }
-        let stored = UserDefaults.standard.string(forKey: Self.daemonFingerprintKey)
-        let current = daemonFingerprint
-        guard stored != current else { return }
-        // If the daemon is already running and answering, keep the existing
-        // registration and only record the new fingerprint.
-        guard !daemonProcessRunning || daemonConnectionError != nil else {
-            UserDefaults.standard.set(current, forKey: Self.daemonFingerprintKey)
-            return
-        }
-        // Record first: a failed repair must not loop on every launch.
-        UserDefaults.standard.set(current, forKey: Self.daemonFingerprintKey)
-        logger.notice("daemon registration is stale; re-registering")
+        guard serviceStatus == .enabled else { return }
+        let layoutVersion = UserDefaults.standard.integer(forKey: Self.daemonLayoutVersionKey)
+        guard layoutVersion < Self.currentDaemonLayoutVersion else { return }
+
+        // The daemon moved from Contents/Library/LaunchDaemons to Contents/MacOS.
+        // Re-register once so launchd resolves the new BundleProgram. This is
+        // never done on every launch and never repeats the unregister/register
+        // cycle if the item is disabled.
+        logger.notice("daemon registration layout changed; repairing once")
         await repairDaemonService()
         #endif
     }
@@ -698,6 +698,7 @@ final class AppModel {
         return
 #endif
         serviceError = nil
+        serviceNeedsApproval = false
         refreshServiceStatus()
         guard !daemonConnecting, !usingDaemon else { return }
         if serviceStatus != .enabled {
@@ -1040,6 +1041,14 @@ final class AppModel {
                 self.daemonSupportsTrash = hello.capabilities.trash ?? false
                 self.daemonSupportsKill = hello.capabilities.kill ?? false
                 self.usingDaemon = true
+                self.serviceNeedsApproval = false
+                self.serviceError = nil
+                if hello.daemonBuild == KBVersion.daemonBuild {
+                    // The daemon embedded in this bundle answered. Record the
+                    // layout migration only after a successful handshake.
+                    UserDefaults.standard.set(Self.currentDaemonLayoutVersion,
+                                              forKey: Self.daemonLayoutVersionKey)
+                }
                 self.daemonConnecting = false
                 self.daemonConnectionError = nil
                 if self.interval != requestedInterval {

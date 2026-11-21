@@ -357,6 +357,15 @@ struct SystemStatusView: View {
                 title: "Approval required",
                 message: "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background.")
         }
+        if model.serviceNeedsApproval {
+            return OverallState(
+                level: .error,
+                title: "Background item disabled",
+                message: model.serviceError
+                    ?? "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.",
+                actionTitle: "Open Login Items",
+                action: { model.openLoginItemsSettings() })
+        }
         if model.serviceStatus == .enabled && model.isConnectingToDaemon {
             return OverallState(
                 level: .info,
@@ -793,11 +802,19 @@ struct SystemStatusView: View {
             action = { guide = .backgroundService }
             actionDisabled = model.serviceActionInFlight
         case .notRegistered:
-            level = .warning
-            value = "Not registered"
-            detail = "Enable it to collect other users and control system services."
-            actionTitle = "How to activate…"
-            action = { guide = .backgroundService }
+            if model.serviceNeedsApproval {
+                level = .error
+                value = "Disabled"
+                detail = "macOS has disabled the background item. Enable Kancerbero in Login Items and try again."
+                actionTitle = "Open Login Items"
+                action = { model.openLoginItemsSettings() }
+            } else {
+                level = .warning
+                value = "Not registered"
+                detail = "Enable it to collect other users and control system services."
+                actionTitle = "How to activate…"
+                action = { guide = .backgroundService }
+            }
             actionDisabled = model.serviceActionInFlight
         case .notFound:
             level = .error
@@ -1079,10 +1096,20 @@ struct SystemStatusView: View {
         } else {
             switch model.serviceStatus {
             case .notRegistered:
-                railAction("Enable background service", prominent: true) {
-                    Task { await model.registerDaemonService() }
+                if model.serviceNeedsApproval {
+                    railAction("Open Login Items", prominent: true) {
+                        model.openLoginItemsSettings()
+                    }
+                    .disabled(model.serviceActionInFlight)
+                } else {
+                    railAction("Enable background service", prominent: true) {
+                        Task { await model.registerDaemonService() }
+                    }
+                    .disabled(model.serviceActionInFlight || !model.canManageDaemonService)
+                    .help(model.canManageDaemonService
+                          ? "Register the background helper with macOS."
+                          : "The background daemon can only be registered from the installed app in /Applications.")
                 }
-                .disabled(model.serviceActionInFlight)
             case .requiresApproval:
                 railAction("Open Login Items", prominent: true) {
                     model.openLoginItemsSettings()
@@ -1130,7 +1157,9 @@ struct SystemStatusView: View {
     }
 
     private var canRepair: Bool {
-        !model.serviceActionInFlight
+        model.canManageDaemonService
+            && !model.serviceNeedsApproval
+            && !model.serviceActionInFlight
             && !model.isConnectingToDaemon
             && model.daemonHelperPresent
             && model.daemonPlistPresent

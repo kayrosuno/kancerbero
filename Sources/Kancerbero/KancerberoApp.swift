@@ -78,13 +78,15 @@ struct KancerberoApp: App {
                 Button("Enable Background Daemon") {
                     Task { await model.registerDaemonService() }
                 }
-                .disabled(model.serviceStatus == .enabled
+                .disabled(!model.canManageDaemonService
+                          || model.serviceStatus == .enabled
                           || model.serviceActionInFlight)
 
                 Button("Disable Background Daemon") {
                     Task { await model.unregisterDaemonService() }
                 }
-                .disabled(model.serviceStatus == .notRegistered
+                .disabled(!model.canManageDaemonService
+                          || model.serviceStatus == .notRegistered
                           || model.serviceActionInFlight)
 
                 Divider()
