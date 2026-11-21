@@ -162,9 +162,9 @@ Pendiente para producción:
   recordadas por ruta de ejecutable, `pending` máximo 32 flujos pausados, snapshot de flujos
   acotado (2.000 activos + 200 en historial). Cada mensaje se decodifica con
   `PropertyListDecoder` desde `Data`; un payload inválido se descarta.
-- La extensión no lee contenido de paquetes: `NEFilterDataProvider` entrega metadatos de flujo y
-  contadores agregados. No hay captura de payloads y el tráfico excluido por Apple no se
-  contabiliza.
+- El filtro (`NEFilterDataProvider`) no lee contenido de paquetes: entrega metadatos de flujo y
+  contadores agregados. El tráfico excluido por Apple no se contabiliza. El provider DNS se
+  describe en la sección siguiente.
 - Datos persistidos por la extensión en su propio container: reglas y decisiones recordadas
   (ruta de ejecutable, destino opcional, allow/deny). Los flujos y el historial viven solo en
   memoria y se envían a la app por XPC.
@@ -178,6 +178,30 @@ Pendiente para producción:
 - Entitlements restringidos: `content-filter-provider-systemextension` en app y extensión,
   `system-extension.install` en la app. Requieren Developer ID + provisioning profiles
   embebidos; una build ad-hoc no puede activar el filtro y la UI lo indica.
+
+## DNS proxy (system extension)
+
+- El segundo provider es un `NEDNSProxyProvider` en el **mismo proceso** que el filtro. Recibe
+  únicamente flujos DNS en claro (UDP/TCP 53), los reenvía al resolver original con
+  `NWConnection` y observa las consultas y respuestas mientras pasan. DoH/DoT y mDNS no se ven.
+- Los nombres consultados son contenido del usuario: se guardan **solo en memoria** (máximo 500
+  registros), nunca en disco ni en `os_log` públicos. La app los muestra en la card/pestaña DNS y
+  desaparecen al cerrar la app; «Clear» vacía también el almacén de la extensión.
+- El reenvío es la operación crítica: se hace **antes** de parsear y no depende de que la app esté
+  conectada. Un paquete malformado, un parser que falle o una app cerrada no bloquean la
+  resolución. Sin resolver utilizable el flujo se cierra con un error visible; no se sintetizan
+  respuestas ni se redirige a terceros. La extensión **nunca filtra sus propias conexiones de
+  reenvío**: `handleNewFlow` las permite incluso con «Block all new connections» armado.
+- El parser (`DNSMessage.swift`) trata los paquetes como datos no confiables: límites de tamaño,
+  labels y nombre, punteros de compresión con detección de bucles, `rdlength` validado y buffers
+  acotados. La extensión corre como root, así que un fallo aquí sería crítico.
+- Atribución: el PID/ruta salen de `NEFlowMetaData.sourceAppAuditToken`. Las consultas del
+  resolvedor del sistema aparecen como `mDNSResponder`; no se resuelven nombres de upstream (evita
+  recursión y fugas).
+- Entitlements: `dns-proxy-systemextension`/`dns-proxy` en app y extensión y
+  `com.apple.security.network.client` en la extensión. Los perfiles deben habilitar DNS Proxy.
+  Solo puede haber un DNS proxy del sistema: activar el nuestro deshabilita el de otra app y
+  viceversa.
 
 ## Desinstalador (pestaña Applications)
 

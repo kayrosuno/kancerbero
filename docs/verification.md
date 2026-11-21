@@ -1626,6 +1626,140 @@ para no reintroducirlo en el build Mac App Store.
   pueden alterar el orden.
 - El tráfico de procesos Apple excluidos no se observa ni se cuenta.
 
+## DNS (DNS proxy)
+
+### Parser
+
+```bash
+xcrun swiftc -parse-as-library \
+  Sources/KancerberoFilter/DNSMessage.swift \
+  Tests/KancerberoTests/DNSMessageTests.swift \
+  -o "$TMPDIR/kancerbero-dns-tests"
+"$TMPDIR/kancerbero-dns-tests"
+```
+
+Cubre A/AAAA/CNAME/PTR/NS/SRV/TXT, nombres comprimidos, NXDOMAIN, truncados,
+`rdlength` fuera de rango, punteros en bucle/fuera del mensaje, labels y
+nombres demasiado largos, bytes no UTF-8 y el framer TCP (fragmentado,
+coalescente, longitud 0, > 65535 y overflow).
+
+### Build y entitlements
+
+```bash
+./scripts/build.sh
+plutil -p build/Build/Products/Debug/Kancerbero.app/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension/Contents/Info.plist
+```
+
+Debe listar `com.apple.networkextension.filter-data` y
+`com.apple.networkextension.dns-proxy`. En Release:
+
+```bash
+./scripts/build-release.sh
+./scripts/notarize.sh
+./scripts/install-app.sh
+
+APP=/Applications/Kancerbero.app
+EXT="$APP/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension"
+codesign -d --entitlements :- "$APP" | plutil -p -
+codesign -d --entitlements :- "$EXT" | plutil -p -
+security cms -D -i "$EXT/Contents/embedded.provisionprofile" | plutil -p -
+systemextensionsctl list | grep -i kancerbero
+```
+
+Esperado: `dns-proxy-systemextension` en app y extensión,
+`com.apple.security.network.client` en la extensión y ningún `network.server`.
+Los perfiles Developer ID deben habilitar **DNS Proxy** en
+`uno.kayros.kancerbero` y `uno.kayros.kancerbero.filter`; si falta, la firma
+puede completarse pero la activación falla. Tras reemplazar la extensión puede
+hacer falta reiniciar (ver «Actualizar la extensión» del filtro).
+
+### Activación independiente
+
+1. Con el **filtro de contenido apagado**, pulsar **Enable** en la card **DNS
+   queries** o en la pestaña **DNS**.
+2. Aprobar la extensión si macOS lo pide; la card pasa por
+   *Approval required* → *Activating…* → *Capturing*.
+3. `launchctl print system/uno.kayros.kancerbero.filter` debe mostrar el job y
+   `log stream --predicate 'subsystem == "uno.kayros.kancerbero.filter"'` los
+   mensajes `DNS proxy provider attached`.
+4. Encender también el filtro y comprobar que reglas, aprobaciones y bloqueo
+   global siguen funcionando: los dos providers comparten proceso y XPC.
+
+### DNS funcional
+
+```bash
+dig example.com A
+dig +short example.com A
+dig example.com AAAA
+dig +tcp example.com A
+dig -x 1.1.1.1
+nslookup example.com
+sudo dscacheutil -flushcache
+dscacheutil -q host -a name example.com
+scutil --dns
+```
+
+Comprobar en la pestaña **DNS**:
+
+- Filas con Time, Process, Domain, Type, Answer, Latency, RCode y Resolver.
+- Respuestas A/AAAA/CNAME/PTR/SRV coherentes con `dig +short`.
+- UDP y TCP (las de `dig +tcp`).
+- Búsqueda, selección y orden; la selección se conserva al cambiar de pestaña.
+- La card muestra consultas, q/min, dominios únicos, fallos y las últimas
+  consultas; **Details** abre la pestaña.
+
+Atribución: `dig` y `nslookup` aparecen con su propio PID y ruta; las consultas
+del resolvedor del sistema pueden aparecer como `mDNSResponder`, que es
+esperado (`NEFlowMetaData` solo expone el token de la app).
+
+### Sin recursión y sin romper la resolución
+
+```bash
+sudo tcpdump -n -i any port 53
+log stream --predicate 'subsystem == "uno.kayros.kancerbero.filter"' --info --debug
+```
+
+- Una consulta del cliente debe producir un reenvío del provider al resolver,
+  sin cadena creciente ni duplicados en la card.
+- Un paquete DNS malformado (por ejemplo, truncado) debe reenviarse igualmente:
+  la captura nunca precede al reenvío.
+- Los logs no deben contener nombres de dominio ni rutas de proceso, solo
+  contadores, tipo, transporte y rcode.
+- Desactivar DNS en la card/pestaña con `dig` en marcha: `scutil --dns` vuelve al
+  estado normal y `dig` sigue resolviendo. La tabla conserva la última captura
+  con un banner de estado.
+- Desconectar la red y consultar: la fila queda `timeout`/`failed`; al
+  reconectar vuelve a funcionar.
+- Desinstalar la extensión con DNS activo: `FilterModel` desactiva y elimina la
+  configuración DNS antes de `OSSystemExtensionRequest.deactivationRequest`.
+
+### Otras apps y DoH
+
+- Activar otro DNS proxy (p. ej. otra herramienta): nuestro
+  `NEDNSProxyManager.isEnabled` pasa a `false` y la card se refresca a *Off*
+  mediante `NEDNSProxyConfigurationDidChange`.
+- Activar el nuestro desactiva el de la otra app; solo puede haber uno.
+- Una app con DNS over HTTPS no genera flujos al puerto 53 y no aparece. La card
+  y la pestaña lo indican.
+
+### Captura visual
+
+```bash
+K=build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
+$K --screenshot /tmp/kb-dns-strip.png --section networking --tab interfaces --screenshot-delay 4
+$K --screenshot /tmp/kb-dns-tab.png --section networking --tab dns --screenshot-delay 4
+$K --screenshot /tmp/kb-dns-search.png --section networking --tab dns \
+  --networking-dns-search example --screenshot-delay 6
+$K --screenshot /tmp/kb-dns-min.png --section networking --tab dns \
+  --screenshot-size 1340x700 --screenshot-delay 6
+```
+
+Para una captura poblada, usar el build Release instalado con DNS activo,
+ejecutar varios `dig` y lanzar la captura con delay suficiente. A 1340×700 las
+cuatro cards caben en una fila; comprobar que la leyenda de Traffic no se
+recorta (la card DNS mide 240 pt). `--cards-collapsed` oculta la franja y la
+pestaña DNS sigue accesible.
+
 ## Rendimiento
 
 ```bash

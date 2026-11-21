@@ -313,8 +313,16 @@ for key in com.apple.application-identifier \
     fi
 done
 
+if [[ "$(entitlements_of "$APP")" != *"dns-proxy-systemextension"* ]]; then
+    echo "release app is missing the dns-proxy-systemextension Network Extension value" >&2
+    echo "enable DNS Proxy on the app ID and regenerate its Developer ID profile" >&2
+    exit 1
+fi
+
 for key in content-filter-provider-systemextension \
+           dns-proxy-systemextension \
            com.apple.security.app-sandbox \
+           com.apple.security.network.client \
            com.apple.application-identifier; do
     if [[ "$(entitlements_of "$EXT")" != *"$key"* ]]; then
         echo "embedded filter extension is missing expected entitlement $key" >&2
@@ -322,6 +330,11 @@ for key in content-filter-provider-systemextension \
         exit 1
     fi
 done
+
+if [[ "$(entitlements_of "$EXT")" == *"network.server"* ]]; then
+    echo "the network extension must not carry network.server" >&2
+    exit 1
+fi
 
 if [[ "$(entitlements_of "$EXT")" == *"get-task-allow"* ]]; then
     echo "release extension still carries get-task-allow; it is a development build" >&2

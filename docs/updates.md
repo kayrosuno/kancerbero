@@ -310,6 +310,11 @@ embebidos), y la relanza.
   sysextd recibe una activation request `.replace` y staged la versión nueva. Si macOS responde
   `willCompleteAfterReboot`, Ajustes → Updates muestra “The network filter update completes after a
   restart”. Una build de la app que no cambia el filtro no lo reemplaza.
+  La 0.3 añade el provider DNS al mismo bundle: si el DNS proxy está activo, la card/pestaña DNS
+  muestra *Not running / Update extension* hasta que sysextd reemplaza la copia antigua. Al
+  desinstalar, `FilterModel` desactiva y elimina antes la configuración de `NEDNSProxyManager`.
+  Si el reemplazo queda pendiente de reinicio, el DNS sigue funcionando con la build anterior
+  (que no captura) hasta reiniciar.
 - **FDA/TCC**: el reemplazo es in-place, con el mismo bundle id, ruta y team Developer ID
   (`AK37TK8X2Y`). La concesión de Full Disk Access se conserva; verificar tras la actualización.
 

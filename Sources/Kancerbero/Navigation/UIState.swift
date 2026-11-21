@@ -16,6 +16,7 @@ final class UIState {
     var memory = MemoryUIState()
     var energy = EnergyUIState()
     var filter = FilterUIState()
+    var dns = DNSUIState()
 
     /// Dashboard sections whose top cards are hidden. Session-only: the
     /// collapsed state is intentionally not persisted across launches.
@@ -101,6 +102,10 @@ final class UIState {
         networking.interfaceSearch = Self.value(for: "--networking-interface-search",
                                                 in: arguments) ?? ""
         networking.processSearch = Self.value(for: "--networking-search", in: arguments) ?? ""
+        dns.search = Self.value(for: "--networking-dns-search", in: arguments) ?? ""
+        if let raw = Self.value(for: "--networking-dns-selected", in: arguments) {
+            dns.pendingSelectionID = UUID(uuidString: raw)
+        }
         if let raw = Self.value(for: "--traffic-graph", in: arguments),
            let mode = TrafficGraphMode(rawValue: raw.lowercased()) {
             networking.trafficGraphMode = mode
@@ -366,4 +371,14 @@ struct FilterUIState {
     var sortOrder: [KeyPathComparator<FlowRecord>] = [
         KeyPathComparator(\.startedAt, order: .reverse)
     ]
+}
+
+struct DNSUIState {
+    var search = ""
+    var selectedQuery: UUID?
+    var sortOrder: [KeyPathComparator<DNSQueryRecord>] = [
+        KeyPathComparator(\.startedAt, order: .reverse)
+    ]
+    /// `--networking-dns-selected`, applied once when the row appears.
+    var pendingSelectionID: UUID?
 }

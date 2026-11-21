@@ -281,7 +281,8 @@
   `--networking-interface-search`,
   `--networking-process-domain`, `--networking-process-ip` (alias ipv4/ipv6),
   `--networking-process-protocol`, `--networking-process-socket`,
-  `--networking-search`, `--networking-resolve-names`, `--sidebar-collapsed`, `--daemon-*`,
+  `--networking-search`, `--networking-resolve-names`, `--networking-dns-search`,
+  `--networking-dns-selected`, `--sidebar-collapsed`, `--daemon-*`,
   `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
   `--disk-io-search`, `--disk-io-selected`, `--disk-io-graph`, `--disk-units`, `--cpu-search`,
   `--cpu-selected`, `--memory-search`, `--memory-selected`, `--energy-search` y
@@ -363,6 +364,7 @@
   `--networking-connection-search`, `--networking-process-domain`,
   `--networking-process-ip` (alias ipv4/ipv6), `--networking-process-protocol`,
   `--networking-process-socket`, `--networking-search`, `--networking-resolve-names`,
+  `--networking-dns-search`, `--networking-dns-selected`,
   `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
   `--disk-io-search`, `--disk-io-selected`,
   `--disk-io-graph`, `--cpu-search`, `--cpu-selected`, `--memory-search`,
@@ -728,7 +730,9 @@
   persiste en `UserDefaults` (`filterBlockAll.v1`) y lo reenvía al conectar; la extensión lo
   guarda en su `rules.plist`, así que sigue bloqueando aunque la app esté cerrada. En
   `handleNewFlow` se evalúa antes que reglas y decisiones recordadas: deniega todo con
-  `"block all"`. Al activarlo, la extensión resuelve y deniega los flujos ya pausados para
+  `"block all"`, excepto los flujos del propio proceso de la extensión (el reenvío del DNS proxy),
+  que quedan siempre permitidos para no romper la resolución. Al activarlo, la extensión resuelve
+  y deniega los flujos ya pausados para
   aprobación (con `resolved` para cerrar la hoja) y `applyDecisionLocked` fuerza deny mientras
   siga activo. Los flujos ya establecidos no se tocan.
 - La extensión responde a `setRules` con `FilterAck.message = FilterVersion.build` (su propio
@@ -768,6 +772,46 @@
   Developer ID + provisioning profile. En Debug se usan los archivos `-Development.entitlements`
   con el valor sin sufijo (`content-filter-provider`), que es lo que conceden los perfiles Mac
   Team (ver `docs/verification.md`).
+
+## DNS (DNS proxy)
+
+- La **misma system extension** declara un segundo provider con el extension point
+  `com.apple.networkextension.dns-proxy` (`KancerberoFilter.DNSProxyProvider`) en
+  `Resources/Filter/Info.plist`. Apple ejecuta todos los providers de una sysex en **un único
+  proceso** y solo permite **un endpoint XPC con nombre**, así que `FilterDataProvider` y
+  `DNSProxyProvider` comparten `FilterCore.shared`, el listener `NEMachServiceName` y el timer de
+  flush. `FilterCore` activa el listener al primer provider y lo destruye cuando no queda ninguno.
+- El DNS proxy se configura con `NEDNSProxyManager` (independiente de `NEFilterManager`): puede
+  capturar con el filtro apagado y viceversa. La app escucha
+  `NEDNSProxyConfigurationDidChange` porque solo puede haber un DNS proxy del sistema activo:
+  activar el de otra app apaga el nuestro. `DNSProxyController` modela los estados
+  unsupported/notInstalled/requiresApproval/activating/disabled/enabled/failed; la activación de
+  la sysex se comparte con `FilterController.ensureExtensionInstalled()`.
+- `DNSFlowSession` recibe los flujos UDP y TCP del puerto 53, los abre y los **reenvía al resolver
+  original** con `NWConnection` (`setMetadata(on:)` propaga la identidad). El reenvío ocurre antes
+  de parsear: un paquete malformado o un fallo del parser nunca rompe la resolución. Sin resolver
+  numérico el flujo se cierra con error, nunca se bloquea el DNS en silencio.
+- UDP usa `readDatagrams`/`writeDatagrams` con el endpoint de cada datagrama; TCP usa `readData`,
+  `write` y `DNSTCPFramer` (prefijo de longitud de 2 bytes, reensamblado acotado a 128 KiB). La
+  consulta crea un `DNSQueryRecord`; la respuesta actualiza el mismo UUID con `rcode`, respuestas
+  (A/AAAA/CNAME/PTR/NS/SRV/TXT, máximo 8) y latencia. El timeout de 5 s marca `unanswered`.
+- Atribución: `NEFlowMetaData.sourceAppAuditToken` permite resolver PID y ruta reales. Las
+  consultas que hace el resolvedor del sistema aparecen como `mDNSResponder`; las que abre la app
+  directamente, como la app. DoH/DoT no son visibles y mDNS (5353) no pasa por este proxy.
+- `DNSMessage.swift` es un parser puro (Foundation + Darwin, sin `libresolv`) con límites de
+  tamaño, labels, punteros de compresión (detección de bucles) y `rdlength`; se prueba standalone
+  con `Tests/KancerberoTests/DNSMessageTests.swift`.
+- Estado y transporte: la extensión guarda hasta 500 registros en memoria (sin disco) y los
+  empuja en `FilterPush.dns` (máximo 64 por flush) con `removedDNS`; el snapshot inicial incluye
+  `dnsQueries`. `FilterStatus` añade `dnsProxyRunning` y `dnsLastError`. Los campos son opcionales
+  y no se sube el schema, así que app y extensión de versiones distintas siguen conectando.
+- UI: card **DNS queries** en la franja de Networking (240 pt; captura, 2×2 contadores y las
+  últimas consultas) y sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla Time/Process/Domain/
+  Type/Answer/Latency/RCode/Resolver, búsqueda, selección y orden, estados de captura y aviso de
+  build antiguo. La card y la pestaña muestran la última captura aunque el proxy esté apagado.
+- Entitlements: `dns-proxy-systemextension` (Release) o `dns-proxy` (Debug/App Store) en app y
+  extensión, más `com.apple.security.network.client` en la extensión para el reenvío. Los perfiles
+  Developer ID deben habilitar **DNS Proxy** en ambos App IDs.
 
 ## Variante Mac App Store
 

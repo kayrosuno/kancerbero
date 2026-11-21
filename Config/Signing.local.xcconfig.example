@@ -3,10 +3,12 @@
 // system extension.
 //
 // Both profiles must be *Developer ID* profiles (not Apple Development) and
-// carry the Network Extension and System Extension capabilities. Developer ID
-// profiles automatically use the `-systemextension` entitlement values, which is
-// what Resources/Filter/KancerberoFilter.entitlements expects in Release.
-// See docs/verification.md.
+// carry the Network Extension and System Extension capabilities. The Network
+// Extension capability must include Content Filter and DNS Proxy for the app
+// ID and for the extension app ID; regenerate the profiles after enabling it.
+// Developer ID profiles automatically use the `-systemextension` entitlement
+// values, which is what Resources/Filter/KancerberoFilter.entitlements expects
+// in Release. See docs/verification.md.
 //
 // The signing style and hardened runtime flags come from Config/Release.xcconfig.
 // If the keychain holds more than one "Developer ID Application" identity,

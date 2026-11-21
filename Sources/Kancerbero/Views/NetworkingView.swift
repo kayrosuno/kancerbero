@@ -106,6 +106,10 @@ struct NetworkingView: View {
                     statistics
                         .frame(width: 220)
                     activityColumn
+                    DNSProxyCard(onOpenDNS: {
+                        withAnimation(pillAnimation) { tab = .dns }
+                    })
+                    .frame(width: 240)
                     traffic
                         .frame(minWidth: 260, maxWidth: .infinity)
                 }
@@ -163,6 +167,12 @@ struct NetworkingView: View {
             return active
                 ? "\(processes.count) of \(total) networked processes"
                 : "\(total) networked processes"
+        case .dns:
+            let total = filterModel.dnsQueries.count
+            let shown = filterModel.filteredDNSQueries(search: ui.dns.search).count
+            return shown != total
+                ? "\(shown) of \(total) queries"
+                : "\(total) queries · \(filterModel.dnsUniqueDomains) domains"
         case .filter:
             return "\(filterModel.flows.count) observed flows · \(filterModel.watchedCount) watched"
         }
@@ -189,6 +199,8 @@ struct NetworkingView: View {
                     ConnectionsView(rows: sources, context: context)
                 case .processes:
                     ProcessesView(rows: processes, context: context)
+                case .dns:
+                    DNSView()
                 case .filter:
                     FilterView()
                 }

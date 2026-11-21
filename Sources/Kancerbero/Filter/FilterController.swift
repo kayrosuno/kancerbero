@@ -9,25 +9,6 @@ import KancerberoFilterContract
 
 private let filterLog = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "extension")
 
-/// One-shot continuation used by the NEFilterManager timeout: the callback and
-/// the deadline may both fire, but only the first one resumes the await.
-private final class FilterResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Void, Error>?
-
-    init(_ continuation: CheckedContinuation<Void, Error>) {
-        self.continuation = continuation
-    }
-
-    func resume(_ result: Result<Void, Error>) {
-        lock.lock()
-        let pending = continuation
-        continuation = nil
-        lock.unlock()
-        pending?.resume(with: result)
-    }
-}
-
 /// Owns the system-extension lifecycle and the `NEFilterManager` configuration.
 /// The extension itself runs as root; the container app only installs,
 /// approves, enables and disables it.
@@ -71,6 +52,8 @@ final class FilterController: NSObject {
     private var requests: [OSSystemExtensionRequest] = []
     private var activationPending = false
     private var enableAfterActivation = false
+    /// Resumed when a caller awaits `ensureExtensionInstalled()`.
+    private var installContinuation: CheckedContinuation<Bool, Never>?
 
     override init() {
         super.init()
@@ -78,23 +61,24 @@ final class FilterController: NSObject {
     }
 
     private var extensionURL: URL {
-        Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Library/SystemExtensions", isDirectory: true)
-            .appendingPathComponent("\(FilterXPCNames.extensionBundleIdentifier).systemextension",
-                                    isDirectory: true)
+        ExtensionEntitlements.extensionURL(bundleIdentifier: FilterXPCNames.extensionBundleIdentifier)
     }
 
     /// True when this build carries the restricted entitlements and embeds the
     /// system extension, i.e. it can actually host the filter.
     var isSupported: Bool {
-        FileManager.default.fileExists(atPath: extensionURL.path) && hasSystemExtensionEntitlement
+        ExtensionEntitlements.hasSystemExtensionInstall
+            && ExtensionEntitlements.supportsSystemExtension(
+                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
+                entitlementValues: ["content-filter-provider",
+                                    "content-filter-provider-systemextension"])
     }
 
     /// True for Apple Development/ad-hoc builds. macOS refuses to activate a
     /// system extension from those unless developer mode is on, and on current
     /// macOS `systemextensionsctl developer on` requires SIP to be disabled.
     var isDevelopmentSigned: Bool {
-        (copyEntitlement("com.apple.security.get-task-allow") as? Bool) == true
+        ExtensionEntitlements.isDevelopmentSigned
     }
 
     /// Extra explanation rendered next to a failed activation.
@@ -119,7 +103,7 @@ final class FilterController: NSObject {
             "state: \(state.title)",
             "supported: \(isSupported)",
             "developmentSigned: \(isDevelopmentSigned)",
-            "systemExtensionEntitlement: \(hasSystemExtensionEntitlement)",
+            "systemExtensionEntitlement: \(ExtensionEntitlements.hasSystemExtensionInstall)",
             "lastError: \(lastError ?? "—")",
             "lastErrorDetail: \(lastErrorDetail ?? "—")",
             #"hint: log show --last 5m --predicate 'process == "sysextd"' --info --debug"#
@@ -159,6 +143,30 @@ final class FilterController: NSObject {
     /// (orphan configuration) or was disabled in Settings.
     func ensureInstalled() {
         submitActivation(enableWhenDone: false)
+    }
+
+    /// Awaits installation/activation of the shared system extension without
+    /// touching the filter configuration. Used before enabling the DNS proxy,
+    /// which is independent of the content filter.
+    func ensureExtensionInstalled() async -> Bool {
+        guard isSupported else {
+            state = .unsupported
+            return false
+        }
+        // A running filter configuration proves the bundle is already active.
+        if state.isEnabled { return true }
+        guard installContinuation == nil else { return false }
+
+        return await withCheckedContinuation { continuation in
+            installContinuation = continuation
+            submitActivation(enableWhenDone: false)
+        }
+    }
+
+    private func finishInstall(_ installed: Bool) {
+        let continuation = installContinuation
+        installContinuation = nil
+        continuation?.resume(returning: installed)
     }
 
     private func submitActivation(enableWhenDone: Bool) {
@@ -251,6 +259,7 @@ final class FilterController: NSObject {
     fileprivate func handleNeedsApproval() {
         isActivating = false
         state = .requiresApproval
+        finishInstall(false)
         filterLog.notice("system extension requires user approval")
     }
 
@@ -265,6 +274,7 @@ final class FilterController: NSObject {
         switch result {
         case .completed:
             requiresReboot = false
+            finishInstall(true)
             if enableAfterActivation {
                 enableAfterActivation = false
                 Task { await enable() }
@@ -276,8 +286,10 @@ final class FilterController: NSObject {
             requiresReboot = true
             state = .requiresApproval
             lastError = "The filter extension will be active after the next reboot."
+            finishInstall(false)
         @unknown default:
             state = .failed("Unknown system extension result")
+            finishInstall(false)
         }
     }
 
@@ -290,62 +302,26 @@ final class FilterController: NSObject {
         lastError = message
         lastErrorDetail = failure.rawDescription
         state = .failed(message)
+        finishInstall(false)
         filterLog.error("system extension request failed: \(failure.rawDescription, privacy: .public)")
-    }
-
-    // MARK: - Entitlements
-
-    private func copyEntitlement(_ name: String) -> Any? {
-        guard let task = SecTaskCreateFromSelf(nil) else { return nil }
-        return SecTaskCopyValueForEntitlement(task, name as CFString, nil)
-    }
-
-    private var hasSystemExtensionEntitlement: Bool {
-        (copyEntitlement("com.apple.developer.system-extension.install") as? Bool) == true
     }
 
     // MARK: - Async wrappers
 
-    /// The NetworkExtension daemon may stop answering (extension wedged,
-    /// system dialog pending…). Without a deadline the awaiting UI would stay
-    /// disabled forever, as happened with the approval sheet's Disable filter.
-    private func withFilterTimeout(
-        timeout: TimeInterval = 5,
-        _ operation: @escaping (@escaping (Error?) -> Void) -> Void
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let once = FilterResumeOnce(continuation)
-            operation { error in
-                if let error {
-                    once.resume(.failure(error))
-                } else {
-                    once.resume(.success(()))
-                }
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                once.resume(.failure(NSError(
-                    domain: "uno.kayros.kancerbero.filter",
-                    code: 15,
-                    userInfo: [NSLocalizedDescriptionKey:
-                                "The network filter did not respond in time."])))
-            }
-        }
-    }
-
     private func load(_ manager: NEFilterManager) async throws {
-        try await withFilterTimeout { completion in
+        try await withNetworkExtensionTimeout { completion in
             manager.loadFromPreferences(completionHandler: completion)
         }
     }
 
     private func save(_ manager: NEFilterManager) async throws {
-        try await withFilterTimeout { completion in
+        try await withNetworkExtensionTimeout { completion in
             manager.saveToPreferences(completionHandler: completion)
         }
     }
 
     private func remove(_ manager: NEFilterManager) async throws {
-        try await withFilterTimeout { completion in
+        try await withNetworkExtensionTimeout { completion in
             manager.removeFromPreferences(completionHandler: completion)
         }
     }

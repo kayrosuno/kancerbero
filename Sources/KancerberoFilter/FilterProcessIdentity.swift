@@ -22,22 +22,37 @@ struct FilterProcessIdentity: Sendable {
 
         // Prefer the app that owns the flow; fall back to the process that
         // actually created it when the app token is missing or unresolvable.
-        var resolved: Int32?
         for token in [appToken, processToken].compactMap({ $0 }) {
             if let value = pid(from: token), value > 0 {
-                resolved = value
-                break
+                return make(pid: value, delegated: delegated)
             }
         }
-        guard let pid = resolved else {
-            return .unknown
-        }
+        return .unknown
+    }
 
+    /// DNS proxy flows expose only the source app audit token on macOS.
+    static func resolve(metaData: NEFlowMetaData) -> FilterProcessIdentity {
+        resolve(auditToken: metaData.sourceAppAuditToken,
+                fallbackName: metaData.sourceAppSigningIdentifier)
+    }
+
+    static func resolve(auditToken: Data?,
+                        fallbackName: String = "") -> FilterProcessIdentity {
+        if let auditToken, let value = pid(from: auditToken), value > 0 {
+            return make(pid: value, delegated: false)
+        }
+        let fallback = fallbackName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return FilterProcessIdentity(pid: -1,
+                                     path: "",
+                                     name: fallback.isEmpty ? "Unknown" : fallback,
+                                     delegated: false)
+    }
+
+    private static func make(pid: Int32, delegated: Bool) -> FilterProcessIdentity {
         let path = executablePath(pid: pid)
         let name = path.isEmpty
             ? processName(pid: pid)
             : (path as NSString).lastPathComponent
-
         return FilterProcessIdentity(pid: pid,
                                      path: path,
                                      name: name.isEmpty ? "PID \(pid)" : name,

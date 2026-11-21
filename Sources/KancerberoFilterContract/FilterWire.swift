@@ -14,6 +14,7 @@ public struct FilterEnvelope: Codable, Sendable {
         case snapshotRequest
         case snapshot
         case push
+        case clearDNS
     }
 
     public var schemaVersion: Int
@@ -55,24 +56,33 @@ public struct FilterPush: Codable, Sendable {
     public var flows: [FlowRecord]
     public var removedFlows: [UUID]
     public var history: [FlowRecord]
+    /// New or updated DNS queries since the previous push.
+    public var dns: [DNSQueryRecord]?
+    /// DNS queries evicted from the extension's ring buffer, or cleared.
+    public var removedDNS: [UUID]?
 
     public init(status: FilterStatus? = nil,
                 pending: [FilterRequest] = [],
                 resolved: [UUID] = [],
                 flows: [FlowRecord] = [],
                 removedFlows: [UUID] = [],
-                history: [FlowRecord] = []) {
+                history: [FlowRecord] = [],
+                dns: [DNSQueryRecord]? = nil,
+                removedDNS: [UUID]? = nil) {
         self.status = status
         self.pending = pending
         self.resolved = resolved
         self.flows = flows
         self.removedFlows = removedFlows
         self.history = history
+        self.dns = dns
+        self.removedDNS = removedDNS
     }
 
     public var isEmpty: Bool {
         status == nil && pending.isEmpty && resolved.isEmpty
             && flows.isEmpty && removedFlows.isEmpty && history.isEmpty
+            && (dns?.isEmpty ?? true) && (removedDNS?.isEmpty ?? true)
     }
 }
 

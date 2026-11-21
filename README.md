@@ -78,7 +78,7 @@ there.
   <tr>
     <td width="50%" valign="top">
       <h3>🌐 Networking</h3>
-      <p>Per-process traffic from <code>NetworkStatistics</code>, connections and sockets, protocol breakdown, interface counters and a 120-sample mirrored graph. Sort, filter and inspect any process.</p>
+      <p>Per-process traffic from <code>NetworkStatistics</code>, connections and sockets, protocol breakdown, interface counters and a 120-sample mirrored graph. Sort, filter and inspect any process. A DNS tab and card show the queries the network extension relays, with process, answer, latency and rcode.</p>
     </td>
     <td width="50%" valign="top">
       <h3>💽 Disk &amp; Analyzer</h3>
@@ -181,8 +181,10 @@ there.
   background helper to see every user, every socket and every system service.
 - **Native, not a web view.** SwiftUI, Liquid Glass, Canvas graphs and `NSDockTile` — small,
   fast and at home on macOS.
-- **Private by design.** Everything is computed on your Mac. Outside of optional reverse-DNS
-  lookups, the only network request is the signed Sparkle update feed.
+- **Private by design.** Everything is computed on your Mac. DNS capture keeps query names in
+  memory only, never writes them to disk or logs, and relays each query to the resolver you
+  already use. Outside of optional reverse-DNS lookups, the only network request is the signed
+  Sparkle update feed.
 - **Open source.** Apache-2.0, with the reverse-engineering evidence and the architecture
   documented in [`docs/`](docs).
 
@@ -195,6 +197,7 @@ requires; the direct download from [kayros.uno](https://kayros.uno) is the full 
 |---|:---:|:---:|
 | Networking, CPU & GPU, memory, energy, daemons and applications dashboards | ✅ | ✅ |
 | Network filter with per-app approvals and remembered rules | ✅ | ✅ |
+| DNS query capture with process, answer and latency | ✅ | ✅ |
 | Disk analyzer | Folders you choose | Any folder or volume |
 | Root background helper for all users, privileged cleanup and system services | — | ✅ |
 | Mount, unmount and eject volumes | — | ✅ |

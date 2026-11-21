@@ -4,16 +4,16 @@ import NetworkExtension
 /// macOS content-filter data provider. The system instantiates it from the
 /// `NetworkExtension → NEProviderClasses` entry in the extension's Info.plist.
 final class FilterDataProvider: NEFilterDataProvider {
-    private let core = FilterCore()
+    private let core = FilterCore.shared
 
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
-        core.start(provider: self)
+        core.startFilter(provider: self)
         completionHandler(nil)
     }
 
     override func stopFilter(with reason: NEProviderStopReason,
                              completionHandler: @escaping () -> Void) {
-        core.stop()
+        core.stopFilter()
         completionHandler()
     }
 

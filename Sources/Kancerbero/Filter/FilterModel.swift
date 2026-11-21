@@ -14,6 +14,8 @@ final class FilterModel {
     private(set) var remembered: [RememberedDecision] = []
     private(set) var flows: [FlowRecord] = []
     private(set) var pending: [FilterRequest] = []
+    /// Recent DNS queries captured by the extension's DNS proxy. Session-only.
+    private(set) var dnsQueries: [DNSQueryRecord] = []
     /// Global override pushed to the extension; it is not a `FilterRule`.
     private(set) var blockAllNewConnections = false
     /// False when the running extension reports a different build, e.g. the
@@ -29,9 +31,11 @@ final class FilterModel {
     /// Retry and avoid duplicate probes.
     var isConnecting: Bool { connecting }
     private(set) var isBusy = false
+    private(set) var isDNSBusy = false
     var lastError: String?
 
     let controller = FilterController()
+    let dns = DNSProxyController()
 
     private var client: FilterXPCClient?
     /// Requests decided locally whose confirmation from the extension has not
@@ -74,19 +78,31 @@ final class FilterModel {
 
     func start() {
         loadPersistence()
+        dns.start()
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
             guard let self else { return }
             await self.controller.refresh()
-            if self.controller.state.isEnabled {
-                // Repair installs where the filter configuration survived but
-                // the system extension was never activated.
-                self.controller.ensureInstalled()
+            await self.dns.refresh()
+            self.syncDNSContext()
+            if self.anyCaptureEnabled {
+                if self.controller.state.isEnabled {
+                    // Repair installs where the filter configuration survived
+                    // but the system extension was never activated.
+                    self.controller.ensureInstalled()
+                }
                 await self.connect()
             }
+            var dnsTick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if self.controller.state.isEnabled && !self.isConnected && !self.connecting {
+                dnsTick += 1
+                if dnsTick >= 5 {
+                    dnsTick = 0
+                    await self.dns.refresh()
+                    self.syncDNSContext()
+                }
+                if self.anyCaptureEnabled && !self.isConnected && !self.connecting {
                     await self.connect()
                 }
             }
@@ -96,10 +112,17 @@ final class FilterModel {
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
+        dns.stop()
         client?.disconnect()
         client = nil
         isConnected = false
         runningExtensionBuild = nil
+    }
+
+    /// The XPC connection is shared by both providers. Connect whenever either
+    /// manager is on so the app receives DNS pushes even with the filter off.
+    private var anyCaptureEnabled: Bool {
+        controller.state.isEnabled || dns.isManagerEnabled
     }
 
     // MARK: - Filter lifecycle
@@ -127,17 +150,29 @@ final class FilterModel {
         isBusy = true
         defer { isBusy = false }
         await controller.disable()
-        client?.disconnect()
-        client = nil
-        isConnected = false
-        runningExtensionBuild = nil
         flows.removeAll()
         pending.removeAll()
+        // Keep the XPC connection while DNS capture is still on: both providers
+        // share it, and the DNS tab must keep receiving pushes.
+        if !dns.isManagerEnabled {
+            client?.disconnect()
+            client = nil
+            isConnected = false
+            runningExtensionBuild = nil
+        }
+        syncDNSContext()
     }
 
     func uninstallFilter() async {
         isBusy = true
         defer { isBusy = false }
+        // Remove the DNS proxy configuration first so it never points at a
+        // bundle that is about to disappear.
+        if dns.isManagerEnabled {
+            await dns.disable()
+        }
+        await dns.removeConfiguration()
+        dnsQueries.removeAll()
         await controller.uninstall()
         client?.disconnect()
         client = nil
@@ -145,6 +180,113 @@ final class FilterModel {
         runningExtensionBuild = nil
         flows.removeAll()
         pending.removeAll()
+        syncDNSContext()
+    }
+
+    // MARK: - DNS capture
+
+    /// Enables DNS capture independently of the content filter. The shared
+    /// system extension must be installed first; this asks the filter
+    /// controller to activate it without enabling `NEFilterManager`.
+    @discardableResult
+    func enableDNSCapture() async -> Bool {
+        guard dns.isSupported else {
+            lastError = "This build does not carry the DNS proxy entitlement."
+            return false
+        }
+        isDNSBusy = true
+        defer { isDNSBusy = false }
+
+        if !controller.state.isEnabled {
+            let installed = await controller.ensureExtensionInstalled()
+            syncDNSContext()
+            if !installed {
+                return false
+            }
+        }
+
+        let enabled = await dns.enable()
+        if enabled {
+            await connect()
+        }
+        syncDNSContext()
+        return enabled
+    }
+
+    @discardableResult
+    func disableDNSCapture() async -> Bool {
+        isDNSBusy = true
+        defer { isDNSBusy = false }
+        let disabled = await dns.disable()
+        syncDNSContext()
+        if disabled && !controller.state.isEnabled {
+            client?.disconnect()
+            client = nil
+            isConnected = false
+            runningExtensionBuild = nil
+        }
+        return disabled
+    }
+
+    func retryDNSConnection() async {
+        isDNSBusy = true
+        defer { isDNSBusy = false }
+        await dns.refresh()
+        if dns.isManagerEnabled {
+            await connect()
+        }
+        syncDNSContext()
+    }
+
+    func clearDNSQueries() {
+        dnsQueries.removeAll()
+        Task { [weak self] in
+            guard let client = self?.client else { return }
+            _ = await client.request(FilterCodec.envelope(.clearDNS))
+        }
+    }
+
+    // MARK: - DNS metrics
+
+    func dnsQueriesLastMinute(at now: Date = Date()) -> Int {
+        let cutoff = now.addingTimeInterval(-60)
+        return dnsQueries.reduce(0) { $0 + ($1.startedAt >= cutoff ? 1 : 0) }
+    }
+
+    var dnsUniqueDomains: Int {
+        Set(dnsQueries.map(\.normalizedName)).count
+    }
+
+    var dnsFailures: Int {
+        dnsQueries.reduce(0) { $0 + ($1.isFailure ? 1 : 0) }
+    }
+
+    func recentDNSQueries(limit: Int) -> [DNSQueryRecord] {
+        Array(dnsQueries.prefix(limit))
+    }
+
+    func filteredDNSQueries(search: String) -> [DNSQueryRecord] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return dnsQueries }
+        return dnsQueries.filter { record in
+            record.normalizedName.contains(query)
+                || record.processName.lowercased().contains(query)
+                || record.executablePath.lowercased().contains(query)
+                || record.type.lowercased().contains(query)
+                || record.rcodeText.lowercased().contains(query)
+                || record.answers.contains { $0.lowercased().contains(query) }
+                || record.transportLabel.lowercased().contains(query)
+        }
+    }
+
+    /// Feeds the DNS controller with the shared extension/XPC state.
+    private func syncDNSContext() {
+        dns.updateExtensionContext(
+            supported: dns.isSupported,
+            requiresApproval: controller.state == .requiresApproval,
+            activating: controller.state == .activating || controller.isActivating,
+            connected: isConnected,
+            providerRunning: status?.dnsProxyRunning)
     }
 
     // MARK: - Rules
@@ -325,15 +467,18 @@ final class FilterModel {
                 if !connected {
                     self?.runningExtensionBuild = nil
                 }
+                self?.syncDNSContext()
             }
         )
         self.client = client
 
         guard await client.connect() else {
             isConnected = false
+            syncDNSContext()
             return
         }
         isConnected = true
+        syncDNSContext()
         await pushRules()
 
         if let reply = await client.request(FilterCodec.envelope(.snapshotRequest)),
@@ -374,7 +519,11 @@ final class FilterModel {
         locallyResolved.removeAll()
         pending = snapshot.pending
         history = snapshot.history
+        dnsQueries = Array((snapshot.dnsQueries ?? [])
+            .sorted { $0.startedAt > $1.startedAt }
+            .prefix(500))
         announcePendingIfNeeded()
+        syncDNSContext()
     }
 
     private func apply(_ push: FilterPush) {
@@ -410,6 +559,24 @@ final class FilterModel {
             flows.removeAll { removed.contains($0.id) }
         }
 
+        if let removedDNS = push.removedDNS, !removedDNS.isEmpty {
+            let removedIDs = Set(removedDNS)
+            dnsQueries.removeAll { removedIDs.contains($0.id) }
+        }
+        if let updates = push.dns, !updates.isEmpty {
+            for record in updates {
+                if let index = dnsQueries.firstIndex(where: { $0.id == record.id }) {
+                    dnsQueries[index] = record
+                } else {
+                    dnsQueries.append(record)
+                }
+            }
+            dnsQueries.sort { $0.startedAt > $1.startedAt }
+            if dnsQueries.count > 500 {
+                dnsQueries.removeLast(dnsQueries.count - 500)
+            }
+        }
+
         if !push.history.isEmpty {
             history.insert(contentsOf: push.history, at: 0)
             if history.count > 200 {
@@ -419,6 +586,9 @@ final class FilterModel {
 
         if !push.pending.isEmpty {
             announcePendingIfNeeded()
+        }
+        if push.status != nil {
+            syncDNSContext()
         }
     }
 
