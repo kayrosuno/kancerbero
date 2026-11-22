@@ -710,12 +710,22 @@ struct ProcessInspectorWindowView: View {
                         TableColumn("FD") { row in
                             Text("\(row.fd)").monospacedDigit()
                         }
-                        .width(min: 42, ideal: 55)
+                        .width(min: 36, ideal: 40, max: 48)
 
                         TableColumn("Type") { row in
                             Text(row.type).lineLimit(1)
                         }
-                        .width(min: 70, ideal: 100)
+                        .width(min: 70, ideal: 80, max: 100)
+
+                        TableColumn("State") { row in
+                            Text(row.state).lineLimit(1)
+                        }
+                        .width(min: 64, ideal: 74, max: 90)
+
+                        TableColumn("Size") { row in
+                            Text(row.sizeText(units: unitSystem)).monospacedDigit()
+                        }
+                        .width(min: 50, ideal: 58, max: 74)
 
                         TableColumn("Name") { row in
                             Text(row.name)
@@ -724,16 +734,7 @@ struct ProcessInspectorWindowView: View {
                                 .truncationMode(.middle)
                                 .help(row.name)
                         }
-
-                        TableColumn("State") { row in
-                            Text(row.state).lineLimit(1)
-                        }
-                        .width(min: 70, ideal: 100)
-
-                        TableColumn("Size") { row in
-                            Text(row.sizeText(units: unitSystem)).monospacedDigit()
-                        }
-                        .width(min: 70, ideal: 100)
+                        .width(min: 200, ideal: 600, max: .infinity)
                     }
                 } else if detail.restricted {
                     restrictedNotice
