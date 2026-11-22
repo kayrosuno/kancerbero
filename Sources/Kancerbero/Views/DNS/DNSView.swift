@@ -93,13 +93,13 @@ struct DNSView: View {
                     .controlSize(.small)
             }
 
+            doHNotice
+
             if let title = actionTitle {
                 Button(title, action: performAction)
                     .controlSize(.small)
                     .help(actionHelp)
             }
-
-            doHNotice
 
             Button("Clear") {
                 filter.clearDNSQueries()
