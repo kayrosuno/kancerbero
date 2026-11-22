@@ -776,7 +776,7 @@ $K --screenshot /tmp/kb-cpu-selected.png --section cpu \
   absorbe la tabla de procesos. Con las tarjetas colapsadas la franja desaparece y la tabla ocupa
   todo el alto. Comparar una captura a 1440×860 con otra de ventana más alta.
 - Ancho de las cards de Disk → Analyzer y Daemons: en una ventana ancha las cuatro tarjetas del
-  Analyzer (170 pt cada una) y las seis de Daemons (máximo 170 pt) mantienen el mismo ancho que a
+  Analyzer (170 pt cada una) y las seis de Daemons (máximo 140 pt) mantienen el mismo ancho que a
   1340×700 y quedan alineadas a la izquierda, con espacio libre a la derecha; nada se recorta ni se
   reparte de más. Comparar capturas a `--screenshot-size 1340x700`, 1440×860 y 1800×900.
 - Temperaturas: `$P symbols` debe informar `Thermal: available`; `$P thermal --seconds 5
@@ -1032,6 +1032,9 @@ $APP --screenshot /tmp/kb-processes.png --section networking --tab processes \
 
 - La tabla solo lista procesos con flujos TCP/UDP o sockets (UNIX/RAW incluidos). Comparar los
   tipos y conteos con `lsof -nP -i`/`netstat` y con el inspector del proceso.
+- En el inspector (**Open Files and Ports**), las columnas van en el orden FD, Type, State, Size y
+  Name; las cuatro primeras quedan estrechas y Name ocupa el ancho restante y se expande al
+  ensanchar la ventana, con truncado por el medio y tooltip.
 - Comprobar las etiquetas separadas: **Domain** (INET/INET6/UNIX/SYSTEM…, tooltip con `AF_*`),
   **Protocols** (TCP/UDP/ICMP/ICMPv6/SCTP/GRE/ESP/RAW…) y **Type**
   (stream/dgram/raw/seqpacket/other), más Flows, RX/TX (Bytes), Rate (bits/s, suma de sus flujos)
@@ -1569,7 +1572,11 @@ para no reintroducirlo en el build Mac App Store.
    intervalo y tráfico excluido).
 5. **Regresión**: con el filtro desactivado, Interfaces/Connections/Processes siguen funcionando
    con nstat; `scripts/verify.sh` sin cambios.
-6. **Ventana de reglas** (Filter → **Filter Rules…**):
+6. **Resumen de reglas**: junto al campo **Filter flows**, el resumen muestra el total y el
+   desglose Allow/Deny/Ask con los mismos colores que los badges de la ventana de reglas. Coincide
+   con la tabla de **Filter Rules…**, se actualiza al cambiar, añadir o borrar una regla, y sin
+   reglas muestra «No rules». A 1340×700 cabe en una línea sin recortes.
+7. **Ventana de reglas** (Filter → **Filter Rules…**):
    - La ventana muestra el estado del filtro (Enabled/Disabled/Unsupported, conexión XPC y
      contadores) con su botón global Enable/Disable.
    - Las reglas creadas con el escudo de Processes aparecen con proceso, política, ruta y fecha;
@@ -1591,7 +1598,7 @@ para no reintroducirlo en el build Mac App Store.
    - Tras reiniciar app y extensión, reglas y decisiones se conservan (la app empuja el snapshot
      al conectar). El handshake sigue aceptando `schemaVersion == 1`; las cachés antiguas que
      incluyeran `enabled` se decodifican igual porque la clave desconocida se ignora.
-7. **Bloqueo global de conexiones nuevas** (interruptor de la pestaña Filter):
+8. **Bloqueo global de conexiones nuevas** (interruptor de la pestaña Filter):
    - Al activarlo, la tarjeta pasa a rojo con «Blocking new connections», pulso (salvo Reduce
      Motion) y el aviso naranja si el filtro está apagado; la barra de estado muestra
      **Blocking** (o **Block armed** si la extensión no corre) en cualquier sección.
@@ -1794,11 +1801,20 @@ KB_APPS_LEFTOVERS=com.anthropic.claudefordesktop $P apps
 $K --screenshot /tmp/kb-apps.png --section applications --screenshot-delay 10
 $K --screenshot /tmp/kb-apps-claude.png --section applications \
   --applications-selected Claude --screenshot-delay 10
+$K --screenshot /tmp/kb-apps-widgets.png --section applications \
+  --applications-kind widget --screenshot-delay 10
+$K --screenshot /tmp/kb-apps-cards-min.png --section applications \
+  --screenshot-size 1340x700 --screenshot-delay 10
 ```
 
 - Al abrir la pestaña por primera vez no debe haber ninguna app seleccionada ni panel lateral;
-  la tabla ocupa todo el ancho. `--applications-scope user` y `--applications-search` permiten
-  comprobar los filtros.
+  la tabla ocupa todo el ancho. `--applications-scope user`, `--applications-kind` y
+  `--applications-search` permiten comprobar los filtros.
+- El resumen son solo tres tarjetas (**Applications**, **Widgets**, **Plugins**), en una fila
+  alineada a la izquierda y de 140 pt como máximo; no hay tarjeta Selection ni chips de tipo.
+  Pulsar una alterna el tipo en el filtro (relleno, borde y check); pulsar dos veces lo restaura;
+  apagar las tres deja la tabla vacía. Los números ignoran el facet de tipo y siguen a Scope y a
+  la búsqueda.
 - Para Antigravity el panel debe mostrar **5 entradas** (app + 4: Application Support, el PNG de
   Logi, Preferences y Logs) y para Claude **13** (app + 12, incluidas las tres de Services y
   `ClaudeAgentConfig`), igual que AppCleaner. El resumen del pie debe ser la cápsula coloreada
@@ -1807,8 +1823,9 @@ $K --screenshot /tmp/kb-apps-claude.png --section applications \
   widgets y plugins) y `KB_APPS_LEFTOVERS` debe listar preferencias, Application Support, caches,
   contenedores, saved state, launch items y logs reales de esa app.
 - La tabla muestra icono, nombre, bundle id, tipo, origen (System/User) y tamaño del
-  seleccionado; el buscador está dentro de la tarjeta de la tabla y los chips filtran por tipo y
-  por origen. El panel derecho es una lista plana con la app siempre marcada (check fijo) y cada
+  seleccionado; el buscador está dentro de la tarjeta de la tabla, los chips **Scope** filtran
+  por origen y las tarjetas por tipo. El panel derecho es una lista plana con la app siempre
+  marcada (check fijo) y cada
   relacionada en dos líneas (nombre y ruta) con su icono, tamaño y marca `admin` cuando toca.
 - Las apps Apple de `/Applications` (Xcode, Developer, Feedback Assistant…) aparecen sin
   candado y con aviso en la hoja de confirmación; `Safari.app` no se lista y todo lo que resuelve
@@ -1829,11 +1846,17 @@ $K --screenshot /tmp/kb-apps-claude.png --section applications \
   los del usuario siguen funcionando.
 - Fallback de permisos: con un ítem escribible cuyo padre no lo es (`chmod -w ~/Applications`),
   `FileManager.trashItem` falla con `EACCES`; el daemon debe reintentarlo y moverlo a `~/.Trash`.
-  La alerta cuenta el ítem como movido, no como fallo, y no deben aparecer resultados duplicados.
+  El informe cuenta el ítem como movido, no como fallo, y no deben aparecer resultados duplicados.
+- Hoja de fallos: tras una operación con errores se abre sola (no el alert) cuando termina de
+  cerrarse la confirmación; lista **todas** las rutas fallidas (no solo cuatro), con `Error:` y
+  `Code:`, y el texto es seleccionable. **Copy Report** copia el informe completo: verificarlo con
+  `pbpaste | head -40`. El éxito muestra solo el alert «Removal finished»; el fallo del helper,
+  solo su alert. `--screenshot` no captura hojas: comprobarlo en la app.
 - Contenedores TCC: con `~/Library/Containers/<bundle-id>` de otra app, `trashItem` y el daemon
-  reciben `kTCCServiceSystemPolicyAppDataDetailed` denegado sin Acceso Total al Disco. La alerta
-  debe mostrar la ruta, el aviso de Acceso Total al Disco y el botón que abre
-  `Privacy_AllFiles`; no debe mostrar un error genérico de «permission» sin explicación.
+  reciben `kTCCServiceSystemPolicyAppDataDetailed` denegado sin Acceso Total al Disco. La hoja de
+  fallos debe listar la ruta con `Error:` y `Code:`, mostrar el aviso de Acceso Total al Disco y el
+  botón que abre `Privacy_AllFiles`; no debe mostrar un error genérico de «permission» sin
+  explicación.
   Tras conceder Acceso Total al Disco a `uno.kayros.kancerbero` y reabrir la app, el borrado debe
   completarse y el contenedor aparecer en `~/.Trash` con propietario del usuario.
 - Comprobar `tccd` (`log show --predicate 'process == "tccd"'`) para ver la petición de la app

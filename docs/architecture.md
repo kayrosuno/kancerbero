@@ -162,8 +162,8 @@
   **Agents** y **Daemons** alternan el tipo dentro del conjunto, y **Running / Stopped / Disabled /
   Not loaded** alternan ese estado, con la misma semántica: se muestran las filas de los valores
   pulsados y apagar todos los de un grupo no coincide con ninguna fila. Las seis tarjetas usan una
-  rejilla fija de seis columnas para caber en una fila y se quedan en su ancho mínimo (máximo
-  170 pt, el de `KBTheme.summaryCardMinWidth`), alineadas a la izquierda: al ampliar la ventana el
+  rejilla fija de seis columnas para caber en una fila y se quedan en su ancho máximo local
+  (140 pt, `DaemonsView.cardMaxWidth`), alineadas a la izquierda: al ampliar la ventana el
   espacio libre queda a la derecha. Su ayuda usa `hoverHelpPopover` (el mismo modificador que el
   aviso DoH/DoT de DNS): el popover aparece tras 400 ms de hover y se mantiene mientras el
   ratón sigue encima. **Scope** y **Origin** son
@@ -251,11 +251,20 @@
   application groups de los entitlements—, Saved State, launch items, Logs, WebKit/HTTPStorages)
   con la coincidencia de AppCleaner (bundle id case-insensitive por `contains`/prefijo,
   nombres sensibles a mayúsculas) y un recorrido profundo de `~/Library` y `/Library`; los bundles
-  se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por tipo y
-  origen. `ApplicationsModel` cachea leftovers y
+  se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por
+  origen (chips **Scope**) y por tipo mediante las tarjetas. El resumen son tres `SummaryCard`
+  seleccionables —**Applications**, **Widgets** y **Plugins**— de 140 pt máx. en una fila
+  alineada a la izquierda; su valor usa `visibleCount(of:)`, que cuenta por tipo ignorando ese
+  facet pero respetando ámbito y búsqueda, y apagar las tres oculta todas las filas. El chip bar
+  de **Type** ya no existe. `ApplicationsModel` expone `widgetCount`/`pluginCount` (y
+  `extensionCount` como suma) y cachea leftovers y
   tamaños; `TrashCoordinator` mueve a la papelera las rutas escribibles del usuario y envía las de
   `/Library` y `/Applications` al daemon root mediante `trashItems`, validado con
-  `KBPathPolicy`.
+  `KBPathPolicy`. Si el borrado deja fallos, `TrashFailureReport` reúne todas las rutas con su
+  mensaje y código y `TrashFailureSheet` las muestra en una hoja de 760×580 con texto
+  monoespaciado seleccionable, guía de FDA y **Copy Report**; el éxito y el fallo del helper usan
+  el alert «Removal finished». La hoja se presenta con `pendingOutcome` una vez cerrada la
+  confirmación.
 - `DockIconController`/`DockIconView`: `NSDockTile.contentView` con una vista AppKit que dibuja
   CPU usage/history, red, disco (`IOBlockStorageDriver`), memoria, presión, GPU y energía; el
   controlador vive en `KancerberoApp`, refresca cada 0,5 s y no depende de ninguna vista. La
@@ -410,7 +419,9 @@
    - `PROC_PIDFDVNODEPATHINFO` para rutas y tamaño de ficheros.
    - `proc_pidfdinfo` exige mismo uid salvo root: el daemon root es necesario para otros usuarios.
    - La pestaña **Open Files and Ports** fusiona por `fd` los descriptores de `PROC_PIDLISTFDS` con
-     la información de socket (`protocolLabel`, endpoints y estado). `Ports` en Statistics es el
+     la información de socket (`protocolLabel`, endpoints y estado). La tabla ordena las columnas
+     FD, Type, State y Size con anchos estrechos y máximos acotados, y deja **Name** al final para
+     que absorba el ancho restante. `Ports` en Statistics es el
      número de sockets abiertos, el equivalente público más cercano al contador de AM.
 
 ## Daemons
@@ -755,7 +766,9 @@
   filter» corre en segundo plano sin bloquear el resto. Las operaciones de `NEFilterManager`
   (`loadFromPreferences`/`saveToPreferences`/`removeFromPreferences`) tienen un timeout de 5 s
   con una continuación one-shot, para que un daemon de NetworkExtension que no responde deje el
-  estado en `.failed` en vez de colgar la UI. Ventana **Filter rules**
+  estado en `.failed` en vez de colgar la UI. La barra del Filter muestra junto a **Filter flows**
+  un resumen de las reglas (total y desglose Allow/Deny/Ask con los colores de `PolicyBadge`) que
+  se actualiza con `filter.rules`. Ventana **Filter rules**
   (`FilterRulesView`, abierta con **Filter Rules…** desde el Filter) con estado, reglas y decisiones
   recordadas. La columna **Policy** es un badge pulsable que abre un popover con Ask/Allow/Deny,
   checkmark en la actual y la descripción de cada opción (el `Menu` nativo perdía el color y la

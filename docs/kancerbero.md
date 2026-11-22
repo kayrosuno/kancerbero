@@ -232,7 +232,7 @@ El detalle de binarios, permisos, instalación y librerías está en
   arrancar; solo se muestran las filas de los valores pulsados y un grupo sin nada pulsado no
   muestra filas. La búsqueda vive en la cabecera de la tarjeta Services y las tarjetas Running /
   Stopped / Disabled alternan ese estado en el filtro. Las seis tarjetas caben en una fila y
-  conservan su ancho mínimo (alineadas a la izquierda) al ampliar la ventana; al mantener el ratón
+  conservan su ancho máximo (140 pt, alineadas a la izquierda) al ampliar la ventana; al mantener el ratón
   sobre una tarjeta, su explicación aparece en un popover tras 400 ms y se mantiene mientras
   el ratón siga encima. La tabla es
   ordenable por cualquiera de sus
@@ -263,6 +263,16 @@ El detalle de binarios, permisos, instalación y librerías está en
   conector) con el gráfico de 12 h de carga, bandas verdes del tiempo en AC y «Time on AC/Battery»,
   consumo por proceso en vatios y wake-ups inactivos con histórico, procesos que impiden dormir, y
   tabla ordenada por energía (Command, PID, USER, Energy, Impact, Wake-ups, CPU%, Preventing Sleep).
+- **Applications** — desinstalador tipo AppCleaner. Tres tarjetas compactas (**Applications**,
+  **Widgets**, **Plugins**) en una fila, de 140 pt como máximo y alineadas a la izquierda. Cada
+  tarjeta muestra cuántos bundles de su tipo cumplen el ámbito y la búsqueda, y al pulsarla
+  alterna ese tipo en el filtro (relleno, borde y check cuando está activa); no hay chips de
+  tipo, y si se apagan las tres no se muestra ninguna fila. Los chips **Scope** filtran por
+  User/System, el buscador por nombre, bundle id o ruta, y **Rescan** relanza el inventario.
+  Seleccionar una app abre el panel de ficheros relacionados; **Move to Trash** pide confirmación
+  y mueve la app y los elementos marcados a la papelera. Si el borrado falla, una hoja grande
+  lista todas las rutas no eliminadas con su error y código, permite seleccionar el texto y
+  ofrece **Copy Report** para llevarlo a otra aplicación; el éxito se avisa con un alert breve.
 
 **Dock icon** — el menú `Dock Icon` (y Ajustes → Dock) cambia el icono del Dock por gráficos en
 vivo, igual que Activity Monitor: aplicación, uso e histórico de CPU, uso de red, actividad de
@@ -295,7 +305,10 @@ barra del Filter incluye **Resolve names** (comparte estado con la tabla de Conn
 **Filter Rules…**, que abre una ventana
 con el estado del filtro y la lista de reglas (cambiar la política pulsando su badge, y borrar
 seleccionando la fila y usando **Delete** en la cabecera, la papelera de la fila o el menú
-contextual) y de decisiones recordadas (borrar). La pestaña incluye además un interruptor global
+contextual) y de decisiones recordadas (borrar). Junto al campo **Filter flows**, un resumen
+compacto muestra el total de reglas y su desglose por política (Allow en verde, Deny en rojo y
+Ask en naranja), con los mismos colores que los badges de la ventana de reglas; sin reglas
+muestra «No rules». La pestaña incluye además un interruptor global
 **Block all new connections**: mientras está activo deniega todo flujo nuevo (también los de
 procesos con Allow o decisión recordada) sin crear ninguna regla, se conserva al reiniciar y la
 tarjeta se vuelve roja con un pulso; la barra de estado muestra **Blocking** (o **Block armed**
@@ -411,6 +424,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--memory-search <texto>] [--memory-selected <pid>] \
   [--energy-search <texto>] [--energy-selected <pid>] \
   [--applications-search <texto>] [--applications-selected <bundle-id>] \
+  [--applications-kind application|widget|plugin[,..]] \
   [--applications-scope user|system] \
   [--show-status] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
@@ -591,4 +605,5 @@ Compara con `netstat -ibI`, `lsof -nP -i`, `nettop` y Activity Monitor. Detalle 
   independiente por proceso con Statistics organizada en tres grupos visuales: Process (CPU, hilos,
   grupo, padre, usuario y ruta), Memory (footprint, real, virtual, private, shared y puertos) y
   System (llamadas Mach y Unix, mensajes Mach in/out, cambios de contexto, fallos y page ins),
-  además de Open Files and Ports (descriptores y sockets fusionados por fd).
+  además de Open Files and Ports (descriptores y sockets fusionados por fd), con las columnas
+  FD, Type, State, Size y Name, que ocupa el ancho restante y se expande al ensanchar la ventana.
