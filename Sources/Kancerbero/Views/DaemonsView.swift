@@ -223,13 +223,15 @@ struct DaemonsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Six cards in a single row, capped at the theme minimum so widening the
-    /// window leaves free space on the right instead of stretching the cards.
+    /// Six cards in a single row, capped at 140 pt each so widening the window
+    /// leaves free space on the right instead of stretching the cards.
     private var cardColumns: [GridItem] {
         Array(repeating: GridItem(.flexible(minimum: 120,
-                                            maximum: KBTheme.summaryCardMinWidth),
+                                            maximum: Self.cardMaxWidth),
                                   spacing: 8), count: 6)
     }
+
+    private static let cardMaxWidth: CGFloat = 140
 
     private var controls: some View {
         ViewThatFits(in: .horizontal) {
