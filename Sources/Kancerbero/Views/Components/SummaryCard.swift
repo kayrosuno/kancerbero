@@ -96,6 +96,7 @@ struct SummaryCard: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 if isSelected { checkmark }
             }
 

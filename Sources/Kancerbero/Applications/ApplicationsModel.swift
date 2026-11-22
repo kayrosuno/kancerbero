@@ -54,18 +54,39 @@ final class ApplicationsModel {
         }
     }
 
+    private var normalizedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func matchesSearch(_ bundle: KBAppBundle, query: String) -> Bool {
+        guard !query.isEmpty else { return true }
+        return bundle.name.lowercased().contains(query)
+            || (bundle.displayName?.lowercased().contains(query) ?? false)
+            || (bundle.bundleIdentifier?.lowercased().contains(query) ?? false)
+    }
+
     var visibleBundles: [KBAppBundle] {
-        let query = searchText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
+        let query = normalizedQuery
         return bundles.filter { bundle in
-            guard kindFilter.contains(bundle.kind),
-                  scopeFilter.contains(bundle.scope) else { return false }
-            guard !query.isEmpty else { return true }
-            return bundle.name.lowercased().contains(query)
-                || (bundle.displayName?.lowercased().contains(query) ?? false)
-                || (bundle.bundleIdentifier?.lowercased().contains(query) ?? false)
+            kindFilter.contains(bundle.kind)
+                && scopeFilter.contains(bundle.scope)
+                && matchesSearch(bundle, query: query)
         }
+    }
+
+    /// Bundles matching scope and search, ignoring the kind facet. Card counts
+    /// use this so each number equals the rows contributed when toggled on,
+    /// mirroring DaemonsView's clearing-own-facet behavior.
+    private var kindBaseBundles: [KBAppBundle] {
+        let query = normalizedQuery
+        return bundles.filter { bundle in
+            scopeFilter.contains(bundle.scope)
+                && matchesSearch(bundle, query: query)
+        }
+    }
+
+    func visibleCount(of kind: KBAppKind) -> Int {
+        kindBaseBundles.lazy.filter { $0.kind == kind }.count
     }
 
     var selectedBundle: KBAppBundle? {
@@ -83,11 +104,19 @@ final class ApplicationsModel {
     }
 
     var applicationCount: Int {
-        bundles.filter { $0.kind == .application }.count
+        bundles.lazy.filter { $0.kind == .application }.count
+    }
+
+    var widgetCount: Int {
+        bundles.lazy.filter { $0.kind == .widget }.count
+    }
+
+    var pluginCount: Int {
+        bundles.lazy.filter { $0.kind == .plugin }.count
     }
 
     var extensionCount: Int {
-        bundles.count - applicationCount
+        widgetCount + pluginCount
     }
 
     func refresh(force: Bool = false) async {

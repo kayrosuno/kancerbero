@@ -7,9 +7,16 @@ struct ApplicationsView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(UIState.self) private var ui
     @State private var confirming = false
+    @State private var confirmationDismissed = true
+    @State private var pendingOutcome: TrashOutcome?
     @State private var resultMessage: String?
-    @State private var permissionHint = false
+    @State private var failureReport: TrashFailureReport?
     @State private var isPreparingTrash = false
+
+    private enum TrashOutcome {
+        case message(String)
+        case failure(TrashFailureReport)
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -42,7 +49,7 @@ struct ApplicationsView: View {
                 ApplicationsTable(selection: $model.selectedPath)
                 if model.selectedBundle != nil {
                     LeftoversPanel(onClose: { model.clearSelection() },
-                                   onTrash: { confirming = true })
+                                   onTrash: { requestConfirmation() })
                         .frame(minWidth: 380, idealWidth: 520, maxWidth: 600)
                         .transition(.move(edge: .trailing))
                 }
@@ -67,19 +74,26 @@ struct ApplicationsView: View {
             appModel.refreshFullDiskAccess()
 #endif
         }
-        .sheet(isPresented: $confirming) { confirmation }
+        .sheet(isPresented: $confirming, onDismiss: {
+            confirmationDismissed = true
+            flushPendingOutcome()
+        }) {
+            confirmation
+        }
+        .sheet(item: $failureReport) { report in
+#if APP_STORE
+            TrashFailureSheet(report: report)
+#else
+            TrashFailureSheet(report: report) {
+                appModel.openFullDiskAccessSettings()
+            }
+#endif
+        }
         .alert("Removal finished", isPresented: Binding(
             get: { resultMessage != nil },
-            set: { if !$0 { resultMessage = nil; permissionHint = false } }
+            set: { if !$0 { resultMessage = nil } }
         )) {
-            if permissionHint {
-                Button("Open Full Disk Access") {
-                    resultMessage = nil
-                    permissionHint = false
-                    appModel.openFullDiskAccessSettings()
-                }
-            }
-            Button("OK") { resultMessage = nil; permissionHint = false }
+            Button("OK") { resultMessage = nil }
         } message: {
             Text(resultMessage ?? "")
         }
@@ -121,22 +135,68 @@ struct ApplicationsView: View {
     // MARK: - Summary
 
     private var summary: some View {
-        LazyVGrid(columns: KBTheme.summaryColumns, spacing: KBTheme.summaryGridSpacing) {
-            SummaryCard(title: "Applications",
-                        value: "\(model.applicationCount)",
-                        caption: "installed bundles",
-                        systemImage: "app.dashed",
-                        tint: Color(red: 0.20, green: 0.70, blue: 0.62))
-            SummaryCard(title: "Widgets & plugins",
-                        value: "\(model.extensionCount)",
-                        caption: "extensions and panels",
-                        systemImage: "puzzlepiece.extension",
-                        tint: Color(red: 0.62, green: 0.42, blue: 0.95))
-            SummaryCard(title: "Selection",
-                        value: KBFormat.bytes(model.selectedBytes),
-                        caption: "\(model.selectedLeftovers.count) related files",
-                        systemImage: "trash",
-                        tint: Color(red: 0.94, green: 0.56, blue: 0.18))
+        LazyVGrid(columns: cardColumns, alignment: .leading, spacing: 8) {
+            SummaryCard(
+                title: "Applications",
+                value: KBFormat.compactCount(model.visibleCount(of: .application)),
+                caption: "installed apps",
+                systemImage: "app.dashed",
+                tint: Color(red: 0.20, green: 0.70, blue: 0.62),
+                action: { toggleKind(.application) },
+                isSelected: model.kindFilter.contains(.application),
+                filterHint: "Toggle applications"
+            )
+            .hoverHelpPopover(
+                "Applications: app bundles in /Applications and ~/Applications. "
+                + "Click to include or exclude them from the table.")
+
+            SummaryCard(
+                title: "Widgets",
+                value: KBFormat.compactCount(model.visibleCount(of: .widget)),
+                caption: "widget extensions",
+                systemImage: "square.grid.2x2.fill",
+                tint: Color(red: 0.62, green: 0.42, blue: 0.95),
+                action: { toggleKind(.widget) },
+                isSelected: model.kindFilter.contains(.widget),
+                filterHint: "Toggle widgets"
+            )
+            .hoverHelpPopover(
+                "Widgets: widget extensions installed by applications. "
+                + "Click to include or exclude them from the table.")
+
+            SummaryCard(
+                title: "Plugins",
+                value: KBFormat.compactCount(model.visibleCount(of: .plugin)),
+                caption: "plug-ins and panels",
+                systemImage: "puzzlepiece.extension",
+                tint: Color(red: 0.33, green: 0.57, blue: 0.94),
+                action: { toggleKind(.plugin) },
+                isSelected: model.kindFilter.contains(.plugin),
+                filterHint: "Toggle plugins"
+            )
+            .hoverHelpPopover(
+                "Plugins: plug-ins and extension panels installed by applications. "
+                + "Click to include or exclude them from the table.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Three cards in a single row, capped at 140 pt so widening the window
+    /// leaves free space on the right instead of stretching the cards.
+    private var cardColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 120, maximum: 140),
+                                  spacing: 8), count: 3)
+    }
+
+    private func toggleKind(_ kind: KBAppKind) {
+        withAnimation(.snappy(duration: 0.2)) {
+            var next = model.kindFilter
+            if next.contains(kind) {
+                next.remove(kind)
+            } else {
+                next.insert(kind)
+            }
+            model.kindFilter = next
         }
     }
 
@@ -144,13 +204,6 @@ struct ApplicationsView: View {
 
     private var controls: some View {
         HStack(spacing: 10) {
-            MultiSelectChipBar(
-                selection: kindSelection,
-                label: "Type",
-                options: [.application, .widget, .plugin],
-                title: { $0.pluralTitle },
-                tint: { _ in AppSection.applications.tint }
-            )
             MultiSelectChipBar(
                 selection: scopeSelection,
                 label: "Scope",
@@ -171,16 +224,6 @@ struct ApplicationsView: View {
             }
             .disabled(model.isScanning || model.isTrashing)
         }
-    }
-
-    private var kindSelection: Binding<Set<KBAppKind>> {
-        Binding(
-            get: { model.kindFilter },
-            set: { next in
-                guard !next.isEmpty else { return }
-                model.kindFilter = next
-            }
-        )
     }
 
     private var scopeSelection: Binding<Set<KBAppScope>> {
@@ -297,8 +340,31 @@ struct ApplicationsView: View {
         }
     }
 
+    private func requestConfirmation() {
+        confirmationDismissed = false
+        confirming = true
+    }
+
+    private func present(_ outcome: TrashOutcome) {
+        pendingOutcome = outcome
+        flushPendingOutcome()
+    }
+
+    /// Presents only after the confirmation sheet has fully dismissed, so the
+    /// alert or the report sheet is not dropped by SwiftUI.
+    private func flushPendingOutcome() {
+        guard !confirming, confirmationDismissed,
+              let outcome = pendingOutcome else { return }
+        pendingOutcome = nil
+        switch outcome {
+        case .message(let message):
+            resultMessage = message
+        case .failure(let report):
+            failureReport = report
+        }
+    }
+
     private func performTrash() async {
-        permissionHint = false
         let bundle = model.selectedBundle
         let appNeedsDaemon = bundle.map {
             !$0.isProtected && !FileManager.default.isWritableFile(atPath: $0.path)
@@ -317,8 +383,9 @@ struct ApplicationsView: View {
             await appModel.restartDaemonService()
             isPreparingTrash = false
             guard daemonReady else {
-                resultMessage = "The background helper could not be restarted. "
-                    + "Start it from System status and try again."
+                confirming = false
+                present(.message("The background helper could not be restarted. "
+                    + "Start it from System status and try again."))
                 return
             }
         }
@@ -334,27 +401,29 @@ struct ApplicationsView: View {
             }
             return try client.trashItems(items)
         }
+
+        guard !results.isEmpty else { return }
+
         let failed = results.filter { !$0.ok }
-        permissionHint = failed.contains {
+        guard !failed.isEmpty else {
+            present(.message("Moved \(results.count) items to the Trash."))
+            return
+        }
+
+        let permissionDenied = failed.contains {
             $0.code == KBTrashError.permissionCode
                 && isProtectedAppDataPath($0.path)
         }
-        if permissionHint {
+        if permissionDenied {
             appModel.noteFullDiskAccessDenied()
         }
-        if failed.isEmpty {
-            resultMessage = "Moved \(results.count) items to the Trash."
-        } else {
-            let details = failed.prefix(4).map {
-                "\($0.path): \($0.message ?? "error")"
-            }.joined(separator: "\n")
-            var message = "\(results.count - failed.count) moved, "
-                + "\(failed.count) failed.\n\(details)"
-            if permissionHint {
-                message += "\n\n" + appModel.fullDiskAccessAlertGuidance
-            }
-            resultMessage = message
-        }
+#if APP_STORE
+        let guidance: String? = nil
+#else
+        let guidance = permissionDenied ? appModel.fullDiskAccessAlertGuidance : nil
+#endif
+        present(.failure(TrashFailureReport(results: results,
+                                            fullDiskAccessGuidance: guidance)))
     }
 
     private func isProtectedAppDataPath(_ path: String) -> Bool {
