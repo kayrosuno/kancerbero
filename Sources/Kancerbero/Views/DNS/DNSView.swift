@@ -99,6 +99,8 @@ struct DNSView: View {
                     .help(actionHelp)
             }
 
+            doHNotice
+
             Button("Clear") {
                 filter.clearDNSQueries()
             }
@@ -106,6 +108,27 @@ struct DNSView: View {
             .disabled(filter.dnsQueries.isEmpty)
             .help("Clear the in-memory DNS history")
         }
+    }
+
+    private var doHNotice: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "info.circle")
+                .font(.system(size: 9))
+            Text("DoH/DoT not captured")
+                .font(.system(size: 9.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(.tertiary)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("DoH and DoT traffic is not captured")
+        .hoverHelpPopover(doHExplanation)
+    }
+
+    private var doHExplanation: String {
+        "DoH and DoT wrap DNS queries in encrypted HTTPS/TLS connections (ports 443 and 853), "
+            + "so they never pass through the system DNS proxy and cannot be observed."
     }
 
     // MARK: - Summary

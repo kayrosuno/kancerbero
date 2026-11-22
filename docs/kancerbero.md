@@ -88,7 +88,10 @@ El detalle de binarios, permisos, instalación y librerías está en
   conectado reenvía la suscripción y en local despierta el bucle de polling. Al cambiarlo, los
   historiales se reinician para que el eje temporal del gráfico coincida con la nueva cadencia.
 - **DNS** — sub-pestaña **DNS**; la barra del filtro reúne, junto a la búsqueda, el estado de
-  captura y cuatro contadores (consultas totales, q/min, dominios únicos y fallos). La captura se activa con
+  captura y cuatro contadores (consultas totales, q/min, dominios únicos y fallos), y termina con
+  el aviso **DoH/DoT not captured**, cuyo popover, tras 400 ms con el ratón encima, explica
+  que DoH y DoT van cifrados dentro de HTTPS/TLS y no pasan por el proxy; se mantiene mientras el
+  ratón siga sobre el aviso. La captura se activa con
   `NEDNSProxyManager` de forma independiente
   del filtro de contenido: la extensión reenvía cada consulta a su resolver original y observa la
   respuesta. La tabla muestra Time, Process, Domain, Type, Answer, Latency, RCode y Resolver, con
@@ -229,7 +232,9 @@ El detalle de binarios, permisos, instalación y librerías está en
   arrancar; solo se muestran las filas de los valores pulsados y un grupo sin nada pulsado no
   muestra filas. La búsqueda vive en la cabecera de la tarjeta Services y las tarjetas Running /
   Stopped / Disabled alternan ese estado en el filtro. Las seis tarjetas caben en una fila y
-  conservan su ancho mínimo (alineadas a la izquierda) al ampliar la ventana. La tabla es
+  conservan su ancho mínimo (alineadas a la izquierda) al ampliar la ventana; al mantener el ratón
+  sobre una tarjeta, su explicación aparece en un popover tras 400 ms y se mantiene mientras
+  el ratón siga encima. La tabla es
   ordenable por cualquiera de sus
   columnas. Los agentes duplicados entre los dominios
   GUI y User se deduplican por label, conservando ambos dominios en el detalle. Inspector con

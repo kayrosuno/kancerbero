@@ -412,6 +412,9 @@ Comprobar además:
   pulsados al arrancar; si un grupo se queda sin pulsar, no se muestra ninguna fila. Las tarjetas
   Running / Stopped / Disabled reflejan el subconjunto filtrado y alternan ese estado en el
   conjunto; la tarjeta Services restablece todos los grupos y limpia la búsqueda.
+- Al mantener el ratón sobre cualquiera de las seis tarjetas aparece, tras ~400 ms, un único popover
+  con su explicación, que se mantiene mientras el ratón siga encima; no surge el tooltip nativo
+  del sistema y el popover se cierra al salir.
 - `--daemon-domain system|gui|user` sigue funcionando como atajo: system selecciona daemons y
   gui/user seleccionan agentes. Los flags `--daemon-type`, `--daemon-scope`, `--daemon-origin` y
   `--daemon-state` aceptan listas separadas por comas (p. ej. `--daemon-scope system,user`).
@@ -1713,6 +1716,10 @@ Comprobar en la pestaña **DNS**:
 - La barra de la pestaña, junto al filtro, muestra en una línea el estado de captura y los
   contadores de consultas, q/min, dominios únicos y fallos; al buscar, el contexto indica
   «N of M queries».
+- El aviso **DoH/DoT not captured** aparece junto a **Clear**; al mantener el ratón encima surge
+  un único popover tras ~400 ms que explica que DoH y DoT van cifrados (puertos 443/853) y no pasan
+  por el proxy, y se mantiene mientras el ratón no salga del aviso. No debe aparecer además el
+  tooltip nativo del sistema.
 
 Atribución: `dig` y `nslookup` aparecen con su propio PID y ruta; las consultas
 del resolvedor del sistema pueden aparecer como `mDNSResponder`, que es

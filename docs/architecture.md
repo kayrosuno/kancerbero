@@ -164,7 +164,9 @@
   pulsados y apagar todos los de un grupo no coincide con ninguna fila. Las seis tarjetas usan una
   rejilla fija de seis columnas para caber en una fila y se quedan en su ancho mínimo (máximo
   170 pt, el de `KBTheme.summaryCardMinWidth`), alineadas a la izquierda: al ampliar la ventana el
-  espacio libre queda a la derecha. **Scope** y **Origin** son
+  espacio libre queda a la derecha. Su ayuda usa `hoverHelpPopover` (el mismo modificador que el
+  aviso DoH/DoT de DNS): el popover aparece tras 400 ms de hover y se mantiene mientras el
+  ratón sigue encima. **Scope** y **Origin** son
   `CheckboxFilterGroup` (cápsulas con checkboxes, como NetworkingFilterBar). La búsqueda vive en
   la cabecera de la tarjeta sobre la tabla (patrón de `CPUProcessTable`), con el
   contador “N of M services” justo al lado del campo. La tabla es
@@ -808,8 +810,9 @@
 - UI: sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla Time/Process/Domain/Type/Answer/
   Latency/RCode/Resolver, búsqueda, selección y orden, estados de captura y aviso de build
   antiguo; en la barra de búsqueda, junto al filtro, el estado y los cuatro contadores
-  (consultas, q/min, dominios y fallos). La pestaña muestra la última captura aunque el proxy
-  esté apagado.
+  (consultas, q/min, dominios y fallos), y el aviso **DoH/DoT not captured** con un popover que
+  aparece tras 400 ms de hover y se mantiene mientras el ratón siga encima. La pestaña
+  muestra la última captura aunque el proxy esté apagado.
 - Entitlements: `dns-proxy-systemextension` (Release) o `dns-proxy` (Debug/App Store) en app y
   extensión, más `com.apple.security.network.client` en la extensión para el reenvío. Los perfiles
   Developer ID deben habilitar **DNS Proxy** en ambos App IDs.

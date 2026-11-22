@@ -163,7 +163,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.types.contains(.agent),
                 filterHint: "Toggle launch agents"
             )
-            .help("Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table.")
+            .hoverHelpPopover("Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table.")
             SummaryCard(
                 title: "Daemons",
                 value: KBFormat.compactCount(daemons),
@@ -174,7 +174,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.types.contains(.daemon),
                 filterHint: "Toggle launch daemons"
             )
-            .help("Launch daemons: system launchd jobs. Click to include or exclude them from the table.")
+            .hoverHelpPopover("Launch daemons: system launchd jobs. Click to include or exclude them from the table.")
             SummaryCard(
                 title: "Running",
                 value: KBFormat.compactCount(running),
@@ -185,7 +185,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.states.contains(.running),
                 filterHint: "Toggle running services"
             )
-            .help("Services with a live process (PID). Click to toggle this state.")
+            .hoverHelpPopover("Services with a live process (PID). Click to toggle this state.")
             SummaryCard(
                 title: "Stopped",
                 value: KBFormat.compactCount(stopped),
@@ -196,7 +196,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.states.contains(.stopped),
                 filterHint: "Toggle stopped services"
             )
-            .help("Services loaded by launchd but not running. Click to toggle this state.")
+            .hoverHelpPopover("Services loaded by launchd but not running. Click to toggle this state.")
             SummaryCard(
                 title: "Disabled",
                 value: KBFormat.compactCount(disabled),
@@ -207,7 +207,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.states.contains(.disabled),
                 filterHint: "Toggle disabled services"
             )
-            .help("Services disabled with launchd overrides (launchctl disable). Click to toggle this state.")
+            .hoverHelpPopover("Services disabled with launchd overrides (launchctl disable). Click to toggle this state.")
             SummaryCard(
                 title: "Not loaded",
                 value: KBFormat.compactCount(unloaded),
@@ -218,7 +218,7 @@ struct DaemonsView: View {
                 isSelected: ui.daemons.states.contains(.unloaded),
                 filterHint: "Toggle services not loaded by launchd"
             )
-            .help("Services whose plist exists but launchd has not loaded. Click to toggle this state.")
+            .hoverHelpPopover("Services whose plist exists but launchd has not loaded. Click to toggle this state.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
