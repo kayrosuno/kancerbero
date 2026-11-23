@@ -143,8 +143,7 @@ typedef struct {
     uint32_t soc_count;               /* SOC MTR readings */
 } kb_thermal_stats;
 
-/* Battery charge history for the last 12 hours, as Activity Monitor's Energy
-   tab shows it. Times are seconds before the moment of the read. */
+/* Battery charge history for the last 12 hours, Times are seconds before the moment of the read. */
 typedef struct {
     double *charge_times;          /* charge sample times, oldest -> newest */
     double *charge_levels;         /* percentage 0...100 */

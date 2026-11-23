@@ -1,7 +1,7 @@
 import SwiftUI
 import KancerberoCore
 
-/// Memory dashboard mirroring Activity Monitor's Memory tab: pressure,
+/// Memory dashboard: pressure,
 /// breakdown (App / Wired / Compressed / Cached / Free), the seven detail
 /// values and a process list ordered by resident memory.
 struct MemoryView: View {
@@ -73,7 +73,7 @@ struct MemoryView: View {
         }
         .buttonStyle(.plain)
         .help("Memory pressure history")
-        .popover(isPresented: $showPressureDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showPressureDetails, arrowEdge: .bottom) {
             pressureDetails
                 .padding(16)
                 .frame(width: 460)
@@ -130,15 +130,7 @@ struct MemoryView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(memoryTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(memoryTint)
     }
 
     private var compositionCard: some View {
@@ -149,7 +141,7 @@ struct MemoryView: View {
         }
         .buttonStyle(.plain)
         .help("Memory composition and detail")
-        .popover(isPresented: $showCompositionDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showCompositionDetails, arrowEdge: .bottom) {
             compositionDetails
                 .padding(16)
                 .frame(width: 460)
@@ -213,15 +205,7 @@ struct MemoryView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(memoryTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(memoryTint)
     }
 
     private var swapCard: some View {
@@ -232,7 +216,7 @@ struct MemoryView: View {
         }
         .buttonStyle(.plain)
         .help("Swap usage and status")
-        .popover(isPresented: $showSwapDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showSwapDetails, arrowEdge: .bottom) {
             swapDetails
                 .padding(16)
                 .frame(width: 460)
@@ -296,15 +280,7 @@ struct MemoryView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(memoryTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(memoryTint)
     }
 
     private func metric(_ label: String, _ value: String) -> some View {

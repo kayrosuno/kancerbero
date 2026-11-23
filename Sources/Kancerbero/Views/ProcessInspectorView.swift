@@ -34,7 +34,7 @@ enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabI
     }
 }
 
-/// Activity Monitor-style process inspector hosted in its own window. Each
+/// Each
 /// `KBProcessKey` opens an independent window, so several processes can be
 /// inspected at once.
 struct ProcessInspectorWindowView: View {

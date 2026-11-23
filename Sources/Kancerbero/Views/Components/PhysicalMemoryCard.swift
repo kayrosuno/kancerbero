@@ -18,7 +18,7 @@ struct PhysicalMemoryCard: View {
         }
         .buttonStyle(.plain)
         .help("Memory used history and breakdown")
-        .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showDetails, arrowEdge: .bottom) {
             details
                 .padding(16)
                 .frame(width: 460)
@@ -71,15 +71,7 @@ struct PhysicalMemoryCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(tint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(tint)
     }
 
     private var details: some View {

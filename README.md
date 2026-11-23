@@ -41,9 +41,7 @@
 
 <p align="center"><sub>Live per-process traffic, sockets and interface counters, with a mirrored upload/download graph.</sub></p>
 
-**Kancerbero** is the system monitor your Mac deserves: the depth of Activity Monitor, the
-clarity of a modern dashboard, and a set of tools Apple never bundled — all in one native
-SwiftUI app. Watch which app is really using the network, map every folder on your disk, control
+**Kancerbero** is the system monitor your Mac deserves: Watch which app is really using the network, map every folder on your disk, control
 launchd services without opening Terminal, and decide which connections are allowed to leave
 your Mac.
 
@@ -170,7 +168,7 @@ there.
 
 ## What makes it different
 
-- **Same foundations as Activity Monitor.** Network accounting comes from
+- **Networking activity.** Network accounting comes from
   `NetworkStatistics.framework`, disk data from IOKit and DiskArbitration, process data from
   `libproc`, temperatures from IOHID and GPU usage from IOAccelerator. The main views read those
   sources directly instead of shelling out; the process inspector keeps an `lsof` fallback.
@@ -242,7 +240,7 @@ The complete technical reference is in Spanish:
 | [`docs/kancerbero.md`](docs/kancerbero.md) | Build, run, features, daemon, disk, verification and known limitations |
 | [`docs/architecture.md`](docs/architecture.md) | Targets, XPC, collectors, UI structure and data flow |
 | [`docs/daemons-and-libraries.md`](docs/daemons-and-libraries.md) | Binaries, permissions, installation and the libraries used |
-| [`docs/private-apis.md`](docs/private-apis.md) | Reverse engineering of Activity Monitor and the evidence behind each data source |
+| [`docs/private-apis.md`](docs/private-apis.md) | evidence behind each data source |
 | [`docs/security.md`](docs/security.md) | Security model, XPC authorization, entitlements and sandboxing |
 | [`docs/verification.md`](docs/verification.md) | Reproducible checks and comparisons with system tools |
 | [`docs/updates.md`](docs/updates.md) | Sparkle feed, keys, releases and diagnostics |

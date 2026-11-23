@@ -6,10 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Activity Monitor reads its Energy-tab battery graph from a private C
+/* Reads its Energy-tab battery graph from a private C
    function in libsystemstats (in the dyld shared cache). It returns a
    dictionary with charge samples and AC/battery transitions for the last
-   12 hours; times are seconds before the call. Activity Monitor serializes
+   12 hours; times are seconds before the call. serializes
    the call on a private queue, so it is never invoked concurrently. */
 
 typedef CFDictionaryRef (*kb_battery_graph_fn)(void);
@@ -155,7 +155,7 @@ int kb_battery_charge_graph_read(kb_battery_charge_graph *out)
             return 0;
         }
         if (statesCount != stateCount) {
-            /* Activity Monitor logs "chargeDict malformed" and draws no bands. */
+            /*  logs "chargeDict malformed" and draws no bands. */
             free(out->on_ac);
             free(out->state_times);
             out->on_ac = NULL;

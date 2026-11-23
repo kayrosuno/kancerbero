@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Dock icon shows. The first five mirror Activity Monitor's
+/// What the Dock icon shows.
 /// View → Dock Icon menu; the rest expose Kancerbero's other live metrics.
 enum DockIconStyle: String, CaseIterable, Identifiable, Equatable {
     case applicationIcon

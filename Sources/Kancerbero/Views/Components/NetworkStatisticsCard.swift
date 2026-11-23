@@ -10,7 +10,6 @@ struct NetworkStatisticsCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @State private var statsHovering = false
 
     private let downloadTint = KBTheme.netDownloadTint
     private let uploadTint = KBTheme.netUploadTint
@@ -27,33 +26,7 @@ struct NetworkStatisticsCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(LinearGradient(
-                    colors: [downloadTint.opacity(0.09), uploadTint.opacity(0.05), .clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [downloadTint.opacity(statsHovering ? 0.55 : 0.30),
-                                 uploadTint.opacity(statsHovering ? 0.55 : 0.30)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing),
-                    lineWidth: statsHovering ? 1.5 : 1)
-        }
-        .shadow(color: .black.opacity(statsHovering ? 0.16 : 0.06),
-                radius: statsHovering ? 12 : 10,
-                y: statsHovering ? 5 : 4)
-        .contentShape(RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous))
-        .onHover { hovering in
-            guard !reduceMotion else { return }
-            withAnimation(.snappy(duration: 0.2)) { statsHovering = hovering }
-        }
+        .cardHighlight(downloadTint, secondary: uploadTint)
         .accessibilityElement(children: .contain)
         .help("Current upload and download rates, plus cumulative byte and packet "
               + "totals since boot. Totals cover non-loopback, non-tunnel interfaces "

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Twelve-hour battery charge history for the Energy tab, read from the same
-/// private libsystemstats graph that Activity Monitor uses. Times are seconds
+/// private libsystemstats graph . Times are seconds
 /// before the read, oldest to newest.
 public struct KBBatteryChargeGraph: Sendable, Equatable {
     public var chargeTimes: [Double]

@@ -57,7 +57,7 @@ int kb_sysctl_int(const char *name, int *value);
 
 /* CPU cores, memory, swap, load average and boot time. */
 int kb_host_stats_read(kb_host_stats *out);
-/* Host-wide memory pressure, as Activity Monitor reports it. Fills the
+/* Host-wide memory pressure. Fills the
    pressure percentage (100 - free %) and the kernel level (1/2/4). */
 int kb_memory_pressure_read(int32_t *percent, int32_t *level);
 /* GPU utilisation and memory from IOAccelerator PerformanceStatistics. */

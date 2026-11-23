@@ -40,7 +40,8 @@ struct ActivityCard: View {
                     isSelected: focus == .processes,
                     valueSize: 20,
                     iconSize: 9,
-                    verticalPadding: 4
+                    verticalPadding: 4,
+                    highlighted: true
                 ) {
                     onToggle(.processes)
                 }
@@ -56,7 +57,8 @@ struct ActivityCard: View {
                     isSelected: focus == .connections,
                     valueSize: 20,
                     iconSize: 9,
-                    verticalPadding: 4
+                    verticalPadding: 4,
+                    highlighted: true
                 ) {
                     onToggle(.connections)
                 }
@@ -73,7 +75,8 @@ struct ActivityCard: View {
                     isSelected: focus == .active,
                     valueSize: 20,
                     iconSize: 9,
-                    verticalPadding: 4
+                    verticalPadding: 4,
+                    highlighted: true
                 ) {
                     onToggle(.active)
                 }
@@ -83,15 +86,11 @@ struct ActivityCard: View {
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.cardHeight)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-        }
+        .cardHighlightWash(KBTheme.connectionsTint, secondary: KBTheme.processesTint)
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .strokeBorder(borderStyle, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
         .accessibilityElement(children: .contain)
     }
 

@@ -2,12 +2,11 @@
 
 [← Volver al README en inglés](../README.md)
 
-Monitor de red para macOS inspirado en Activity Monitor. Muestra tráfico por proceso,
+Monitor de red para macOS. Muestra tráfico por proceso,
 conexiones por proceso, contadores por interfaz y una ventana de inspección por proceso con
-estadísticas, memoria, ficheros abiertos y puertos, al estilo de Activity Monitor.
+estadísticas, memoria, ficheros abiertos y puertos.
 
-El diseño se basa en ingeniería inversa de `Activity Monitor.app` con REA (ver
-`private-apis.md`), no en suposiciones: Activity Monitor obtiene el tráfico por proceso de
+El diseño se basa en apis (ver`private-apis.md`) y obtiene el tráfico por proceso de
 `NetworkStatistics.framework`, los totales de interfaz de `sysctl(NET_RT_IFLIST2)` y los ficheros
 abiertos de `lsof`. kancerbero usa la misma fuente para el tráfico y mejora el inspector usando
 `libproc` estructurado (con `lsof` solo como fallback).
@@ -38,7 +37,9 @@ El detalle de binarios, permisos, instalación y librerías está en
 
 - **Networking** — a la izquierda, una tarjeta **Activity** con tres métricas —procesos con
   sockets, conexiones totales y conexiones activas (con tráfico en los últimos 10 s)— donde las
-  dos de conexiones actúan como filtro (todas / solo activas), y una tarjeta **Protocols** con el
+  dos de conexiones actúan como filtro (todas / solo activas); los tres tiles internos usan el
+  resaltado de su color (lavado y borde degradados, con hover) y el foco se marca con check y
+  borde reforzado. A continuación, una tarjeta **Protocols** con el
   desglose TCP4/TCP6/UDP4/UDP6/UNIX/OTHER; primero, la tarjeta **Network statistics**, fija a la
   izquierda, con las tasas actuales **Upload** arriba y **Download** debajo, en bits/s (pkt/s
   como subtítulo) y, bajo un separador, los totales acumulados **Bytes** y **Packets** In/Out
@@ -338,6 +339,17 @@ app, como texto nativo. Cuando la sidebar está oculta, el selector segmentado c
 centra en el hueco entre el título y los controles de la derecha y se mantiene centrado al
 redimensionar; al mostrar la sidebar, el selector y su reborde desaparecen. Los controles de la
 derecha conservan su posición.
+
+Las cards de las franjas de **Networking** (salvo **Traffic**), **CPU & GPU**, **Memory** y
+**Energy** comparten el resaltado de **Network statistics**: material con un lavado degradado del
+color de la tarjeta, borde degradado y sombra que se intensifican al pasar el ratón; **Activity**
+conserva además su borde de foco y **Traffic** mantiene su superficie neutra con el borde de foco.
+Las tablas y paneles mantienen su superficie neutra.
+
+Los tooltips y popovers aparecen siempre tras **400 ms**: los `.help` nativos (retardo global de
+la app), los popovers de ayuda al pasar el ratón, los popovers de detalle al hacer clic y los
+tooltips de las gráficas de Traffic, Disk I/O y el mapa radial. En las gráficas, la línea o el
+sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
 
 Las tarjetas de dashboard se pueden colapsar para dejar solo la cabecera, los filtros y la tabla.
 El botón de la toolbar (delante del selector de intervalo) colapsa o expande **todas** las

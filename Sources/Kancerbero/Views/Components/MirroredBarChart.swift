@@ -22,6 +22,8 @@ struct MirroredBarChart: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var hover: HoverSlot?
+    @State private var tooltipHover: HoverSlot?
+    @State private var tooltipTask: Task<Void, Never>?
 
     static let window = 120
     private static let axisHeight: CGFloat = 14
@@ -44,9 +46,9 @@ struct MirroredBarChart: View {
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
 
-                if let hover {
-                    tooltip(hover)
-                        .offset(x: tooltipOriginX(for: hover, width: proxy.size.width),
+                if let tooltipHover {
+                    tooltip(tooltipHover)
+                        .offset(x: tooltipOriginX(for: tooltipHover, width: proxy.size.width),
                                 y: 4)
                 }
             }
@@ -60,10 +62,32 @@ struct MirroredBarChart: View {
                     hover = nil
                 }
             }
+            .onChange(of: hover) { _, newValue in
+                tooltipTask?.cancel()
+                guard let newValue else {
+                    tooltipHover = nil
+                    return
+                }
+                // Once visible, follow the cursor without hiding; only the
+                // first appearance waits for the shared delay.
+                if tooltipHover != nil {
+                    tooltipHover = newValue
+                    return
+                }
+                tooltipTask = Task { @MainActor in
+                    try? await Task.sleep(
+                        for: .milliseconds(KBPreferences.helpDelayMilliseconds))
+                    guard !Task.isCancelled else { return }
+                    tooltipHover = newValue
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue)
+        .onDisappear {
+            tooltipTask?.cancel()
+        }
     }
 
     /// Nominal duration represented by the fixed sample window.

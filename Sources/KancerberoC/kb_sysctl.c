@@ -23,7 +23,7 @@
 #include <IOKit/storage/IOBlockStorageDriver.h>
 
 /*
- * Exported by libsystem_kernel and used by Activity Monitor. It fills the
+ * Exported by libsystem_kernel and used . It fills the
  * system-wide memory free percentage (0-100); it takes no port argument.
  */
 extern int memorystatus_get_level(int *level);
@@ -717,7 +717,7 @@ int kb_host_stats_read(kb_host_stats *out)
     }
 
     /*
-     * Memory pressure exactly as Activity Monitor reports it: the free
+     * Memory pressure: the free
      * percentage from memorystatus_get_level, inverted, plus the kernel's
      * discrete pressure level (1 normal, 2 warning, 4 critical).
      */

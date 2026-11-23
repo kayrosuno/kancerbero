@@ -129,15 +129,7 @@ struct CPUView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(tint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(tint)
     }
 
     // MARK: - Cards
@@ -177,7 +169,7 @@ struct CPUView: View {
         }
         .buttonStyle(.plain)
         .help("CPU history and core details")
-        .popover(isPresented: $showCPUDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showCPUDetails, arrowEdge: .bottom) {
             cpuDetails
                 .padding(16)
                 .frame(width: 560)
@@ -245,7 +237,7 @@ struct CPUView: View {
         }
         .buttonStyle(.plain)
         .help("Per-core load history and temperature")
-        .popover(isPresented: $showCoresDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showCoresDetails, arrowEdge: .bottom) {
             coresDetails
                 .padding(16)
                 .frame(width: 1120, height: 600, alignment: .topLeading)
@@ -319,15 +311,7 @@ struct CPUView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(cpuTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(cpuTint)
     }
 
     private func packageTemperatureBadge(_ cpu: KBCPUStats,
@@ -668,7 +652,7 @@ struct CPUView: View {
         }
         .buttonStyle(.plain)
         .help("GPU utilisation and memory")
-        .popover(isPresented: $showGPUDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showGPUDetails, arrowEdge: .bottom) {
             gpuDetails
                 .padding(16)
                 .frame(width: 460)

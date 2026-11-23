@@ -16,7 +16,7 @@ struct HoverHelpPopover: ViewModifier {
                 showTask?.cancel()
                 if hovering {
                     showTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(400))
+                        try? await Task.sleep(for: .milliseconds(KBPreferences.helpDelayMilliseconds))
                         guard !Task.isCancelled else { return }
                         isPresented = true
                     }

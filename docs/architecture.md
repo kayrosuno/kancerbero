@@ -36,12 +36,25 @@
 - `SidebarView`: selección propia con `matchedGeometryEffect` para Networking / Disk / Daemons /
   CPU / Memory / Energy / Applications; cabecera con marca y estado live, engranaje de Settings
   sobre el separador de estado y pie con fuente (daemon/local), privcheck y hora.
+- Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica a las
+  franjas de Networking (salvo Traffic), CPU, Memory y Energy el mismo resalte que Network
+  statistics —material, lavado y borde degradados con el color de la tarjeta, y sombra/borde más
+  intensos en hover—. Activity usa la variante sin borde para conservar su borde de foco; Traffic
+  mantiene su superficie neutra. Las tablas y paneles mantienen `cardRadius` (16) y su superficie
+  neutra.
+- Tooltips y popovers: `KancerberoApp.init()` fija `NSInitialToolTipDelay` a 400 ms para los
+  `.help` nativos. `HoverHelpPopover` y `DelayedPopover` usan
+  `KBPreferences.helpDelayMilliseconds` (400) para los popovers de hover y de clic;
+  `MirroredBarChart` y `RadialDiskMap` retrasan solo el texto del tooltip manteniendo inmediatos
+  la línea y el resaltado del sector.
 - `NetworkingView`: franja superior como un único `HStack` sin `ViewThatFits`: primero
   `NetworkStatisticsCard` fijo de 220 pt (tasas Upload arriba y Download debajo, en bits/s con
   pkt/s como subtítulo y, bajo un separador, totales acumulados de bytes y paquetes In/Out),
   después la
   columna `ActivityCard` (procesos con sockets, conexiones totales y conexiones activas dentro
-  de la ventana configurada —10 s por defecto—, las dos últimas como filtro todas/activas) +
+  de la ventana configurada —10 s por defecto—, las dos últimas como filtro todas/activas; sus
+  tres `MetricTile` usan `highlighted: true`, con lavado y borde degradados por color y hover, y
+  mantienen check/borde reforzado al fijar el foco) +
   `ProtocolCard`, y por último `TrafficCard` con mínimo 260. Network siempre queda en la
   franja. `TrafficCard` recibe las tasas y usa
   `TrafficModeSelector` (glass en macOS 26+, `Picker` segmentado nativo en versiones anteriores)

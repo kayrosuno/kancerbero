@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import KancerberoCore
 
-/// Twelve-hour battery charge history, modelled on Activity Monitor's Energy
+/// Twelve-hour battery charge history
 /// tab: a cyan charge line over a dashed quarter grid, with green bands for
 /// the periods the Mac was on AC power.
 struct BatteryChargeChart: View {

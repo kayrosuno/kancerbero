@@ -90,13 +90,13 @@ final class AppModel {
     var memoryCompressedHistory: [Double] = []
     var memoryCachedHistory: [Double] = []
     var memoryFreeHistory: [Double] = []
-    /// Activity Monitor-style memory pressure (0...100) and raw kernel level.
+    /// style memory pressure (0...100) and raw kernel level.
     var memoryPressureHistory: [Int] = []
     var memoryPressureLevelHistory: [Int] = []
     var gpuUsageHistory: [Double] = []
     var energyUsageHistory: [Double] = []
     var wakeupHistory: [Double] = []
-    /// Twelve-hour battery charge graph from libsystemstats, as Activity
+    /// Twelve-hour battery charge graph from libsystemstats
     /// Monitor's Energy tab shows it. Refreshed at most once a minute.
     var batteryChargeGraph: KBBatteryChargeGraph?
     var diskReadRate: Double = 0
@@ -1430,7 +1430,7 @@ final class AppModel {
 
         // A daemon built before the full KERN_PROC_ALL enumeration can report
         // far fewer processes. Merge the identities macOS sees so every table
-        // matches Activity Monitor/btop; missing counters stay restricted.
+        // matches as Activity Monitor/btop; missing counters stay restricted.
         if usingDaemon {
             let reported = patchedProcesses.count
             let metadata = ProcessCollector.metadataSnapshot()

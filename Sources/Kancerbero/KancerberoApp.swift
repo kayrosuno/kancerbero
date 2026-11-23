@@ -14,6 +14,8 @@ struct KancerberoApp: App {
     private var dockIconStyle = KBPreferences.dockIconStyleDefault
 
     init() {
+        UserDefaults.standard.set(KBPreferences.helpDelayMilliseconds,
+                                  forKey: KBPreferences.initialToolTipDelayKey)
         KBAppearance.applyStored()
     }
 
