@@ -630,6 +630,12 @@ extension ProcessInventoryRow {
 }
 
 extension AppModel {
+    /// UNIX sockets in the libproc inventory. NStat only reports TCP/UDP, so
+    /// this is the only source for the Protocols card's UNIX bucket.
+    var unixSocketCount: Int {
+        processInventory.reduce(0) { $0 + ($1.buckets?.unix ?? 0) }
+    }
+
     func filteredInterfaces(_ focus: NetworkingFocus?,
                             search: String = "") -> [KBInterfaceInfo] {
         let needle = search.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -44,11 +44,8 @@ struct NetworkingView: View {
                                                  : ProcessProtocolCategory.all
         let processSockets = tab == .processes ? ui.networking.processSocketTypes
                                                : ProcessSocketType.all
-        let ipOnly = NetworkingProtocolFilter(ipVersions: ui.networking.ipVersions)
-        let protocolCounts = Dictionary(
-            grouping: model.sources.filter(ipOnly.matches),
-            by: \.protocolBucket
-        ).mapValues(\.count)
+        let protocolCounts = protocolCounts(focus: ui.networking.focus,
+                                            ipVersions: ui.networking.ipVersions)
 
         let matchingInterfaces = model.filteredInterfaces(ui.networking.focus,
                                                           search: interfaceSearch)
@@ -130,6 +127,18 @@ struct NetworkingView: View {
         .padding(.top, 14)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// TCP/UDP connections follow the Processes/Active focus; UNIX comes from
+    /// the libproc socket inventory because NStat only reports TCP/UDP.
+    private func protocolCounts(focus: NetworkingFocus?,
+                                ipVersions: Set<NetworkingIPVersion>) -> [KBConnectionProtocol: Int] {
+        let filtered = model.filteredSources(
+            focus,
+            matching: NetworkingProtocolFilter(ipVersions: ipVersions))
+        var counts = Dictionary(grouping: filtered, by: \.protocolBucket).mapValues(\.count)
+        counts[.unix] = model.unixSocketCount
+        return counts
     }
 
     private func contextLabel(interfaces: [KBInterfaceInfo],

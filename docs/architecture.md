@@ -125,9 +125,11 @@
   `TCP`/`UDP` (`ProcessInventoryBuilder.otherLabel`). Sin detalle (daemon antiguo, sockets
   restringidos) se mantienen RAW4/RAW6 y OTHER. El inspector de proceso aplica la misma
   clasificación por socket vía `KBSocketInfo.protocolLabel`. `ActivityCard` recibe flags separados por pestaña: Connections refleja sus
-  filtros de protocolo/estado/búsqueda y Processes sus facetas (IP, protocolo, socket) y búsqueda;
-  `ProtocolCard` sigue siendo global y recibe el conjunto `ipVersions` de Connections (solo
-  etiqueta una familia cuando queda aislada). `SocketSummaryCollector`
+  filtros de protocolo/estado/búsqueda y Processes sus facetas (IP, protocolo, socket) y búsqueda.
+  `ProtocolCard` sigue el foco con `filteredSources(focus, matching: ipOnly)` para los TCP/UDP y
+  recibe el conjunto `ipVersions` de Connections (solo etiqueta una familia cuando queda aislada);
+  a esos conteos añade los sockets UNIX del inventario libproc (`AppModel.unixSocketCount`, suma
+  de `buckets.unix` de `processInventory`), que NStat no reporta, de modo que UNIX se ve siempre. `SocketSummaryCollector`
   enumera sockets por PID (TCP4/6, UDP4/6, UNIX, RAW4/6, OTHER y tipos stream/dgram/raw),
   deduplica FDs por `soi_so` dentro de cada PID y corre en `CollectionActor` cada ~10 s en
   background, sin bloquear NStat. El resultado viaja como campo **opcional**

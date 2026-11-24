@@ -944,6 +944,10 @@ $APP --screenshot /tmp/kb-net-combined.png --section networking --tab connection
   --screenshot-delay 5
 $APP --screenshot /tmp/kb-net-download.png --section networking --tab connections \
   --networking-focus download --screenshot-delay 5
+$APP --screenshot /tmp/kb-net-focus-active.png --section networking \
+  --networking-focus active --screenshot-delay 5
+$APP --screenshot /tmp/kb-net-focus-processes.png --section networking \
+  --networking-focus processes --screenshot-delay 5
 $APP --screenshot /tmp/kb-net-state-listening.png --section networking \
   --tab connections --networking-state listening --screenshot-delay 5
 $APP --screenshot /tmp/kb-net-state-established.png --section networking \
@@ -988,7 +992,9 @@ $APP --screenshot /tmp/kb-net-process-independent.png --section networking \
   `--networking-focus active` el número de Active y el numerador de «N of M connections»
   coinciden si los checkboxes están por defecto.
 - Protocols muestra la barra y la leyenda de los seis tipos; el filtro IP de Connections reduce
-  el desglose, el Transport no.
+  los TCP/UDP (el Transport no). Los TCP/UDP siguen el foco Processes/Active y UNIX se cuenta
+  desde el inventario de sockets de libproc (`AppModel.unixSocketCount`), por lo que es > 0 también
+  sin foco; sin root solo cubre el uid actual y puede llegar con ~10 s de retraso.
 - La cabecera de Connections agrupa en cápsulas los checkboxes **IP** (IPv4/IPv6), **Transport**
   (TCP/UDP/Other), **TCP State** (Established, Listening, Connecting (SYN), Closing
   (Close/Fin/Time Wait)) y **Other** en su propia cápsula (UDP y estados no clasificados), todos
