@@ -340,16 +340,22 @@ centra en el hueco entre el título y los controles de la derecha y se mantiene 
 redimensionar; al mostrar la sidebar, el selector y su reborde desaparecen. Los controles de la
 derecha conservan su posición.
 
-Las cards de las franjas de **Networking** (salvo **Traffic**), **CPU & GPU**, **Memory** y
-**Energy** comparten el resaltado de **Network statistics**: material con un lavado degradado del
-color de la tarjeta, borde degradado y sombra que se intensifican al pasar el ratón; **Activity**
-conserva además su borde de foco y **Traffic** mantiene su superficie neutra con el borde de foco.
-Las tablas y paneles mantienen su superficie neutra.
+Las cards de las franjas de **Networking** (incluida **Traffic**), **CPU & GPU**, **Memory**,
+**Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de **Daemons**,
+**Applications** y **Disk → Analyzer**, comparten el resaltado de **Network statistics**: material
+con un lavado degradado del color de la tarjeta, borde degradado y sombra que se intensifican al
+pasar el ratón; **Activity** y **Traffic** conservan además su borde de foco. En las tarjetas de
+resumen, la selección mantiene el check, un relleno tenue y el borde reforzado. Las tablas y
+paneles mantienen su superficie neutra.
 
 Los tooltips y popovers aparecen siempre tras **400 ms**: los `.help` nativos (retardo global de
 la app), los popovers de ayuda al pasar el ratón, los popovers de detalle al hacer clic y los
-tooltips de las gráficas de Traffic, Disk I/O y el mapa radial. En las gráficas, la línea o el
-sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
+tooltips de las gráficas de Traffic, Disk I/O y el mapa radial. La ayuda de las cards usa el mismo
+popover al pasar el ratón que **Daemons**: se mantiene mientras el ratón siga encima y se cierra al
+salir; un clic sobre la card mientras la ayuda está visible cierra el popover y ejecuta la acción
+en ese mismo clic (alternar el filtro, fijar el foco o abrir el detalle). Si la card tiene detalle,
+el clic abre su popover y desactiva el de ayuda mientras está abierto. En las gráficas, la línea o
+el sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
 
 Las tarjetas de dashboard se pueden colapsar para dejar solo la cabecera, los filtros y la tabla.
 El botón de la toolbar (delante del selector de intervalo) colapsa o expande **todas** las

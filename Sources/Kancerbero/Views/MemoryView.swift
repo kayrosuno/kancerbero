@@ -67,17 +67,23 @@ struct MemoryView: View {
 
     private var pressureCard: some View {
         Button {
-            showPressureDetails = true
+            openPressureDetails()
         } label: {
             pressureCardContent
+                .hoverHelpPopover("Memory pressure history. Click to see more details.",
+                                  isEnabled: !showPressureDetails,
+                                  onActivate: openPressureDetails)
         }
         .buttonStyle(.plain)
-        .help("Memory pressure history")
         .delayedPopover(isPresented: $showPressureDetails, arrowEdge: .bottom) {
             pressureDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openPressureDetails() {
+        showPressureDetails = true
     }
 
     private var pressureCardContent: some View {
@@ -135,17 +141,23 @@ struct MemoryView: View {
 
     private var compositionCard: some View {
         Button {
-            showCompositionDetails = true
+            openCompositionDetails()
         } label: {
             compositionCardContent
+                .hoverHelpPopover("Memory composition and detail. Click to see more details.",
+                                  isEnabled: !showCompositionDetails,
+                                  onActivate: openCompositionDetails)
         }
         .buttonStyle(.plain)
-        .help("Memory composition and detail")
         .delayedPopover(isPresented: $showCompositionDetails, arrowEdge: .bottom) {
             compositionDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openCompositionDetails() {
+        showCompositionDetails = true
     }
 
     private var compositionCardContent: some View {
@@ -210,17 +222,23 @@ struct MemoryView: View {
 
     private var swapCard: some View {
         Button {
-            showSwapDetails = true
+            openSwapDetails()
         } label: {
             swapCardContent
+                .hoverHelpPopover("Swap usage and status. Click to see more details.",
+                                  isEnabled: !showSwapDetails,
+                                  onActivate: openSwapDetails)
         }
         .buttonStyle(.plain)
-        .help("Swap usage and status")
         .delayedPopover(isPresented: $showSwapDetails, arrowEdge: .bottom) {
             swapDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openSwapDetails() {
+        showSwapDetails = true
     }
 
     private var swapCardContent: some View {

@@ -36,15 +36,24 @@
 - `SidebarView`: selección propia con `matchedGeometryEffect` para Networking / Disk / Daemons /
   CPU / Memory / Energy / Applications; cabecera con marca y estado live, engranaje de Settings
   sobre el separador de estado y pie con fuente (daemon/local), privcheck y hora.
-- Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica a las
-  franjas de Networking (salvo Traffic), CPU, Memory y Energy el mismo resalte que Network
-  statistics —material, lavado y borde degradados con el color de la tarjeta, y sombra/borde más
-  intensos en hover—. Activity usa la variante sin borde para conservar su borde de foco; Traffic
-  mantiene su superficie neutra. Las tablas y paneles mantienen `cardRadius` (16) y su superficie
-  neutra.
+- Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica el mismo
+  resalte que Network statistics —material, lavado y borde degradados con el color de la tarjeta,
+  y sombra/borde más intensos en hover— a las franjas de Networking (incluida Traffic), CPU,
+  Memory, Energy y Disk I/O, a `PhysicalMemoryCard` y a las `SummaryCard` (Daemons, Applications y
+  Disk → Analyzer), que además usan `isEmphasized` para conservar el borde y el relleno de
+  selección. Activity y Traffic usan la variante sin borde para mantener su borde de foco. Las
+  tarjetas sin acción desactivan la animación de hover (`animatesHover: false`). Las tablas y
+  paneles mantienen `cardRadius` (16) y su superficie neutra.
 - Tooltips y popovers: `KancerberoApp.init()` fija `NSInitialToolTipDelay` a 400 ms para los
-  `.help` nativos. `HoverHelpPopover` y `DelayedPopover` usan
-  `KBPreferences.helpDelayMilliseconds` (400) para los popovers de hover y de clic;
+  `.help` nativos. La ayuda de las cards usa `HoverHelpPopover` (aparece tras 400 ms de hover y se
+  cierra al salir), igual que Daemons y Applications; `DelayedPopover` queda para el detalle al
+  hacer clic. Ambos comparten `KBPreferences.helpDelayMilliseconds` (400). En las cards con
+  detalle, el popover de ayuda se ancla al contenido del botón y se desactiva
+  (`isEnabled: false`) mientras el detalle está abierto, de modo que solo hay un popover a la vez.
+  Con la ayuda visible, un monitor local de `NSEvent.leftMouseDown` intercepta el clic sobre la
+  card (un `NSPopover` transitorio se come ese primer clic), cierra el popover y ejecuta su acción
+  (`onActivate`): alternar el filtro, fijar el foco o abrir el detalle con un solo clic. El clic se
+  consume para que la acción ocurra exactamente una vez.
   `MirroredBarChart` y `RadialDiskMap` retrasan solo el texto del tooltip manteniendo inmediatos
   la línea y el resaltado del sector.
 - `NetworkingView`: franja superior como un único `HStack` sin `ViewThatFits`: primero

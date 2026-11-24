@@ -45,8 +45,8 @@ struct ProtocolCard: View {
         .cardHighlight(KBTheme.netDownloadTint, secondary: KBTheme.netUploadTint)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
-        .help("Connection breakdown by protocol from NStat. " +
-              "The Processes table also shows UNIX/RAW sockets from libproc.")
+        .hoverHelpPopover("Connection breakdown by protocol from NStat. "
+                          + "The Processes table also shows UNIX/RAW sockets from libproc.")
     }
 
     private var header: some View {

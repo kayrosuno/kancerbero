@@ -144,11 +144,10 @@ struct ApplicationsView: View {
                 tint: Color(red: 0.20, green: 0.70, blue: 0.62),
                 action: { toggleKind(.application) },
                 isSelected: model.kindFilter.contains(.application),
-                filterHint: "Toggle applications"
+                filterHint: "Toggle applications",
+                helpText: "Applications: app bundles in /Applications and ~/Applications. "
+                    + "Click to include or exclude them from the table."
             )
-            .hoverHelpPopover(
-                "Applications: app bundles in /Applications and ~/Applications. "
-                + "Click to include or exclude them from the table.")
 
             SummaryCard(
                 title: "Widgets",
@@ -158,11 +157,10 @@ struct ApplicationsView: View {
                 tint: Color(red: 0.62, green: 0.42, blue: 0.95),
                 action: { toggleKind(.widget) },
                 isSelected: model.kindFilter.contains(.widget),
-                filterHint: "Toggle widgets"
+                filterHint: "Toggle widgets",
+                helpText: "Widgets: widget extensions installed by applications. "
+                    + "Click to include or exclude them from the table."
             )
-            .hoverHelpPopover(
-                "Widgets: widget extensions installed by applications. "
-                + "Click to include or exclude them from the table.")
 
             SummaryCard(
                 title: "Plugins",
@@ -172,11 +170,10 @@ struct ApplicationsView: View {
                 tint: Color(red: 0.33, green: 0.57, blue: 0.94),
                 action: { toggleKind(.plugin) },
                 isSelected: model.kindFilter.contains(.plugin),
-                filterHint: "Toggle plugins"
+                filterHint: "Toggle plugins",
+                helpText: "Plugins: plug-ins and extension panels installed by applications. "
+                    + "Click to include or exclude them from the table."
             )
-            .hoverHelpPopover(
-                "Plugins: plug-ins and extension panels installed by applications. "
-                + "Click to include or exclude them from the table.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

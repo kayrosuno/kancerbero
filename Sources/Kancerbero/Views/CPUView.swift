@@ -74,7 +74,6 @@ struct CPUView: View {
                                          accessory: String? = nil,
                                          titleSize: CGFloat = 12,
                                          captionSize: CGFloat = 11,
-                                         showsInfo: Bool = true,
                                          @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
@@ -91,11 +90,6 @@ struct CPUView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 2)
-                if showsInfo {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                }
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -137,7 +131,7 @@ struct CPUView: View {
     private var cpuCard: some View {
         let cpu = model.hostMetrics?.cpu
         return Button {
-            showCPUDetails = true
+            openCPUDetails()
         } label: {
             statCard(title: "CPU",
                      value: cpu.map { KBFormat.usagePercent($0.totalUsagePercent) } ?? "—",
@@ -166,14 +160,20 @@ struct CPUView: View {
                     Color.clear
                 }
             }
+            .hoverHelpPopover("CPU history and core details. Click to see more details.",
+                              isEnabled: !showCPUDetails,
+                              onActivate: openCPUDetails)
         }
         .buttonStyle(.plain)
-        .help("CPU history and core details")
         .delayedPopover(isPresented: $showCPUDetails, arrowEdge: .bottom) {
             cpuDetails
                 .padding(16)
                 .frame(width: 560)
         }
+    }
+
+    private func openCPUDetails() {
+        showCPUDetails = true
     }
 
     private var loadTasksCard: some View {
@@ -186,8 +186,7 @@ struct CPUView: View {
                         systemImage: "waveform.path",
                         tint: loadTint,
                         titleSize: 11,
-                        captionSize: 10,
-                        showsInfo: false) {
+                        captionSize: 10) {
             if let cpu {
                 let restrictedHelp = "\(cpu.threadsRestricted) processes belong to other users or come from a daemon that predates the full process enumeration. Their CPU, memory and thread counters are unavailable; installing the current build and repairing the background service restores them."
                 let threadsLabel = Text("\(cpu.threadCount.formatted()) threads")
@@ -231,17 +230,23 @@ struct CPUView: View {
     private var coresCard: some View {
         let cpu = model.hostMetrics?.cpu
         return Button {
-            showCoresDetails = true
+            openCoresDetails()
         } label: {
             coresCompactCard(cpu)
+                .hoverHelpPopover("Per-core load history and temperature. Click to see more details.",
+                                  isEnabled: !showCoresDetails,
+                                  onActivate: openCoresDetails)
         }
         .buttonStyle(.plain)
-        .help("Per-core load history and temperature")
         .delayedPopover(isPresented: $showCoresDetails, arrowEdge: .bottom) {
             coresDetails
                 .padding(16)
                 .frame(width: 1120, height: 600, alignment: .topLeading)
         }
+    }
+
+    private func openCoresDetails() {
+        showCoresDetails = true
     }
 
     private var coresIcon: some View {
@@ -284,9 +289,6 @@ struct CPUView: View {
                         EmptyView()
                     }
                 }
-                Image(systemName: "info.circle")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
             }
 
             if let cpu {
@@ -632,7 +634,7 @@ struct CPUView: View {
         let gpu = model.hostMetrics?.gpu
         let available = gpu?.utilizationPercent != nil
         return Button {
-            showGPUDetails = true
+            openGPUDetails()
         } label: {
             statCard(title: "GPU",
                      value: available
@@ -649,14 +651,20 @@ struct CPUView: View {
                     Color.clear
                 }
             }
+            .hoverHelpPopover("GPU utilisation and memory. Click to see more details.",
+                              isEnabled: !showGPUDetails,
+                              onActivate: openGPUDetails)
         }
         .buttonStyle(.plain)
-        .help("GPU utilisation and memory")
         .delayedPopover(isPresented: $showGPUDetails, arrowEdge: .bottom) {
             gpuDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openGPUDetails() {
+        showGPUDetails = true
     }
 
     private func gpuCaption(_ gpu: KBGPUStats?) -> String {

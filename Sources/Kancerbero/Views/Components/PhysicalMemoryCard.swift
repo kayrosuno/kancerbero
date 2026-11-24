@@ -12,17 +12,23 @@ struct PhysicalMemoryCard: View {
 
     var body: some View {
         Button {
-            showDetails = true
+            openDetails()
         } label: {
             content
+                .hoverHelpPopover("Memory used history and breakdown. Click to see more details.",
+                                  isEnabled: !showDetails,
+                                  onActivate: openDetails)
         }
         .buttonStyle(.plain)
-        .help("Memory used history and breakdown")
         .delayedPopover(isPresented: $showDetails, arrowEdge: .bottom) {
             details
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openDetails() {
+        showDetails = true
     }
 
     private var content: some View {

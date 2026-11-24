@@ -87,7 +87,7 @@ struct MetricTile: View {
         .accessibilityHint(hint)
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .help(hint)
+        .hoverHelpPopover(hint, onActivate: action)
     }
 
     @ViewBuilder

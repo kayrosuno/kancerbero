@@ -46,30 +46,41 @@ struct EnergyView: View {
     private var topGroups: some View {
         HStack(alignment: .top, spacing: 14) {
             batteryCard
-                .frame(width: 260)
+                .frame(maxWidth: .infinity)
 
             energyCard
                 .frame(maxWidth: .infinity)
 
             wakeupsCard
-                .frame(width: 240)
+                .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: Self.cardMaxWidth * 3 + 28, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// Three equal cards, capped at the Battery card's natural width.
+    private static let cardMaxWidth: CGFloat = 260
 
     private var batteryCard: some View {
         Button {
-            showBatteryDetails = true
-            model.refreshBatteryChargeGraph(force: true)
+            openBatteryDetails()
         } label: {
             batteryCardContent
+                .hoverHelpPopover("Battery charge and power source. Click to see more details.",
+                                  isEnabled: !showBatteryDetails,
+                                  onActivate: openBatteryDetails)
         }
         .buttonStyle(.plain)
-        .help("Battery charge and power source")
         .delayedPopover(isPresented: $showBatteryDetails, arrowEdge: .bottom) {
             batteryDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openBatteryDetails() {
+        showBatteryDetails = true
+        model.refreshBatteryChargeGraph(force: true)
     }
 
     private var batteryCardContent: some View {
@@ -137,17 +148,23 @@ struct EnergyView: View {
 
     private var energyCard: some View {
         Button {
-            showEnergyDetails = true
+            openEnergyDetails()
         } label: {
             energyCardContent
+                .hoverHelpPopover("Energy history and top processes. Click to see more details.",
+                                  isEnabled: !showEnergyDetails,
+                                  onActivate: openEnergyDetails)
         }
         .buttonStyle(.plain)
-        .help("Energy history and top processes")
         .delayedPopover(isPresented: $showEnergyDetails, arrowEdge: .bottom) {
             energyDetails
                 .padding(16)
                 .frame(width: 560)
         }
+    }
+
+    private func openEnergyDetails() {
+        showEnergyDetails = true
     }
 
     private var energyCardContent: some View {
@@ -196,17 +213,23 @@ struct EnergyView: View {
 
     private var wakeupsCard: some View {
         Button {
-            showWakeupsDetails = true
+            openWakeupsDetails()
         } label: {
             wakeupsCardContent
+                .hoverHelpPopover("Idle wake-ups and top processes. Click to see more details.",
+                                  isEnabled: !showWakeupsDetails,
+                                  onActivate: openWakeupsDetails)
         }
         .buttonStyle(.plain)
-        .help("Idle wake-ups and top processes")
         .delayedPopover(isPresented: $showWakeupsDetails, arrowEdge: .bottom) {
             wakeupsDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openWakeupsDetails() {
+        showWakeupsDetails = true
     }
 
     private var wakeupsCardContent: some View {

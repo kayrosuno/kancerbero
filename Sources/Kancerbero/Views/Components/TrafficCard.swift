@@ -42,15 +42,11 @@ struct TrafficCard: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.cardHeight)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-        }
+        .cardHighlightWash(KBTheme.netDownloadTint, secondary: KBTheme.netUploadTint)
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .strokeBorder(borderStyle, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
         .accessibilityElement(children: .contain)
     }
 

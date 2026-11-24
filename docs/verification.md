@@ -284,10 +284,11 @@ done
 
 ## Resaltado de las tarjetas de dashboard
 
-Las cards de las franjas de **Networking** (salvo **Traffic**), **CPU & GPU**, **Memory** y
-**Energy** comparten el tratamiento de **Network statistics**: material, lavado y borde degradados
-con el color de la tarjeta y sombra que se intensifica al pasar el ratón; **Activity** conserva
-además su borde de foco y **Traffic** mantiene su superficie neutra con borde de foco.
+Las cards de las franjas de **Networking** (incluida **Traffic**), **CPU & GPU**, **Memory**,
+**Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de
+**Daemons**, **Applications** y **Disk → Analyzer**, comparten el tratamiento de **Network
+statistics**: material, lavado y borde degradados con el color de la tarjeta y sombra que se
+intensifica al pasar el ratón; **Activity** y **Traffic** conservan además su borde de foco.
 
 ```bash
 K=./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
@@ -295,12 +296,21 @@ $K --screenshot /tmp/kb-cards-net.png --section networking --screenshot-size 134
 $K --screenshot /tmp/kb-cards-cpu.png --section cpu --screenshot-size 1340x700 --screenshot-delay 4
 $K --screenshot /tmp/kb-cards-mem.png --section memory --screenshot-size 1340x700 --screenshot-delay 4
 $K --screenshot /tmp/kb-cards-energy.png --section energy --screenshot-size 1340x700 --screenshot-delay 4
+$K --screenshot /tmp/kb-cards-daemons.png --section daemons --screenshot-size 1340x700 --screenshot-delay 4
+$K --screenshot /tmp/kb-cards-apps.png --section applications --screenshot-size 1340x700 --screenshot-delay 4
+$K --screenshot /tmp/kb-cards-disk-io.png --section disk --disk-tab io --screenshot-size 1340x700 --screenshot-delay 4
 ```
 
-- Las cuatro franjas muestran el mismo lavado, borde y sombra en cada card y ninguna se recorta a
+Las tarjetas de **Disk → Analyzer** solo aparecen tras un escaneo: comprobarlas en la app
+(Scan Home Folder) o con `--disk-tab analyzer --disk-path <carpeta> --disk-scan`.
+
+- Todas las franjas muestran el mismo lavado, borde y sombra en cada card y ninguna se recorta a
   1340×700; las tablas y paneles conservan la superficie neutra.
-- **Traffic** mantiene su superficie neutra, sombra fija y borde de foco; el resto de cards de
-  Networking (Statistics, Activity, Protocols) y las de CPU, Memory y Energy sí se resaltan.
+- **Traffic** muestra el lavado y la sombra de hover; su borde de foco Upload/Download sigue
+  cambiando y no hay borde ni sombra duplicados.
+- Las tarjetas de resumen de **Daemons**, **Applications** y **Disk → Analyzer** muestran lavado y
+  borde degradados; al fijar un filtro mantienen el check, un relleno tenue y el borde reforzado, y
+  el hover sigue escalando la tarjeta.
 - En **Activity**, los tres tiles (Processes, Connections, Active) muestran un lavado y borde
   visibles en naranja, verde y azul, se intensifican al pasar el ratón y mantienen el check y el
   borde reforzado al fijar el foco.
@@ -308,7 +318,8 @@ $K --screenshot /tmp/kb-cards-energy.png --section energy --screenshot-size 1340
   salir vuelve al estado de reposo. En Activity el borde de foco (Processes/Connections/Active) y
   en Traffic Upload/Download siguen funcionando; los popovers de CPU/Memory/Energy se abren con
   normalidad.
-- Applications, Daemons y Disk no cambian.
+- Manual: el popover de ayuda de cada card aparece tras ~400 ms de hover y se cierra al salir,
+  como en Daemons y Applications; el clic sigue abriendo el popover de detalle.
 
 ## Retardo de tooltips y popovers
 
@@ -317,11 +328,20 @@ en la app.
 
 - Un botón con `.help` (**Filter Rules…**, **Resolve names**, cabeceras de tabla): el tooltip debe
   aparecer a ~400 ms.
-- Cards de Daemons/Applications y aviso DoH/DoT: el popover de ayuda aparece a ~400 ms y se
-  mantiene mientras el ratón siga encima.
+- Cards de Daemons/Applications, el resto de cards de dashboard (Networking, CPU, Memory, Energy,
+  Disk I/O, Physical Memory y Disk → Analyzer) y el aviso DoH/DoT: el popover de ayuda aparece a
+  ~400 ms y se mantiene mientras el ratón siga encima. Las cards con detalle (CPU, Cores, GPU,
+  Memory ×3, Physical Memory y Energy ×3) terminan la ayuda con "Click to see more details."; las
+  cards CPU, Cores y GPU ya no muestran el icono ⓘ arriba a la derecha.
+- Con la ayuda abierta, un solo clic en la card cierra el popover **y** ejecuta su acción en el
+  mismo clic: alterna el filtro (Daemons/Applications), fija el foco (tiles de Activity) o abre el
+  popover de detalle (CPU/GPU/Cores, Memory, Energy, Physical Memory). No hace falta un segundo
+  clic ni se produce una doble activación. En las cards sin acción (Network statistics, Protocols,
+  Disk statistics) el clic solo cierra la ayuda.
 - Clic en CPU/GPU/Cores, Memory pressure/composition/swap, Physical Memory y
   Battery/Energy/Idle wake-ups: el popover de detalle aparece a ~400 ms y se cierra al hacer clic
-  fuera.
+  fuera. Mientras el detalle está abierto, el popover de ayuda de esa card queda desactivado; no
+  deben verse dos popovers a la vez y un clic en la card solo cierra el detalle (no lo reabre).
 - El badge de política en **Filter Rules…** también espera 400 ms antes de abrir el editor.
 - Traffic, Disk I/O y el mapa radial: el texto del tooltip aparece a ~400 ms; la línea o el sector
   resaltado puede ser inmediato.

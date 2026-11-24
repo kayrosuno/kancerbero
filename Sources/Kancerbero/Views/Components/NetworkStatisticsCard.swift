@@ -28,9 +28,9 @@ struct NetworkStatisticsCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardHighlight(downloadTint, secondary: uploadTint)
         .accessibilityElement(children: .contain)
-        .help("Current upload and download rates, plus cumulative byte and packet "
-              + "totals since boot. Totals cover non-loopback, non-tunnel interfaces "
-              + "and reset if an interface restarts.")
+        .hoverHelpPopover("Current upload and download rates, plus cumulative byte and packet "
+                          + "totals since boot. Totals cover non-loopback, non-tunnel interfaces "
+                          + "and reset if an interface restarts.")
     }
 
     // MARK: - Header
