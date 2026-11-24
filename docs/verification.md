@@ -331,17 +331,21 @@ en la app.
 - Cards de Daemons/Applications, el resto de cards de dashboard (Networking, CPU, Memory, Energy,
   Disk I/O, Physical Memory y Disk → Analyzer) y el aviso DoH/DoT: el popover de ayuda aparece a
   ~400 ms y se mantiene mientras el ratón siga encima. Las cards con detalle (CPU, Cores, GPU,
-  Memory ×3, Physical Memory y Energy ×3) terminan la ayuda con "Click to see more details."; las
-  cards CPU, Cores y GPU ya no muestran el icono ⓘ arriba a la derecha.
+  Load & tasks, Memory ×3, Physical Memory y Energy ×3) terminan la ayuda con "Click to see more
+  details."; las cards CPU, Cores y GPU ya no muestran el icono ⓘ arriba a la derecha.
 - Con la ayuda abierta, un solo clic en la card cierra el popover **y** ejecuta su acción en el
   mismo clic: alterna el filtro (Daemons/Applications), fija el foco (tiles de Activity) o abre el
-  popover de detalle (CPU/GPU/Cores, Memory, Energy, Physical Memory). No hace falta un segundo
-  clic ni se produce una doble activación. En las cards sin acción (Network statistics, Protocols,
-  Disk statistics) el clic solo cierra la ayuda.
-- Clic en CPU/GPU/Cores, Memory pressure/composition/swap, Physical Memory y
+  popover de detalle (CPU/GPU/Cores/Load & tasks, Memory, Energy, Physical Memory). No hace falta un
+  segundo clic ni se produce una doble activación. En las cards sin acción (Network statistics,
+  Protocols, Disk statistics) el clic solo cierra la ayuda.
+- Clic en CPU/GPU/Cores/Load & tasks, Memory pressure/composition/swap, Physical Memory y
   Battery/Energy/Idle wake-ups: el popover de detalle aparece a ~400 ms y se cierra al hacer clic
   fuera. Mientras el detalle está abierto, el popover de ayuda de esa card queda desactivado; no
   deben verse dos popovers a la vez y un clic en la card solo cierra el detalle (no lo reabre).
+- **Load & tasks**: la ayuda resume qué es el load average y el detalle muestra 1m/5m/15m, el número
+  de cores, tareas/hilos y un sparkline del load con escala fija 0–N cores. Con la ayuda visible, un
+  solo clic abre el detalle; con el detalle abierto la ayuda no debe aparecer. El sparkline crece
+  desde el borde izquierdo y se aplana en el techo cuando el load alcanza o supera el número de cores.
 - El badge de política en **Filter Rules…** también espera 400 ms antes de abrir el editor.
 - Traffic, Disk I/O y el mapa radial: el texto del tooltip aparece a ~400 ms; la línea o el sector
   resaltado puede ser inmediato.
@@ -788,6 +792,10 @@ $K --screenshot /tmp/kb-cpu-selected.png --section cpu \
 - Comparar CPU por núcleo con `top` (±1–2%) y el agregado con la suma ponderada por ticks, no
   con la media de porcentajes. Comparar load con `uptime` (±0,01), uptime con `uptime` (±1 s) y
   swap con `sysctl -n vm.swapusage`.
+- La card **Load & tasks** y su popover: comparar 1m/5m/15m con `uptime` y `sysctl -n vm.loadavg`
+  (±0,01) y el número de cores con `sysctl -n hw.ncpu`. El sparkline usa escala fija 0–N cores y
+  arranca en el borde izquierdo; bajo carga sostenida (`yes > /dev/null` por core) sube y se aplana
+  en el techo. `--screenshot` solo captura la ventana principal, así que el popover se revisa a mano.
 - La card Cores es un muro ecualizador `C1..C8` con barritas rectangulares del histórico reciente
   (16 en la card, 30 en el popover), color por carga, grupos P/E y uso/temperatura al pie. Con
   intervalo de 2 s dejar ~35 s para llenar la ventana

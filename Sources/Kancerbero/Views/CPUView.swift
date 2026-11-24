@@ -15,6 +15,7 @@ struct CPUView: View {
     private let gpuTint = Color(red: 0.36, green: 0.50, blue: 0.95)
 
     @State private var showCPUDetails = false
+    @State private var showLoadDetails = false
     @State private var showCoresDetails = false
     @State private var showGPUDetails = false
 
@@ -178,53 +179,74 @@ struct CPUView: View {
 
     private var loadTasksCard: some View {
         let cpu = model.hostMetrics?.cpu
-        return statCard(title: "Load & tasks",
-                        value: cpu.map { KBFormat.load($0.load1) } ?? "—",
-                        caption: cpu.map {
-                            "5m \(KBFormat.load($0.load5)) · 15m \(KBFormat.load($0.load15))"
-                        } ?? "—",
-                        systemImage: "waveform.path",
-                        tint: loadTint,
-                        titleSize: 11,
-                        captionSize: 10) {
-            if let cpu {
-                let restrictedHelp = "\(cpu.threadsRestricted) processes belong to other users or come from a daemon that predates the full process enumeration. Their CPU, memory and thread counters are unavailable; installing the current build and repairing the background service restores them."
-                let threadsLabel = Text("\(cpu.threadCount.formatted()) threads")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(cpu.taskCount.formatted()) tasks")
-                        .font(.system(size: 16, weight: .semibold))
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 4) {
-                            threadsLabel
-                            if cpu.threadsRestricted > 0 {
-                                Text("partial")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.orange)
-                                    .help(restrictedHelp)
+        return Button {
+            openLoadDetails()
+        } label: {
+            statCard(title: "Load & tasks",
+                     value: cpu.map { KBFormat.load($0.load1) } ?? "—",
+                     caption: cpu.map {
+                         "5m \(KBFormat.load($0.load5)) · 15m \(KBFormat.load($0.load15))"
+                     } ?? "—",
+                     systemImage: "waveform.path",
+                     tint: loadTint,
+                     titleSize: 11,
+                     captionSize: 10) {
+                if let cpu {
+                    let threadsLabel = Text("\(cpu.threadCount.formatted()) threads")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(cpu.taskCount.formatted()) tasks")
+                            .font(.system(size: 16, weight: .semibold))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 4) {
+                                threadsLabel
+                                if cpu.threadsRestricted > 0 {
+                                    Text("partial")
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundStyle(.orange)
+                                        .accessibilityLabel("partial thread data")
+                                }
                             }
-                        }
-                        HStack(spacing: 3) {
-                            threadsLabel
-                            if cpu.threadsRestricted > 0 {
-                                Image(systemName: "lock.fill")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(.orange)
-                                    .help(restrictedHelp)
-                                    .accessibilityLabel("partial thread data")
+                            HStack(spacing: 3) {
+                                threadsLabel
+                                if cpu.threadsRestricted > 0 {
+                                    Image(systemName: "lock.fill")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.orange)
+                                        .accessibilityLabel("partial thread data")
+                                }
                             }
+                            threadsLabel
                         }
-                        threadsLabel
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Color.clear
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Color.clear
             }
+            .hoverHelpPopover("Average runnable threads over the last 1, 5 and 15 minutes, plus tasks and threads. Click to see more details.",
+                              isEnabled: !showLoadDetails,
+                              onActivate: openLoadDetails)
         }
+        .buttonStyle(.plain)
+        .delayedPopover(isPresented: $showLoadDetails, arrowEdge: .bottom) {
+            loadDetails
+                .padding(16)
+                .frame(width: 500)
+        }
+        .accessibilityLabel("Load average and tasks")
+        .accessibilityValue(cpu.map {
+            "Load \(KBFormat.load($0.load1)), \($0.taskCount.formatted()) tasks, "
+                + "\($0.threadCount.formatted()) threads"
+        } ?? "Waiting for metrics")
+        .accessibilityHint("Shows the load average explanation and history")
+    }
+
+    private func openLoadDetails() {
+        showLoadDetails = true
     }
 
     private var coresCard: some View {
@@ -717,6 +739,78 @@ struct CPUView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private var loadDetails: some View {
+        let cpu = model.hostMetrics?.cpu
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Load average")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                if let cpu {
+                    Text("\(cpu.coreCount) cores")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if let cpu {
+                HStack(spacing: 22) {
+                    loadMetric("1 minute", KBFormat.load(cpu.load1))
+                    loadMetric("5 minutes", KBFormat.load(cpu.load5))
+                    loadMetric("15 minutes", KBFormat.load(cpu.load15))
+                }
+
+                Sparkline(values: model.loadHistory,
+                          tint: loadTint,
+                          scale: Double(max(cpu.coreCount, 1)))
+                    .frame(height: 130)
+                    .accessibilityHidden(true)
+
+                HStack {
+                    Text("\(model.loadHistory.count) samples · 1-minute load · fixed 0–\(max(cpu.coreCount, 1)) scale")
+                    Spacer()
+                    Text("\(cpu.taskCount.formatted()) tasks · \(cpu.threadCount.formatted()) threads")
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+
+                Divider().opacity(0.4)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("The load average is the average number of runnable threads — running or waiting for a CPU — over the last 1, 5 and 15 minutes. It is not a percentage and it is not divided by the number of cores.")
+                    Text("macOS keeps the count in the scheduler's run queue. About every 5 seconds the kernel folds it into an exponentially smoothed average with 1, 5 and 15 minute time constants. Tools read the result with getloadavg(3) — the same numbers as sysctl vm.loadavg and uptime. Because threads are counted, a multithreaded app can add more than one.")
+                    Text("Compare the value with the \(cpu.coreCount) cores: at or below that number every runnable thread gets a core right away; sustained values above it mean threads are queueing. Tasks are processes and threads are their execution contexts — a task always has at least one thread.")
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                if cpu.threadsRestricted > 0 {
+                    Label("\(cpu.threadsRestricted) processes are hidden from the task and thread counters. The load average is still system-wide.",
+                          systemImage: "lock.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("Waiting for metrics…")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func loadMetric(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .monospacedDigit()
         }
     }
 

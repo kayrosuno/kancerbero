@@ -245,7 +245,12 @@ El detalle de binarios, permisos, instalación y librerías está en
   Las acciones de sistema requieren el daemon root y confirmación; GUI/User funcionan en local.
   Los login items quedan para una iteración posterior.
 - **CPU** — dashboard tipo `htop`: tarjetas de CPU, load average, tareas/hilos y memoria con
-  sparklines; card de núcleos tipo muro ecualizador (`C1..CN`) con barritas rectangulares del
+  sparklines; la tarjeta **Load & tasks** muestra el load de 1 minuto con 5m/15m al pie y, al hacer
+  clic, abre un popover con los valores 1/5/15 min, el número de cores, tareas e hilos, un sparkline
+  del load con escala fija 0–N cores y una explicación de cómo macOS calcula el load average (hilos
+  runnable de la cola del scheduler, muestreo cada ~5 s, suavizado exponencial con constantes de
+  1/5/15 min y `getloadavg(3)`/`sysctl vm.loadavg`); card de núcleos tipo muro ecualizador
+  (`C1..CN`) con barritas rectangulares del
   histórico reciente de cada core, color por carga, grupos Performance/Efficiency, uso y
   temperatura por core, y temperatura de paquete vía IOHID (como btop); uptime; memoria y swap
   con desglose Active/Wired/Compressed/Cached/Free; y tabla de procesos ordenable con búsqueda
@@ -356,8 +361,9 @@ tooltips de las gráficas de Traffic, Disk I/O y el mapa radial. La ayuda de las
 popover al pasar el ratón que **Daemons**: se mantiene mientras el ratón siga encima y se cierra al
 salir; un clic sobre la card mientras la ayuda está visible cierra el popover y ejecuta la acción
 en ese mismo clic (alternar el filtro, fijar el foco o abrir el detalle). Si la card tiene detalle,
-el clic abre su popover y desactiva el de ayuda mientras está abierto. En las gráficas, la línea o
-el sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
+el clic abre su popover y desactiva el de ayuda mientras está abierto; es el caso de **CPU**,
+**Cores**, **GPU**, **Load & tasks**, **Memory**, **Physical Memory** y **Energy**. En las gráficas,
+la línea o el sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
 
 Las tarjetas de dashboard se pueden colapsar para dejar solo la cabecera, los filtros y la tabla.
 El botón de la toolbar (delante del selector de intervalo) colapsa o expande **todas** las
