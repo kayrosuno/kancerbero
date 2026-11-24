@@ -2,8 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PREFIX="${1:?usage: set-version.sh <major.minor> [filter-major.minor] (the date/build suffix is generated automatically)}"
+PREFIX="${1:?usage: set-version.sh <major.minor> [filter-major.minor] [daemon-major.minor] (the date/build suffix is generated automatically)}"
 FILTER_PREFIX="${2:-}"
+DAEMON_PREFIX="${3:-}"
 
 if [[ ! "$PREFIX" =~ ^[0-9]+\.[0-9]+$ ]]; then
     echo "invalid version prefix '$PREFIX' (expected major.minor, e.g. 0.1)" >&2
@@ -11,6 +12,10 @@ if [[ ! "$PREFIX" =~ ^[0-9]+\.[0-9]+$ ]]; then
 fi
 if [[ -n "$FILTER_PREFIX" && ! "$FILTER_PREFIX" =~ ^[0-9]+\.[0-9]+$ ]]; then
     echo "invalid filter version prefix '$FILTER_PREFIX' (expected major.minor)" >&2
+    exit 1
+fi
+if [[ -n "$DAEMON_PREFIX" && ! "$DAEMON_PREFIX" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    echo "invalid daemon version prefix '$DAEMON_PREFIX' (expected major.minor)" >&2
     exit 1
 fi
 
@@ -56,25 +61,38 @@ EOF
 fi
 
 echo "version prefix $PREFIX written to Config/Version.xcconfig"
-if [[ -n "$FILTER_PREFIX" ]]; then
-    COMPONENTS="$ROOT/Config/ComponentVersions.xcconfig"
-    if [[ -f "$COMPONENTS" ]] && grep -Eq '^[[:space:]]*KANCERBERO_FILTER_VERSION_PREFIX[[:space:]]*=' "$COMPONENTS"; then
-        # Keep the recorded build/hash lines; the next build regenerates them.
-        TMP="$(mktemp "$ROOT/Config/.ComponentVersions.xcconfig.XXXXXX")"
-        trap 'rm -f "$TMP"' EXIT
-        awk -v prefix="$FILTER_PREFIX" '
-            /^[[:space:]]*KANCERBERO_FILTER_VERSION_PREFIX[[:space:]]*=/ {
-                print "KANCERBERO_FILTER_VERSION_PREFIX = " prefix
-                next
-            }
-            { print }
-        ' "$COMPONENTS" >"$TMP"
-        chmod 0644 "$TMP"
-        mv -f "$TMP" "$COMPONENTS"
-        trap - EXIT
-        echo "filter version prefix $FILTER_PREFIX written to Config/ComponentVersions.xcconfig"
-    else
-        echo "warning: $COMPONENTS has no KANCERBERO_FILTER_VERSION_PREFIX to update" >&2
+
+# Rewrites only the prefix line of a component identity. The recorded build and
+# hash are preserved; the next build regenerates the marketing version.
+set_component_prefix() {
+    local key="${1:?key}"
+    local prefix="${2:?prefix}"
+    local components="$ROOT/Config/ComponentVersions.xcconfig"
+    if [[ ! -f "$components" ]] || ! grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "$components"; then
+        echo "warning: $components has no $key to update" >&2
+        return
     fi
+    local tmp
+    tmp="$(mktemp "$ROOT/Config/.ComponentVersions.xcconfig.XXXXXX")"
+    if ! awk -v key="$key" -v prefix="$prefix" '
+        $1 == key {
+            print key " = " prefix
+            next
+        }
+        { print }
+    ' "$components" >"$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$components"
+    echo "$key $prefix written to Config/ComponentVersions.xcconfig"
+}
+
+if [[ -n "$FILTER_PREFIX" ]]; then
+    set_component_prefix KANCERBERO_FILTER_VERSION_PREFIX "$FILTER_PREFIX"
+fi
+if [[ -n "$DAEMON_PREFIX" ]]; then
+    set_component_prefix KANCERBERO_DAEMON_VERSION_PREFIX "$DAEMON_PREFIX"
 fi
 echo "the next build will use $PREFIX.<build> and the same build number as its last component"

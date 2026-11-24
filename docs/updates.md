@@ -233,7 +233,8 @@ KANCERBERO_MARKETING_VERSION = 0.2.2611160955   # <prefijo>.<build>
 KANCERBERO_BUILD_VERSION = 2611160955           # YYMMDDHHMM UTC, creciente
 ```
 
-`Config/Version.xcconfig` guarda el prefijo (`0.2`, cambiable con `scripts/set-version.sh`) y los
+`Config/Version.xcconfig` guarda el prefijo (`0.2`, cambiable con `scripts/set-version.sh`, que
+también puede fijar los prefijos de filtro y daemon con `<app> [filtro] [daemon]`) y los
 fallbacks, e incluye el fichero generado. `KBVersion.current`/`KBVersion.build` salen de
 `kb_version()`/`kb_build_version()`; el `Info.plist` de la app usa los mismos build settings. La
 build de la app es la clave de Sparkle y del appcast; **el último componente de la versión es
@@ -260,6 +261,9 @@ KANCERBERO_FILTER_MARKETING_VERSION = 0.2.2611160954
   crear un bucle). Si el hash cambia, fija el build al timestamp y reescribe la versión literal
   `prefijo.build`; si no, conserva build y versión.
 - El marketing se escribe literal para que los scripts de release lo lean con `awk`.
+- Los prefijos de filtro y daemon se fijan con `scripts/set-version.sh <app> [filtro] [daemon]`;
+  cambiar un prefijo no modifica el build del componente (solo lo hace el hash de sus
+  fuentes/configuración).
 - El fichero está versionado: un cambio de componente lo deja modificado; hay que commitearlo
   (el release lo exige).
 - El daemon recibe sus macros `KANCERBERO_DAEMON_*` y reporta `daemonVersion`/`daemonBuild` en el

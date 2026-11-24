@@ -14,7 +14,7 @@ Resumen:
 | `install-app.sh` | Copia la app Release a `/Applications`. |
 | `verify.sh` | Ejecuta el probe de diagnóstico y lo compara con `netstat`. |
 | `make-icon.sh` | Genera el icono de la app a partir de un PNG. |
-| `set-version.sh` | Cambia el prefijo `major.minor` de la versión. |
+| `set-version.sh` | Cambia los prefijos `major.minor` de app, filtro y daemon (estos dos opcionales). |
 | `prepare-build-version.sh` | Genera build y versiones de app, daemon y filtro en cada compilación. |
 | `build-release.sh` | Compila Release firmado con Developer ID y lo valida. |
 | `notarize.sh` | Notariza, grapa y verifica la app Release. |
@@ -91,11 +91,16 @@ fija a mano; el build se genera en cada compilación.
 ### `set-version.sh`
 
 ```bash
-./scripts/set-version.sh 0.3
+./scripts/set-version.sh 0.3            # app
+./scripts/set-version.sh 0.3 0.3 0.3    # app, filtro y daemon
 ```
 
 Valida `major.minor` y reescribe solo la línea `KANCERBERO_VERSION_PREFIX` de
-`Config/Version.xcconfig` (crea el archivo si no existe). El sufijo de build se añade solo.
+`Config/Version.xcconfig` (crea el archivo si no existe). El segundo y tercer argumento, opcionales,
+fijan los prefijos del filtro y del daemon (`KANCERBERO_FILTER_VERSION_PREFIX` y
+`KANCERBERO_DAEMON_VERSION_PREFIX`) en `Config/ComponentVersions.xcconfig`, conservando las líneas
+de build y hash. El sufijo de build se añade solo; cambiar un prefijo no sube el build del
+componente: eso depende del hash de sus fuentes/configuración.
 
 ### `prepare-build-version.sh`
 
