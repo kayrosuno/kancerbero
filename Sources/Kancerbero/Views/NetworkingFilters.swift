@@ -636,6 +636,19 @@ extension AppModel {
         processInventory.reduce(0) { $0 + ($1.buckets?.unix ?? 0) }
     }
 
+    /// UNIX sockets for a focus. Connections and Active use the same process
+    /// set as the Processes table; traffic directions, Processes and no focus
+    /// keep the global total (the Traffic card always reports the total).
+    func unixSocketCount(for focus: NetworkingFocus?) -> Int {
+        switch focus {
+        case .connections, .active:
+            return filteredProcessRows(focus)
+                .reduce(0) { $0 + ($1.buckets?.unix ?? 0) }
+        case .download, .upload, .processes, nil:
+            return unixSocketCount
+        }
+    }
+
     func filteredInterfaces(_ focus: NetworkingFocus?,
                             search: String = "") -> [KBInterfaceInfo] {
         let needle = search.trimmingCharacters(in: .whitespacesAndNewlines)

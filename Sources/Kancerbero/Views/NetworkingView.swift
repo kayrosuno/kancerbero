@@ -129,15 +129,15 @@ struct NetworkingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// TCP/UDP connections follow the Processes/Active focus; UNIX comes from
-    /// the libproc socket inventory because NStat only reports TCP/UDP.
+    /// TCP/UDP come from NStat and UNIX from the libproc socket inventory.
+    /// Connections and Active scope UNIX to the same processes as the table.
     private func protocolCounts(focus: NetworkingFocus?,
                                 ipVersions: Set<NetworkingIPVersion>) -> [KBConnectionProtocol: Int] {
         let filtered = model.filteredSources(
             focus,
             matching: NetworkingProtocolFilter(ipVersions: ipVersions))
         var counts = Dictionary(grouping: filtered, by: \.protocolBucket).mapValues(\.count)
-        counts[.unix] = model.unixSocketCount
+        counts[.unix] = model.unixSocketCount(for: focus)
         return counts
     }
 

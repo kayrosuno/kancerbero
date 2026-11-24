@@ -40,8 +40,12 @@ El detalle de binarios, permisos, instalación y librerías está en
   dos de conexiones actúan como filtro (todas / solo activas); los tres tiles internos usan el
   resaltado de su color (lavado y borde degradados, con hover) y el foco se marca con check y
   borde reforzado. A continuación, una tarjeta **Protocols** con el
-  desglose TCP4/TCP6/UDP4/UDP6/UNIX/OTHER: los TCP/UDP siguen el foco Processes/Active y los UNIX
-  se cuentan desde el inventario de sockets de libproc, así que se ven siempre. Primero, la tarjeta
+  desglose TCP4/TCP6/UDP4/UDP6/UNIX/OTHER: los TCP/UDP siguen el foco
+  Processes/Active y los UNIX se cuentan desde el inventario de sockets de libproc. Connections y
+  Active acotan también los UNIX al mismo conjunto de procesos que la tabla (procesos con
+  conexiones y procesos con flujos activos, respectivamente); Download, Upload, Processes y la
+  ausencia de foco muestran el total global (los procesos que solo tienen sockets UNIX dejan de
+  aportar en Connections/Active). Primero, la tarjeta
   **Network statistics**, fija a la izquierda, con las tasas actuales **Upload** arriba y
   **Download** debajo, en bits/s (pkt/s como subtítulo) y, bajo un separador, los totales
   acumulados **Bytes** y **Packets** In/Out desde el arranque. A la derecha, la tarjeta **Traffic**

@@ -128,8 +128,10 @@
   filtros de protocolo/estado/búsqueda y Processes sus facetas (IP, protocolo, socket) y búsqueda.
   `ProtocolCard` sigue el foco con `filteredSources(focus, matching: ipOnly)` para los TCP/UDP y
   recibe el conjunto `ipVersions` de Connections (solo etiqueta una familia cuando queda aislada);
-  a esos conteos añade los sockets UNIX del inventario libproc (`AppModel.unixSocketCount`, suma
-  de `buckets.unix` de `processInventory`), que NStat no reporta, de modo que UNIX se ve siempre. `SocketSummaryCollector`
+  a esos conteos añade los sockets UNIX del inventario libproc (`AppModel.unixSocketCount(for:)`,
+  suma de `buckets.unix`), que NStat no reporta. Connections y Active acotan los UNIX con
+  `filteredProcessRows(focus)`, el mismo conjunto que la tabla; Download/Upload, Processes y sin
+  foco usan el total global de `processInventory`. `SocketSummaryCollector`
   enumera sockets por PID (TCP4/6, UDP4/6, UNIX, RAW4/6, OTHER y tipos stream/dgram/raw),
   deduplica FDs por `soi_so` dentro de cada PID y corre en `CollectionActor` cada ~10 s en
   background, sin bloquear NStat. El resultado viaja como campo **opcional**

@@ -1001,8 +1001,12 @@ $APP --screenshot /tmp/kb-net-process-independent.png --section networking \
   coinciden si los checkboxes están por defecto.
 - Protocols muestra la barra y la leyenda de los seis tipos; el filtro IP de Connections reduce
   los TCP/UDP (el Transport no). Los TCP/UDP siguen el foco Processes/Active y UNIX se cuenta
-  desde el inventario de sockets de libproc (`AppModel.unixSocketCount`), por lo que es > 0 también
-  sin foco; sin root solo cubre el uid actual y puede llegar con ~10 s de retraso.
+  desde el inventario de sockets de libproc (`AppModel.unixSocketCount(for:)`). Sin foco, con
+  `--networking-focus processes`, `download` o `upload` el valor UNIX es el total global; con
+  `connections` y `active` se reduce al de los procesos que pasan ese foco (mismo conjunto que la
+  tabla Processes: `connectionCount > 0` o PID con flujo activo), así que los procesos que solo
+  tienen sockets UNIX dejan de aportar. El inventario puede llegar con ~10 s de retraso y sin root
+  solo cubre el uid actual.
 - La cabecera de Connections agrupa en cápsulas los checkboxes **IP** (IPv4/IPv6), **Transport**
   (TCP/UDP/Other), **TCP State** (Established, Listening, Connecting (SYN), Closing
   (Close/Fin/Time Wait)) y **Other** en su propia cápsula (UDP y estados no clasificados), todos
