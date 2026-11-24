@@ -16,6 +16,8 @@ struct SummaryCard: View {
     /// Help shown after hovering the card. A click while it is visible runs
     /// the card's `action` too.
     var helpText: String? = nil
+    /// Single-line strip: icon, title, value and caption share one row.
+    var singleLine = false
 
     @State private var hovering = false
 
@@ -52,7 +54,11 @@ struct SummaryCard: View {
 
     private var card: some View {
         Group {
-            if compact {
+            if singleLine {
+                singleLineContent
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+            } else if compact {
                 compactContent
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
@@ -114,6 +120,35 @@ struct SummaryCard: View {
                         .frame(height: sparklineHeight)
                 }
             }
+        }
+    }
+
+    private var singleLineContent: some View {
+        HStack(spacing: 6) {
+            iconBadge(size: 18, glyph: 9, corner: 5)
+
+            Text(title)
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(value)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text(caption)
+                .font(.system(size: 8.5))
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Spacer(minLength: 2)
+
+            if isSelected { checkmark }
         }
     }
 

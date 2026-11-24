@@ -279,10 +279,12 @@
   nombres sensibles a mayúsculas) y un recorrido profundo de `~/Library` y `/Library`; los bundles
   se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por
   origen (chips **Scope**) y por tipo mediante las tarjetas. El resumen son tres `SummaryCard`
-  seleccionables —**Applications**, **Widgets** y **Plugins**— de 140 pt máx. en una fila
-  alineada a la izquierda; su valor usa `visibleCount(of:)`, que cuenta por tipo ignorando ese
-  facet pero respetando ámbito y búsqueda, y apagar las tres oculta todas las filas. El chip bar
-  de **Type** ya no existe. `ApplicationsModel` expone `widgetCount`/`pluginCount` (y
+  seleccionables —**Applications**, **Widgets** y **Plugins**— estrechas (230 pt) y con variante
+  `singleLine` (icono, título, valor y caption en una fila); su valor usa `visibleCount(of:)`, que
+  cuenta por tipo ignorando ese facet pero respetando ámbito y búsqueda, y apagar las tres oculta
+  todas las filas. El chip bar de **Type** ya no existe. Los checkboxes Scope y el aviso compacto
+  de Full Disk Access comparten la cabecera de `ApplicationsTable` con el buscador y **Rescan**.
+  `ApplicationsModel` expone `widgetCount`/`pluginCount` (y
   `extensionCount` como suma) y cachea leftovers y
   tamaños; `TrashCoordinator` mueve a la papelera las rutas escribibles del usuario y envía las de
   `/Library` y `/Applications` al daemon root mediante `trashItems`, validado con
@@ -291,11 +293,27 @@
   monoespaciado seleccionable, guía de FDA y **Copy Report**; el éxito y el fallo del helper usan
   el alert «Removal finished». La hoja se presenta con `pendingOutcome` una vez cerrada la
   confirmación.
+- `ApplicationsTab`/`HomebrewModel`/`HomebrewRunner`: la sub-pestaña **Homebrew** ejecuta el brew
+  detectado en `/opt/homebrew/bin/brew` o `/usr/local/bin/brew` con `info --installed --json=v2`
+  —el mismo método que Homebrew.app, cuya cadena aparece en REA en su binario v0.6.0— y decodifica
+  `formulae` y `casks`, incluidos `homepage`, `license`, `caveats`, `dependencies`,
+  `runtime_dependencies`, `artifacts`, `depends_on` e `installed_time`. La UI muestra cards
+  **Total/Formulae/Casks** que actúan como filtro de tipo (`HomebrewModel.kindFilter`), un filtro
+  dentro de un contenedor con el material de la tabla y una única tabla **Packages** con todos los
+  paquetes ordenados por nombre y un badge Formula/Cask por fila; dentro de cada cask se distingue
+  Application/CLI. `HomebrewRunner` deriva `brewPrefix` del binario y `HomebrewModel` construye
+  `installPaths` (kegs, `opt`, Caskroom y targets de artifacts). `HomebrewSizer` estima los tamaños
+  con un único `du -sk` sobre esos `sizePaths` (no el disco) y los reparte por paquete.
+  `HomebrewModel` refresca bajo demanda en background, conserva los datos si falla un refresco y
+  nunca ejecuta `uninstall`: los comandos solo se muestran y se copian al portapapeles, con
+  timeout y sin shell (`CommandRunner`).
 - `DockIconController`/`DockIconView`: `NSDockTile.contentView` con una vista AppKit que dibuja
   CPU usage/history, red, disco (`IOBlockStorageDriver`), memoria, presión, GPU y energía; el
   controlador vive en `KancerberoApp`, refresca cada 0,5 s y no depende de ninguna vista. La
   preferencia es `@AppStorage("dockIconStyle")` y “Show Application Icon” pone el contentView a
-  `nil` para recuperar el icono de la app.
+  `nil` para recuperar el icono de la app. `AppDelegate.applicationDockMenu` construye el submenú
+  **Dock Icon** del clic derecho en el Dock: solo lee y escribe esa misma clave, y el controlador
+  aplica el cambio en el siguiente refresco.
 - `StatusBar`: barra inferior contextual; muestra métricas de la sección activa y el estado global
   del daemon/actualización de la fuente correspondiente.
 - `SystemStatusView`: ventana “System status” (escena `Window` con id `system-status`, abierta con
@@ -309,8 +327,10 @@
   aprobación), `revealAppInFinder` y `openApplicationsFolder`. La
   ventana abre Settings/Finder y usa SMAppService; no ejecuta sudo ni scripts.
 - Persistencia: `@AppStorage("selectedSection")`, `@AppStorage("networkingTab")`,
-  `@AppStorage("diskTab")` y `@AppStorage("dockIconStyle")`. El estado de UI de cada sección (filtros, tarjeta activa, selección,
-  panel de detalle y tablas expandidas) vive en `UIState`, un `@Observable` inyectado desde
+  `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")` y `@AppStorage("dockIconStyle")`. El
+  estado de UI de cada sección (filtros, tarjeta activa, selección,
+  panel de detalle y tablas expandidas) vive en `UIState`, un
+  `@Observable` inyectado desde
   `KancerberoApp`. Es **solo de sesión**: sobrevive a la destrucción de las vistas al cambiar de
   sección/subpestaña, pero no se guarda en disco. Los overrides `--networking-focus`,
   `--networking-transport`, `--networking-ip` y `--networking-state` (listas separadas por comas;

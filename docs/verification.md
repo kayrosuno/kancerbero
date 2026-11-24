@@ -930,6 +930,10 @@ ioreg -r -d 1 -w 0 -c IOBlockStorageDriver | grep Statistics
 - En la app, el menú **Dock Icon** (y Settings → Interface → Dock icon) cambia el icono en vivo; “Show Application
   Icon” restaura el icono; la elección persiste en `dockIconStyle` y `Clear History` vacía los
   históricos. El controlador sigue refrescando con la ventana cerrada.
+- Clic derecho sobre el icono del Dock: aparece el submenú **Dock Icon** con los nueve estilos y una
+  marca en el activo. Elegir otro estilo cambia el icono en ≤0,5 s y deja sincronizados el `Picker`
+  del menú Dock Icon y la rejilla de Ajustes; “Show Application Icon” restaura el icono normal. El
+  menú funciona también con todas las ventanas cerradas y la elección persiste tras reiniciar.
 - La actividad de disco sale de `IOBlockStorageDriver.Statistics` (`Bytes (Read)`/`Bytes (Write)`)
   y es host-wide sin privilegios; comparar las tasas con deltas de `ioreg`.
 
@@ -1894,8 +1898,9 @@ $K --screenshot /tmp/kb-apps-cards-min.png --section applications \
 - Al abrir la pestaña por primera vez no debe haber ninguna app seleccionada ni panel lateral;
   la tabla ocupa todo el ancho. `--applications-scope user`, `--applications-kind` y
   `--applications-search` permiten comprobar los filtros.
-- El resumen son solo tres tarjetas (**Applications**, **Widgets**, **Plugins**), en una fila
-  alineada a la izquierda y de 140 pt como máximo; no hay tarjeta Selection ni chips de tipo.
+- El resumen son solo tres tarjetas estrechas (**Applications**, **Widgets**, **Plugins**) de
+  230 pt, alineadas a la izquierda y con icono/título/valor/caption en una sola línea; no hay
+  tarjeta Selection ni chips de tipo.
   Pulsar una alterna el tipo en el filtro (relleno, borde y check); pulsar dos veces lo restaura;
   apagar las tres deja la tabla vacía. Los números ignoran el facet de tipo y siguen a Scope y a
   la búsqueda.
@@ -1907,9 +1912,10 @@ $K --screenshot /tmp/kb-apps-cards-min.png --section applications \
   widgets y plugins) y `KB_APPS_LEFTOVERS` debe listar preferencias, Application Support, caches,
   contenedores, saved state, launch items y logs reales de esa app.
 - La tabla muestra icono, nombre, bundle id, tipo, origen (System/User) y tamaño del
-  seleccionado; el buscador está dentro de la tarjeta de la tabla, los chips **Scope** filtran
-  por origen y las tarjetas por tipo. El panel derecho es una lista plana con la app siempre
-  marcada (check fijo) y cada
+  seleccionado; la cabecera de la tabla reúne el buscador, los checkboxes **Scope**, el aviso compacto
+  **FDA off** (al pulsarlo abre Ajustes; solo si falta Acceso Total al Disco; el detalle largo va en el
+  tooltip) y **Rescan**, y las tarjetas por tipo. El panel derecho es una lista plana con la app
+  siempre marcada (check fijo) y cada
   relacionada en dos líneas (nombre y ruta) con su icono, tamaño y marca `admin` cuando toca.
 - Las apps Apple de `/Applications` (Xcode, Developer, Feedback Assistant…) aparecen sin
   candado y con aviso en la hoja de confirmación; `Safari.app` no se lista y todo lo que resuelve
@@ -1945,6 +1951,55 @@ $K --screenshot /tmp/kb-apps-cards-min.png --section applications \
   completarse y el contenedor aparecer en `~/.Trash` con propietario del usuario.
 - Comprobar `tccd` (`log show --predicate 'process == "tccd"'`) para ver la petición de la app
   (`euid 501`) y la del daemon (`euid 0`) cuando el fallback se ejecuta.
+
+### Homebrew
+
+```bash
+K=./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
+HOMEBREW_NO_AUTO_UPDATE=1 brew info --installed --json=v2 | jq '{
+  formulae: (.formulae | length),
+  casks: (.casks | length),
+  appCasks: ([.casks[] | select(any(.artifacts[]?; has("app")))] | length)
+}'
+$K --screenshot /tmp/kb-apps-homebrew.png --section applications \
+  --applications-tab homebrew --screenshot-delay 12
+$K --screenshot /tmp/kb-apps-homebrew-claude.png --section applications \
+  --applications-tab homebrew --applications-homebrew-selected claude --screenshot-delay 12
+$K --screenshot /tmp/kb-apps-homebrew-abseil.png --section applications \
+  --applications-tab homebrew --applications-homebrew-selected abseil --screenshot-delay 12
+$K --screenshot /tmp/kb-apps-homebrew-search.png --section applications \
+  --applications-tab homebrew --applications-homebrew-search codex --screenshot-delay 12
+```
+
+- En este Mac la paridad es 148 fórmulas y 9 casks: las cards muestran **Total 157**,
+  **Formulae 148** y **Casks 9**. La tabla única **Packages** mezcla ambos tipos en orden
+  alfabético y cada fila lleva badge **Formula** o **Cask** (más Application/CLI en casks).
+  Comparar los tokens de casks con `brew list --cask` y comprobar que las filas con
+  `Application` resuelven su `.app` en `/Applications`.
+- El filtro está dentro de un contenedor con el mismo material/borde/sombra que la tabla, sobre
+  ella. Pulsar **Formulae** deja solo fórmulas y el contador pasa a «148 of 157»; volver a
+  pulsarla muestra todo. **Casks** deja «9 of 157»; **Total** limpia el filtro. El check y el
+  resaltado siguen al filtro activo.
+- Mientras se calculan los tamaños aparece un spinner en el filtro; al terminar (~2 s) se muestra
+  «9,1 GB est.» y el tamaño de cada fila. `HomebrewSizer` ejecuta un solo `du -sk` sobre ~163 rutas
+  (kegs de Cellar, Caskroom y bundles `.app`), no sobre el disco; comprobar que los tamaños son
+  coherentes con `du -sk /opt/homebrew/Cellar/<nombre>` y que no se recorre `/`.
+- El panel de una fórmula (`abseil`) muestra tipo Formula, licencia, homepage, dependencias
+  (build `cmake`/`googletest`), versión y fecha instaladas, rutas
+  `/opt/homebrew/Cellar/abseil/<versión>` y `/opt/homebrew/opt/abseil`, y el tamaño estimado. El
+  de un cask (`claude`) muestra Application, auto-updates, requisito de macOS, artifacts
+  (app y su target), rutas de Caskroom y `.app`, caveats y tamaño.
+- La sub-pestaña ejecuta solo `brew info --installed --json=v2`, nunca `uninstall`. Seleccionar
+  Claude y pulsar **Copy** en cada comando: `pbpaste` debe dar `brew uninstall --cask claude` y
+  `brew uninstall --cask claude --zap`. Seleccionar una fórmula (`abseil`) y comprobar que solo
+  hay `brew uninstall --formula abseil`, sin `--zap`.
+- La búsqueda filtra ambos grupos y el contador pasa a «N of M»; «No matches.» aparece en el grupo
+  sin resultados. La selección sobrevive al filtro y el panel muestra tipo, dependencias,
+  artifacts, rutas, tamaño y caveats.
+- Errores: sin brew en las rutas comprobadas se muestra el estado «Homebrew not found»; un JSON
+  vacío deja dos grupos vacíos. No renombrar ni desinstalar Homebrew del equipo para probarlo.
+- App Store: la sub-pestaña muestra el aviso estático y no ejecuta brew (el sandbox no puede).
+- `--screenshot` no captura popovers ni hojas; el detalle y los botones Copy se comprueban en la app.
 
 ## Acceso Total al Disco (FDA)
 

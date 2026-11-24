@@ -73,6 +73,8 @@ enum KBTheme {
     static let summaryCardMinWidth: CGFloat = 170
     static let summaryGridSpacing: CGFloat = 10
     static let summaryColumns = [GridItem(.adaptive(minimum: 170), spacing: 10)]
+    /// Fixed width of the narrow single-line summary cards.
+    static let compactSummaryCardWidth: CGFloat = 230
 
     static let downloadTint = Color(red: 0.16, green: 0.62, blue: 0.94)
     static let uploadTint = Color(red: 0.62, green: 0.42, blue: 0.95)

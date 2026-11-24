@@ -1,0 +1,34 @@
+import AppKit
+
+/// Supplies the Dock icon's right-click menu. The style is written to the same
+/// `dockIconStyle` preference as the Dock Icon menu and Settings; the dock tile
+/// itself is rendered by `DockIconController`, which polls that key.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let raw = UserDefaults.standard.string(forKey: KBPreferences.dockIconStyleKey)
+            ?? KBPreferences.dockIconStyleDefault
+        let current = DockIconStyle(rawValue: raw) ?? .applicationIcon
+
+        let root = NSMenu()
+        let submenuItem = NSMenuItem(title: "Dock Icon", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "Dock Icon")
+        for style in DockIconStyle.allCases {
+            let item = NSMenuItem(title: style.title,
+                                  action: #selector(selectDockIconStyle(_:)),
+                                  keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            item.state = style == current ? .on : .off
+            submenu.addItem(item)
+        }
+        submenuItem.submenu = submenu
+        root.addItem(submenuItem)
+        return root
+    }
+
+    @objc private func selectDockIconStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              DockIconStyle(rawValue: raw) != nil else { return }
+        UserDefaults.standard.set(raw, forKey: KBPreferences.dockIconStyleKey)
+    }
+}

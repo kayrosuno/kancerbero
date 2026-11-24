@@ -275,21 +275,40 @@ El detalle de binarios, permisos, instalación y librerías está en
   conector) con el gráfico de 12 h de carga, bandas verdes del tiempo en AC y «Time on AC/Battery»,
   consumo por proceso en vatios y wake-ups inactivos con histórico, procesos que impiden dormir, y
   tabla ordenada por energía (Command, PID, USER, Energy, Impact, Wake-ups, CPU%, Preventing Sleep).
-- **Applications** — desinstalador tipo AppCleaner. Tres tarjetas compactas (**Applications**,
-  **Widgets**, **Plugins**) en una fila, de 140 pt como máximo y alineadas a la izquierda. Cada
-  tarjeta muestra cuántos bundles de su tipo cumplen el ámbito y la búsqueda, y al pulsarla
-  alterna ese tipo en el filtro (relleno, borde y check cuando está activa); no hay chips de
-  tipo, y si se apagan las tres no se muestra ninguna fila. Los chips **Scope** filtran por
-  User/System, el buscador por nombre, bundle id o ruta, y **Rescan** relanza el inventario.
+- **Applications** — desinstalador tipo AppCleaner. Tres tarjetas estrechas (**Applications**,
+  **Widgets**, **Plugins**) alineadas a la izquierda, con icono, título, valor y caption en una
+  sola línea. Cada tarjeta muestra cuántos bundles de su tipo cumplen el ámbito y la búsqueda, y al
+  pulsarla alterna ese tipo en el filtro (relleno, borde y check cuando está activa); no hay chips
+  de tipo, y si se apagan las tres no se muestra ninguna fila. Los checkboxes **Scope**
+  (User/System), el aviso compacto de **Full Disk Access**
+  (candado + «FDA off»; al pulsarlo abre Ajustes, con el detalle en el tooltip) y **Rescan** viven en la
+  cabecera de la tabla, junto al buscador por nombre, bundle id o ruta.
   Seleccionar una app abre el panel de ficheros relacionados; **Move to Trash** pide confirmación
   y mueve la app y los elementos marcados a la papelera. Si el borrado falla, una hoja grande
   lista todas las rutas no eliminadas con su error y código, permite seleccionar el texto y
   ofrece **Copy Report** para llevarlo a otra aplicación; el éxito se avisa con un alert breve.
+  La sección tiene dos sub-pestañas: **Applications** (lo anterior) y **Homebrew**. Homebrew ejecuta
+  `brew info --installed --json=v2` y muestra tres tarjetas (**Total**, **Formulae**, **Casks**)
+  con los paquetes instalados, un filtro dentro de un contenedor con el mismo material que la
+  tabla y una única tabla **Packages** con todos los paquetes mezclados alfabéticamente y un badge
+  **Formula**/**Cask** por fila. Las cards **Formulae** y **Casks** filtran la tabla por tipo
+  (pulsarlas de nuevo, o **Total**, vuelve a mostrar todos). Cada fila muestra la versión
+  instalada, el tamaño estimado y badges (Formula/Cask, Application/CLI en casks, Outdated, Pinned,
+  Deprecated, Disabled). El detalle añade homepage, licencia, dependencias (directas, build,
+  opcionales, recomendadas y runtime), artifacts del cask, rutas de instalación (Cellar/opt o
+  Caskroom y `.app`/binarios) y caveats. Los tamaños son estimados con un único `du -sk` sobre las
+  carpetas de los paquetes (Cellar/Caskroom y bundles `.app`), no sobre el disco. Kancerbero **no
+  desinstala** nada: el detalle explica cómo hacerlo en Terminal y ofrece botones **Copy** para
+  `brew uninstall --cask <token>` y `brew uninstall --cask <token> --zap` (solo casks; `--zap`
+  borra además preferencias, cachés y datos). En la versión App Store el sandbox no puede ejecutar
+  brew y la sub-pestaña muestra un aviso.
 
 **Dock icon** — el menú `Dock Icon` (y Ajustes → Dock) cambia el icono del Dock por gráficos en
 vivo, igual que Activity Monitor: aplicación, uso e histórico de CPU, uso de red, actividad de
-disco, uso y presión de memoria, GPU y energía. La elección se guarda en `dockIconStyle`;
-`Clear History` vacía los históricos y “Show Application Icon” restaura el icono normal. Se dibuja
+disco, uso y presión de memoria, GPU y energía. El clic derecho sobre el icono del Dock abre
+también un submenú **Dock Icon** con esos mismos nueve estilos y una marca en el activo. La
+elección se guarda en `dockIconStyle` y se aplica en ≤0,5 s; `Clear History` vacía los históricos y
+“Show Application Icon” restaura el icono normal. Se dibuja
 con `NSDockTile.contentView` y sigue actualizándose aunque la ventana esté cerrada.
 
 La barra inferior es contextual: muestra métricas de la sección activa (tráfico, capacidad de
@@ -453,9 +472,12 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--cpu-search <texto>] [--cpu-selected <pid>] \
   [--memory-search <texto>] [--memory-selected <pid>] \
   [--energy-search <texto>] [--energy-selected <pid>] \
+  [--applications-tab inventory|homebrew] \
   [--applications-search <texto>] [--applications-selected <bundle-id>] \
   [--applications-kind application|widget|plugin[,..]] \
   [--applications-scope user|system] \
+  [--applications-homebrew-search <texto>] \
+  [--applications-homebrew-selected <token>] \
   [--show-status] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-focus download|upload|connections|active|processes] \

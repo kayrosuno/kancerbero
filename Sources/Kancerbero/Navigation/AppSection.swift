@@ -209,6 +209,49 @@ enum DiskTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     }
 }
 
+enum ApplicationsTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
+    case inventory
+    case homebrew
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .inventory: return "Applications"
+        case .homebrew: return "Homebrew"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .inventory: return "square.grid.2x2"
+        case .homebrew: return "shippingbox"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .inventory: return Color(red: 0.20, green: 0.70, blue: 0.62)
+        case .homebrew: return Color(red: 0.94, green: 0.56, blue: 0.18)
+        }
+    }
+
+    static func fromCommandLine() -> ApplicationsTab? {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--applications-tab"),
+              flag + 1 < arguments.count else {
+            return nil
+        }
+        let value = arguments[flag + 1].lowercased()
+        if let tab = ApplicationsTab(rawValue: value) { return tab }
+        switch value {
+        case "0": return .inventory
+        case "1": return .homebrew
+        default: return nil
+        }
+    }
+}
+
 extension Notification.Name {
     static let kbSelectSection = Notification.Name("kancerbero.selectSection")
     static let kbToggleAllCards = Notification.Name("kancerbero.toggleAllCards")

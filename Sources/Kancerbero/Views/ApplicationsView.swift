@@ -3,9 +3,13 @@ import SwiftUI
 import KancerberoCore
 
 struct ApplicationsView: View {
+    @Binding var tab: ApplicationsTab
     @Environment(ApplicationsModel.self) private var model
     @Environment(AppModel.self) private var appModel
     @Environment(UIState.self) private var ui
+    @AppStorage(KBPreferences.tabAnimationsKey)
+    private var tabAnimations = KBPreferences.tabAnimationsDefault
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirming = false
     @State private var confirmationDismissed = true
     @State private var pendingOutcome: TrashOutcome?
@@ -18,8 +22,19 @@ struct ApplicationsView: View {
         case failure(TrashFailureReport)
     }
 
+    private var pillAnimation: Animation? {
+        KBPreferences.tabAnimation(stored: tabAnimations,
+                                   reduceMotion: reduceMotion,
+                                   duration: 0.28)
+    }
+
+    private var tabTransition: AnyTransition {
+        KBPreferences.enabled(stored: tabAnimations, reduceMotion: reduceMotion)
+            ? .opacity
+            : .identity
+    }
+
     var body: some View {
-        @Bindable var model = model
         VStack(spacing: 14) {
             CollapsibleSectionHeader(
                 section: .applications,
@@ -27,47 +42,26 @@ struct ApplicationsView: View {
                 subtitle: "Apps, widgets & plugins"
             )
 
-#if APP_STORE
-            AppStoreLimitationNotice(
-                text: "Privileged removal, system launchd items and other users' data are unavailable in the Mac App Store version.")
-#endif
-
-#if !APP_STORE
-            if appModel.fullDiskAccess == .denied {
-                fullDiskAccessBanner
-            }
-#endif
-
-            if !ui.cardsCollapsed(for: .applications) {
-                summary
-                    .transition(.opacity)
-            }
-
-            controls
-
             HStack(spacing: 12) {
-                ApplicationsTable(selection: $model.selectedPath)
-                if model.selectedBundle != nil {
-                    LeftoversPanel(onClose: { model.clearSelection() },
-                                   onTrash: { requestConfirmation() })
-                        .frame(minWidth: 380, idealWidth: 520, maxWidth: 600)
-                        .transition(.move(edge: .trailing))
+                PillTabBar(selection: $tab, selectionAnimation: pillAnimation)
+                Spacer(minLength: 8)
+            }
+
+            Group {
+                switch tab {
+                case .inventory:
+                    inventoryContent
+                case .homebrew:
+                    homebrewContent
                 }
             }
-            .frame(maxHeight: .infinity)
+            .id(tab)
+            .transition(tabTransition)
         }
         .padding(.horizontal, KBTheme.contentPadding)
         .padding(.top, 14)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .task {
-#if !APP_STORE
-            appModel.refreshFullDiskAccess()
-#endif
-            if model.bundles.isEmpty {
-                await model.refresh()
-            }
-        }
         .onReceive(NotificationCenter.default.publisher(
             for: NSApplication.didBecomeActiveNotification)) { _ in
 #if !APP_STORE
@@ -99,43 +93,62 @@ struct ApplicationsView: View {
         }
     }
 
-    private var fullDiskAccessBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.orange)
+    private var inventoryContent: some View {
+        @Bindable var model = model
+        return VStack(spacing: 14) {
+#if APP_STORE
+            AppStoreLimitationNotice(
+                text: "Privileged removal, system launchd items and other users' data are unavailable in the Mac App Store version.")
+#endif
 
-            Text("Full Disk Access is off. Other apps' containers can't be removed "
-                 + "until you enable it.")
-                .font(.system(size: 11))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .help(appModel.fullDiskAccessBannerDetail)
-
-            Spacer(minLength: 6)
-
-            Button("Open Full Disk Access") {
-                appModel.openFullDiskAccessSettings()
+            if !ui.cardsCollapsed(for: .applications) {
+                summary
+                    .transition(.opacity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+
+            HStack(spacing: 12) {
+                ApplicationsTable(selection: $model.selectedPath)
+                if model.selectedBundle != nil {
+                    LeftoversPanel(onClose: { model.clearSelection() },
+                                   onTrash: { requestConfirmation() })
+                        .frame(minWidth: 380, idealWidth: 520, maxWidth: 600)
+                        .transition(.move(edge: .trailing))
+                }
+            }
+            .frame(maxHeight: .infinity)
         }
-        .padding(.horizontal, 10)
-        .frame(height: 38)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(Color.orange.opacity(0.08))
+        .task {
+#if !APP_STORE
+            appModel.refreshFullDiskAccess()
+#endif
+            if model.bundles.isEmpty {
+                await model.refresh()
+            }
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
+    }
+
+    @ViewBuilder
+    private var homebrewContent: some View {
+#if APP_STORE
+        VStack(spacing: 10) {
+            AppStoreLimitationNotice(
+                text: "Homebrew integration is unavailable in the Mac App Store version: "
+                    + "the sandbox cannot run brew or read /opt/homebrew.")
+            ContentUnavailableView(
+                "Homebrew unavailable",
+                systemImage: "shippingbox",
+                description: Text("Use the Developer ID version to inspect Homebrew applications and packages."))
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+#else
+        HomebrewView()
+#endif
     }
 
     // MARK: - Summary
 
     private var summary: some View {
-        LazyVGrid(columns: cardColumns, alignment: .leading, spacing: 8) {
+        HStack(spacing: 8) {
             SummaryCard(
                 title: "Applications",
                 value: KBFormat.compactCount(model.visibleCount(of: .application)),
@@ -146,8 +159,10 @@ struct ApplicationsView: View {
                 isSelected: model.kindFilter.contains(.application),
                 filterHint: "Toggle applications",
                 helpText: "Applications: app bundles in /Applications and ~/Applications. "
-                    + "Click to include or exclude them from the table."
+                    + "Click to include or exclude them from the table.",
+                singleLine: true
             )
+            .frame(width: KBTheme.compactSummaryCardWidth)
 
             SummaryCard(
                 title: "Widgets",
@@ -159,8 +174,10 @@ struct ApplicationsView: View {
                 isSelected: model.kindFilter.contains(.widget),
                 filterHint: "Toggle widgets",
                 helpText: "Widgets: widget extensions installed by applications. "
-                    + "Click to include or exclude them from the table."
+                    + "Click to include or exclude them from the table.",
+                singleLine: true
             )
+            .frame(width: KBTheme.compactSummaryCardWidth)
 
             SummaryCard(
                 title: "Plugins",
@@ -172,17 +189,14 @@ struct ApplicationsView: View {
                 isSelected: model.kindFilter.contains(.plugin),
                 filterHint: "Toggle plugins",
                 helpText: "Plugins: plug-ins and extension panels installed by applications. "
-                    + "Click to include or exclude them from the table."
+                    + "Click to include or exclude them from the table.",
+                singleLine: true
             )
+            .frame(width: KBTheme.compactSummaryCardWidth)
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Three cards in a single row, capped at 140 pt so widening the window
-    /// leaves free space on the right instead of stretching the cards.
-    private var cardColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(minimum: 120, maximum: 140),
-                                  spacing: 8), count: 3)
     }
 
     private func toggleKind(_ kind: KBAppKind) {
@@ -195,42 +209,6 @@ struct ApplicationsView: View {
             }
             model.kindFilter = next
         }
-    }
-
-    // MARK: - Controls
-
-    private var controls: some View {
-        HStack(spacing: 10) {
-            MultiSelectChipBar(
-                selection: scopeSelection,
-                label: "Scope",
-                options: [.system, .user],
-                title: { $0.title },
-                tint: { _ in AppSection.applications.tint }
-            )
-
-            Spacer(minLength: 8)
-
-            if model.isScanning || model.isTrashing {
-                ProgressView().controlSize(.small)
-            }
-            Button {
-                Task { await model.refresh(force: true) }
-            } label: {
-                Label("Rescan", systemImage: "arrow.clockwise")
-            }
-            .disabled(model.isScanning || model.isTrashing)
-        }
-    }
-
-    private var scopeSelection: Binding<Set<KBAppScope>> {
-        Binding(
-            get: { model.scopeFilter },
-            set: { next in
-                guard !next.isEmpty else { return }
-                model.scopeFilter = next
-            }
-        )
     }
 
     private var daemonReady: Bool {

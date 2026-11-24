@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the Dock icon shows.
-/// View → Dock Icon menu; the rest expose Kancerbero's other live metrics.
+/// The Dock Icon menu (and the Dock icon's right-click submenu) chooses it; the
+/// rest expose Kancerbero's other live metrics.
 enum DockIconStyle: String, CaseIterable, Identifiable, Equatable {
     case applicationIcon
     case cpuUsage

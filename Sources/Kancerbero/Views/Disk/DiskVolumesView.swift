@@ -91,10 +91,14 @@ struct DiskVolumesView: View {
                 .frame(width: treeWidth, height: height)
 
             if let item = disk.selectedItem {
-                VolumePanelDivider(
+                PanelResizeDivider(
                     height: height,
+                    width: DiskVolumesSplit.dividerWidth,
                     fraction: fraction,
                     availableWidth: available,
+                    accessibilityLabel: "Resize disk panels",
+                    help: "Drag to resize the panels",
+                    clamp: { DiskVolumesSplit.clampedFraction($0, availableWidth: available) },
                     onResize: { ui.disk.volumesSplitFraction = $0 }
                 )
                 detailCard(item: item, isMaximized: false)
@@ -1057,61 +1061,4 @@ private struct VolumeColumnResizeHandle: View {
     }
 }
 
-private struct VolumePanelDivider: View {
-    let height: CGFloat
-    let fraction: CGFloat
-    let availableWidth: CGFloat
-    let onResize: (CGFloat) -> Void
 
-    @State private var startFraction: CGFloat?
-    @State private var hovering = false
-
-    var body: some View {
-        ZStack {
-            Color.clear
-            Rectangle()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.8)
-                      : Color.primary.opacity(0.18))
-                .frame(width: 1)
-            Capsule()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.9)
-                      : Color.primary.opacity(0.22))
-                .frame(width: 3, height: 36)
-        }
-        .frame(width: DiskVolumesSplit.dividerWidth, height: height)
-        .contentShape(Rectangle())
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { value in
-                    let base = startFraction ?? fraction
-                    if startFraction == nil {
-                        startFraction = fraction
-                    }
-                    guard availableWidth > 0 else { return }
-                    let candidate = base
-                        + value.translation.width / availableWidth
-                    let next = DiskVolumesSplit.clampedFraction(
-                        candidate, availableWidth: availableWidth)
-                    if next != fraction {
-                        onResize(next)
-                    }
-                }
-                .onEnded { _ in
-                    startFraction = nil
-                }
-        )
-        .onHover { inside in
-            hovering = inside
-            (inside ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
-        }
-        .onDisappear {
-            NSCursor.arrow.set()
-        }
-        .help("Drag to resize the panels")
-        .accessibilityLabel("Resize disk panels")
-        .accessibilityHint("Drag left or right")
-        .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
-    }
-}

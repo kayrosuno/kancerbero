@@ -3,15 +3,25 @@ import KancerberoCore
 
 @main
 struct KancerberoApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var disk = DiskModel()
     @State private var applications = ApplicationsModel()
     @State private var ui = UIState()
     @State private var filter = FilterModel()
     @State private var dockIcon = DockIconController()
+    @State private var homebrew = HomebrewModel()
     @State private var updater = UpdaterModel()
     @AppStorage(KBPreferences.dockIconStyleKey)
     private var dockIconStyle = KBPreferences.dockIconStyleDefault
+    @AppStorage("applicationsTab")
+    private var applicationsTabRaw = ApplicationsTab.inventory.rawValue
+
+    private var currentApplicationsTab: ApplicationsTab {
+        ApplicationsTab.fromCommandLine()
+            ?? ApplicationsTab(rawValue: applicationsTabRaw)
+            ?? .inventory
+    }
 
     init() {
         UserDefaults.standard.set(KBPreferences.helpDelayMilliseconds,
@@ -27,6 +37,7 @@ struct KancerberoApp: App {
                 .environment(applications)
                 .environment(ui)
                 .environment(filter)
+                .environment(homebrew)
                 .environment(updater)
                 .task {
 #if !APP_STORE
@@ -125,7 +136,13 @@ struct KancerberoApp: App {
                 Button("Refresh Now") {
                     model.refreshNow()
                     Task { await disk.refreshInventory(force: true) }
-                    Task { await applications.refresh(force: true) }
+                    Task {
+                        if currentApplicationsTab == .homebrew {
+                            await homebrew.refresh(force: true)
+                        } else {
+                            await applications.refresh(force: true)
+                        }
+                    }
                 }
                 .keyboardShortcut("r")
                 Button(model.isPaused ? "Resume" : "Pause") {
