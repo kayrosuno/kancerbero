@@ -39,14 +39,14 @@
 - Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica el mismo
   resalte que Network statistics —material, lavado y borde degradados con el color de la tarjeta,
   y sombra/borde más intensos en hover— a las franjas de Networking (incluida Traffic), CPU,
-  Memory, Energy y Disk I/O, a `PhysicalMemoryCard` y a las `SummaryCard` (Daemons, Applications y
+  Memory, Energy y Disk I/O, a `PhysicalMemoryCard` y a las `SummaryCard` (Daemons y
   Disk → Analyzer), que además usan `isEmphasized` para conservar el borde y el relleno de
   selección. Activity y Traffic usan la variante sin borde para mantener su borde de foco. Las
   tarjetas sin acción desactivan la animación de hover (`animatesHover: false`). Las tablas y
   paneles mantienen `cardRadius` (16) y su superficie neutra.
 - Tooltips y popovers: `KancerberoApp.init()` fija `NSInitialToolTipDelay` a 400 ms para los
   `.help` nativos. La ayuda de las cards usa `HoverHelpPopover` (aparece tras 400 ms de hover y se
-  cierra al salir), igual que Daemons y Applications; `DelayedPopover` queda para el detalle al
+  cierra al salir), igual que Daemons; `DelayedPopover` queda para el detalle al
   hacer clic. Ambos comparten `KBPreferences.helpDelayMilliseconds` (400). En las cards con
   detalle, el popover de ayuda se ancla al contenido del botón y se desactiva
   (`isEnabled: false`) mientras el detalle está abierto, de modo que solo hay un popover a la vez.
@@ -278,12 +278,15 @@
   con la coincidencia de AppCleaner (bundle id case-insensitive por `contains`/prefijo,
   nombres sensibles a mayúsculas) y un recorrido profundo de `~/Library` y `/Library`; los bundles
   se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por
-  origen (chips **Scope**) y por tipo mediante las tarjetas. El resumen son tres `SummaryCard`
-  seleccionables —**Applications**, **Widgets** y **Plugins**— estrechas (230 pt) y con variante
-  `singleLine` (icono, título, valor y caption en una fila); su valor usa `visibleCount(of:)`, que
-  cuenta por tipo ignorando ese facet pero respetando ámbito y búsqueda, y apagar las tres oculta
-  todas las filas. El chip bar de **Type** ya no existe. Los checkboxes Scope y el aviso compacto
-  de Full Disk Access comparten la cabecera de `ApplicationsTable` con el buscador y **Rescan**.
+  origen (**Scope**), búsqueda y **Kind** mediante `Components/CheckboxFilterGroup`, todo en una
+  sola línea de cabecera. `kindFilter` puede quedar vacío y oculta todas las filas;
+  `scopeFilter` no puede vaciarse. `visibleBundles` aplica Scope, búsqueda y Kind.
+  `ApplicationsView` muestra junto a los selectores de sub-pestaña una franja
+  `SectionStatsStrip` con cifras grandes: Apps, Widgets y Plugins (`applicationCount`,
+  `widgetCount`, `pluginCount`) en el inventario, y Packages, Formulae, Casks y Outdated en
+  Homebrew; el contenedor adopta el acento de la sub-pestaña activa. La cabecera de la sección es un
+  `SectionHeader` plano: Applications no tiene cards en ninguna sub-pestaña. Los checkboxes, el
+  aviso compacto de Full Disk Access, el buscador y **Rescan** comparten esa cabecera.
   `ApplicationsModel` expone `widgetCount`/`pluginCount` (y
   `extensionCount` como suma) y cachea leftovers y
   tamaños; `TrashCoordinator` mueve a la papelera las rutas escribibles del usuario y envía las de
@@ -297,11 +300,17 @@
   detectado en `/opt/homebrew/bin/brew` o `/usr/local/bin/brew` con `info --installed --json=v2`
   —el mismo método que Homebrew.app, cuya cadena aparece en REA en su binario v0.6.0— y decodifica
   `formulae` y `casks`, incluidos `homepage`, `license`, `caveats`, `dependencies`,
-  `runtime_dependencies`, `artifacts`, `depends_on` e `installed_time`. La UI muestra cards
-  **Total/Formulae/Casks** que actúan como filtro de tipo (`HomebrewModel.kindFilter`), un filtro
-  dentro de un contenedor con el material de la tabla y una única tabla **Packages** con todos los
-  paquetes ordenados por nombre y un badge Formula/Cask por fila; dentro de cada cask se distingue
-  Application/CLI. `HomebrewRunner` deriva `brewPrefix` del binario y `HomebrewModel` construye
+  `runtime_dependencies`, `artifacts`, `depends_on` e `installed_time`. La UI no tiene cards: un
+  filtro dentro de un contenedor con el material de las tablas reúne el buscador y el checkbox
+  **Outdated** (`onlyOutdated`, incluido en `isFiltering` y aplicado en `filtered(_:)`); los
+  totales se muestran en la franja de la cabecera. Debajo, dos tablas
+  —**Casks** (izquierda) y **Formulae** (derecha)— con split 50/50 arrastrable mediante
+  `Components/PanelResizeDivider`
+  (compartido con Disk → Volumes); la fracción (ancho de Casks) vive en
+  `UIState.homebrew.splitFraction`. Cada tabla
+  muestra bajo su título «N installed · N outdated» y, solo al filtrar, «N of M» en la cabecera.
+  Dentro de cada cask se distingue Application/CLI.
+  `HomebrewRunner` deriva `brewPrefix` del binario y `HomebrewModel` construye
   `installPaths` (kegs, `opt`, Caskroom y targets de artifacts). `HomebrewSizer` estima los tamaños
   con un único `du -sk` sobre esos `sizePaths` (no el disco) y los reparte por paquete.
   `HomebrewModel` refresca bajo demanda en background, conserva los datos si falla un refresco y
@@ -329,7 +338,7 @@
 - Persistencia: `@AppStorage("selectedSection")`, `@AppStorage("networkingTab")`,
   `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")` y `@AppStorage("dockIconStyle")`. El
   estado de UI de cada sección (filtros, tarjeta activa, selección,
-  panel de detalle y tablas expandidas) vive en `UIState`, un
+  panel de detalle, tablas expandidas y la fracción del split de Homebrew) vive en `UIState`, un
   `@Observable` inyectado desde
   `KancerberoApp`. Es **solo de sesión**: sobrevive a la destrucción de las vistas al cambiar de
   sección/subpestaña, pero no se guarda en disco. Los overrides `--networking-focus`,
@@ -343,19 +352,24 @@
   `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
   `--disk-io-search`, `--disk-io-selected`, `--disk-io-graph`, `--disk-units`, `--cpu-search`,
   `--cpu-selected`, `--memory-search`, `--memory-selected`, `--energy-search` y
-  `--energy-selected` se aplican una sola vez al crear `UIState`.
+  `--energy-selected` se aplican una sola vez al crear `UIState`. Los overrides
+  `--applications-kind` (`none` vacía el filtro) y `--applications-scope` se aplican al crear
+  `ApplicationsModel`, y `--applications-homebrew-outdated` al crear `HomebrewModel`; como esos
+  modelos viven en `KancerberoApp`, los filtros sobreviven al cambio de sub-pestaña.
   En Networking, `resolveNames` (apagado por defecto) también es de sesión: `AppModel` mantiene
   `hostNames` más una caché negativa y `HostNameResolver` ejecuta `getnameinfo(...,
   NI_NAMEREQD)` en una cola GCD privada con concurrencia limitada, aplicando cada nombre en el
   main actor para que las celdas pasen de IP a hostname de forma incremental.
 - Tarjetas colapsables: `UIState.collapsedCardSections` guarda las secciones cuyo dashboard está
   oculto (solo sesión). El botón global del toolbar, delante del selector de intervalo, aplica
-  “todo o nada” a las 7 secciones y `CollapsibleSectionHeader` añade un control `Hide/Show cards`
-  a cada cabecera para cambiar solo esa pestaña; `Cmd+Shift+H` alterna el global. Cada vista
-  envuelve su bloque de tarjetas en `if !ui.cardsCollapsed(for:)` con `.transition(.opacity)`; la
-  tabla permanece fuera del condicional y absorbe el espacio. Al colapsar se resetean los filtros
-  que solo viven en las tarjetas: `networking.focus`, `disk.volumesFocus` y
-  `disk.analyzerFocus` a `.scanned`. Los overrides `--cards-collapsed`, `--cards-expanded` y
+  “todo o nada” a todas las secciones y `CollapsibleSectionHeader` añade un control `Hide/Show
+  cards` a cada cabecera para cambiar solo esa pestaña; `Cmd+Shift+H` alterna el global. Cada vista
+  con cards envuelve su bloque en `if !ui.cardsCollapsed(for:)` con `.transition(.opacity)`; la
+  tabla permanece fuera del condicional y absorbe el espacio. Applications no tiene cards: usa
+  `SectionHeader` y no muestra el control local, aunque `.applications` siga en el conjunto global
+  (el toggle global no produce cambio visible allí). Al colapsar se resetean los filtros que solo
+  viven en las tarjetas: `networking.focus`, `disk.volumesFocus` y `disk.analyzerFocus` a
+  `.scanned`. Los overrides `--cards-collapsed`, `--cards-expanded` y
   `--cards-collapsed-sections` permiten capturar los estados sin tocar `UserDefaults`.
 - Settings: `KancerberoApp` añade una escena nativa `Settings` con `SettingsView`, con tamaño por
   defecto 940×680, mínimo 880×620 y redimensionable. La vista es una ventana propia con barra

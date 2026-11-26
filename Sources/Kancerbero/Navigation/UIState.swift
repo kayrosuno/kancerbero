@@ -17,6 +17,7 @@ final class UIState {
     var energy = EnergyUIState()
     var filter = FilterUIState()
     var dns = DNSUIState()
+    var homebrew = HomebrewUIState()
 
     /// Dashboard sections whose top cards are hidden. Session-only: the
     /// collapsed state is intentionally not persisted across launches.
@@ -381,4 +382,11 @@ struct DNSUIState {
     ]
     /// `--networking-dns-selected`, applied once when the row appears.
     var pendingSelectionID: UUID?
+}
+
+struct HomebrewUIState {
+    /// Session-only share of the tables' area given to the left table (Casks);
+    /// 0.5 = equal widths. The detail panel takes its own space outside this
+    /// split.
+    var splitFraction: CGFloat = 0.5
 }

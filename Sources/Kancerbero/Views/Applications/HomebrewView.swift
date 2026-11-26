@@ -5,7 +5,6 @@ struct HomebrewView: View {
     @Environment(HomebrewModel.self) private var model
     @Environment(UIState.self) private var ui
 
-    private let totalTint = AppSection.applications.tint
     private let formulaTint = Color(red: 0.94, green: 0.56, blue: 0.18)
     private let caskTint = Color(red: 0.60, green: 0.45, blue: 0.90)
 
@@ -16,11 +15,6 @@ struct HomebrewView: View {
     var body: some View {
         @Bindable var model = model
         return VStack(spacing: 10) {
-            if !ui.cardsCollapsed(for: .applications) {
-                summary
-                    .transition(.opacity)
-            }
-
             filterBar(model: model)
 
             if let failure = model.failure, hasData {
@@ -34,62 +28,10 @@ struct HomebrewView: View {
             } else if let failure = model.failure, !hasData {
                 unavailable(failure)
             } else {
-                packagesContent
+                splitContent
             }
         }
         .task { await model.loadIfNeeded() }
-    }
-
-    private var summary: some View {
-        HStack(spacing: 8) {
-            SummaryCard(
-                title: "Total",
-                value: KBFormat.compactCount(model.packageCount),
-                caption: "packages",
-                systemImage: "square.stack.3d.up.fill",
-                tint: totalTint,
-                action: { model.toggleKindFilter(nil) },
-                isSelected: model.kindFilter == nil,
-                filterHint: "Show all packages",
-                helpText: "Total: all installed Homebrew formulae and casks. "
-                    + "Click to clear the type filter.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            SummaryCard(
-                title: "Formulae",
-                value: KBFormat.compactCount(model.formulaCount),
-                caption: "installed",
-                systemImage: "terminal.fill",
-                tint: formulaTint,
-                action: { model.toggleKindFilter(.formula) },
-                isSelected: model.kindFilter == .formula,
-                filterHint: "Show only formulae",
-                helpText: "Formulae: command-line packages installed by Homebrew. "
-                    + "Click to filter the table; click again to show all.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            SummaryCard(
-                title: "Casks",
-                value: KBFormat.compactCount(model.caskCount),
-                caption: "installed",
-                systemImage: "shippingbox.fill",
-                tint: caskTint,
-                action: { model.toggleKindFilter(.cask) },
-                isSelected: model.kindFilter == .cask,
-                filterHint: "Show only casks",
-                helpText: "Casks: macOS apps and binaries installed by Homebrew. "
-                    + "Click to filter the table; click again to show all.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func filterBar(model: HomebrewModel) -> some View {
@@ -98,17 +40,16 @@ struct HomebrewView: View {
             TextField("Filter Homebrew formulae and casks",
                       text: $model.searchText)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 280)
+                .frame(minWidth: 180, idealWidth: 280, maxWidth: 280)
                 .help("Filter by name, token, description, tap, dependency or path")
 
-            Spacer(minLength: 8)
+            Toggle("Outdated", isOn: $model.onlyOutdated)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .font(.system(size: 11))
+                .help("Show only outdated formulae and casks")
 
-            if model.outdatedCount > 0 {
-                Text("\(model.outdatedCount) outdated")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
-                    .monospacedDigit()
-            }
+            Spacer(minLength: 8)
 
             if model.isEstimatingSizes {
                 ProgressView()
@@ -154,30 +95,75 @@ struct HomebrewView: View {
         return "Refresh Homebrew packages"
     }
 
-    private var packagesContent: some View {
-        HStack(spacing: 12) {
-            HomebrewGroupTable(
-                title: "Packages",
-                systemImage: "shippingbox.fill",
-                tint: totalTint,
-                packages: model.visiblePackages,
-                totalCount: model.packageCount,
-                isFiltering: model.isFiltering,
-                selection: Binding(
-                    get: { model.selectedID },
-                    set: { model.selectedID = $0 }
-                )
-            )
+    private var splitContent: some View {
+        GeometryReader { proxy in
+            let hasDetail = model.selectedPackage != nil
+            let detailWidth: CGFloat = hasDetail ? 380 : 0
+            let detailGap: CGFloat = hasDetail ? 12 : 0
+            let available = max(0, proxy.size.width - detailWidth - detailGap)
+            let splitAvailable = max(0, available - HomebrewSplit.dividerWidth)
+            let fraction = HomebrewSplit.clampedFraction(
+                ui.homebrew.splitFraction, availableWidth: splitAvailable)
+            let casksWidth = splitAvailable > 0
+                ? (splitAvailable * fraction).rounded(.toNearestOrAwayFromZero)
+                : 0
+            let formulaeWidth = max(0, splitAvailable - casksWidth)
 
-            if let selected = model.selectedPackage {
-                HomebrewDetailPanel(package: selected) {
-                    model.select(nil)
+            HStack(spacing: 0) {
+                HomebrewGroupTable(
+                    title: "Casks",
+                    systemImage: "shippingbox.fill",
+                    tint: caskTint,
+                    packages: model.visibleCasks,
+                    totalCount: model.caskCount,
+                    outdatedCount: model.outdatedCaskCount,
+                    isFiltering: model.isFiltering,
+                    selection: Binding(
+                        get: { model.selectedID },
+                        set: { model.selectedID = $0 }
+                    )
+                )
+                .frame(width: casksWidth)
+
+                PanelResizeDivider(
+                    height: proxy.size.height,
+                    width: HomebrewSplit.dividerWidth,
+                    fraction: fraction,
+                    availableWidth: splitAvailable,
+                    accessibilityLabel: "Resize Homebrew tables",
+                    help: "Drag to resize the Casks and Formulae tables",
+                    clamp: {
+                        HomebrewSplit.clampedFraction($0, availableWidth: splitAvailable)
+                    },
+                    onResize: { ui.homebrew.splitFraction = $0 }
+                )
+
+                HomebrewGroupTable(
+                    title: "Formulae",
+                    systemImage: "terminal.fill",
+                    tint: formulaTint,
+                    packages: model.visibleFormulae,
+                    totalCount: model.formulaCount,
+                    outdatedCount: model.outdatedFormulaCount,
+                    isFiltering: model.isFiltering,
+                    selection: Binding(
+                        get: { model.selectedID },
+                        set: { model.selectedID = $0 }
+                    )
+                )
+                .frame(width: formulaeWidth)
+
+                if let selected = model.selectedPackage {
+                    HomebrewDetailPanel(package: selected) {
+                        model.select(nil)
+                    }
+                    .frame(width: detailWidth)
+                    .padding(.leading, detailGap)
+                    .transition(.move(edge: .trailing))
                 }
-                .frame(width: 380)
-                .transition(.move(edge: .trailing))
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
         }
-        .frame(maxHeight: .infinity)
     }
 
     private func failureBanner(_ failure: HomebrewFailure) -> some View {
@@ -239,5 +225,22 @@ struct HomebrewView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+enum HomebrewSplit {
+    static let dividerWidth: CGFloat = 10
+    static let casksMinimumWidth: CGFloat = 240
+    static let formulaeMinimumWidth: CGFloat = 280
+    static let defaultFraction: CGFloat = 0.5
+
+    /// Fraction of the tables' area given to the left table (Casks).
+    static func clampedFraction(_ fraction: CGFloat,
+                                availableWidth: CGFloat) -> CGFloat {
+        guard availableWidth > 0, fraction.isFinite else { return defaultFraction }
+        let lower = casksMinimumWidth / availableWidth
+        let upper = 1 - formulaeMinimumWidth / availableWidth
+        guard lower < upper else { return defaultFraction }
+        return min(max(fraction, lower), upper)
     }
 }

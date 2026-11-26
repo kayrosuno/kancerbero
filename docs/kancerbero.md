@@ -275,31 +275,35 @@ El detalle de binarios, permisos, instalación y librerías está en
   conector) con el gráfico de 12 h de carga, bandas verdes del tiempo en AC y «Time on AC/Battery»,
   consumo por proceso en vatios y wake-ups inactivos con histórico, procesos que impiden dormir, y
   tabla ordenada por energía (Command, PID, USER, Energy, Impact, Wake-ups, CPU%, Preventing Sleep).
-- **Applications** — desinstalador tipo AppCleaner. Tres tarjetas estrechas (**Applications**,
-  **Widgets**, **Plugins**) alineadas a la izquierda, con icono, título, valor y caption en una
-  sola línea. Cada tarjeta muestra cuántos bundles de su tipo cumplen el ámbito y la búsqueda, y al
-  pulsarla alterna ese tipo en el filtro (relleno, borde y check cuando está activa); no hay chips
-  de tipo, y si se apagan las tres no se muestra ninguna fila. Los checkboxes **Scope**
-  (User/System), el aviso compacto de **Full Disk Access**
-  (candado + «FDA off»; al pulsarlo abre Ajustes, con el detalle en el tooltip) y **Rescan** viven en la
-  cabecera de la tabla, junto al buscador por nombre, bundle id o ruta.
+- **Applications** — desinstalador tipo AppCleaner. La cabecera de la tabla reúne en una sola línea
+  el buscador por nombre, bundle id o ruta, los checkboxes **Scope** (System/User) y **Kind**
+  (Apps/Widgets/Plugins), el aviso compacto de **Full Disk Access** (candado + «FDA off»; al
+  pulsarlo abre Ajustes, con el detalle en el tooltip), el contador y **Rescan**. Kind sustituye a
+  las antiguas tarjetas de tipo: se puede apagar uno, dos o los tres y, si se apagan los tres, no
+  se muestra ninguna fila. Scope no puede quedarse vacío. Junto a los selectores
+  Applications/Homebrew, alineada a la derecha, una franja con cifras grandes resume lo instalado:
+  **Apps**, **Widgets** y **Plugins** en el inventario, y **Packages**, **Formulae**, **Casks** y
+  **Outdated** en Homebrew. Cada cifra lleva su icono y color, y el contenedor adopta el acento de
+  la sub-pestaña activa.
   Seleccionar una app abre el panel de ficheros relacionados; **Move to Trash** pide confirmación
   y mueve la app y los elementos marcados a la papelera. Si el borrado falla, una hoja grande
   lista todas las rutas no eliminadas con su error y código, permite seleccionar el texto y
   ofrece **Copy Report** para llevarlo a otra aplicación; el éxito se avisa con un alert breve.
   La sección tiene dos sub-pestañas: **Applications** (lo anterior) y **Homebrew**. Homebrew ejecuta
-  `brew info --installed --json=v2` y muestra tres tarjetas (**Total**, **Formulae**, **Casks**)
-  con los paquetes instalados, un filtro dentro de un contenedor con el mismo material que la
-  tabla y una única tabla **Packages** con todos los paquetes mezclados alfabéticamente y un badge
-  **Formula**/**Cask** por fila. Las cards **Formulae** y **Casks** filtran la tabla por tipo
-  (pulsarlas de nuevo, o **Total**, vuelve a mostrar todos). Cada fila muestra la versión
-  instalada, el tamaño estimado y badges (Formula/Cask, Application/CLI en casks, Outdated, Pinned,
-  Deprecated, Disabled). El detalle añade homepage, licencia, dependencias (directas, build,
-  opcionales, recomendadas y runtime), artifacts del cask, rutas de instalación (Cellar/opt o
-  Caskroom y `.app`/binarios) y caveats. Los tamaños son estimados con un único `du -sk` sobre las
-  carpetas de los paquetes (Cellar/Caskroom y bundles `.app`), no sobre el disco. Kancerbero **no
-  desinstala** nada: el detalle explica cómo hacerlo en Terminal y ofrece botones **Copy** para
-  `brew uninstall --cask <token>` y `brew uninstall --cask <token> --zap` (solo casks; `--zap`
+  `brew info --installed --json=v2` y muestra un filtro dentro de un contenedor con el mismo material
+  que las tablas, con el buscador y el checkbox **Outdated**, que filtra ambas tablas y se combina
+  con la búsqueda.
+  Las dos
+  tablas, **Casks** (izquierda) y **Formulae** (derecha), arrancan con el mismo ancho y un separador
+  arrastrable; cada una
+  añade bajo el título «N installed · N outdated». Cada fila muestra la versión instalada, el tamaño
+  estimado y badges (Application/CLI en casks, Outdated, Pinned, Deprecated, Disabled). El detalle
+  añade homepage, licencia, dependencias (directas, build, opcionales, recomendadas y runtime),
+  artifacts del cask, rutas de instalación (Cellar/opt o Caskroom y `.app`/binarios) y caveats. Los
+  tamaños son estimados con un único `du -sk` sobre las carpetas de los paquetes (Cellar/Caskroom y
+  bundles `.app`), no sobre el disco. Kancerbero **no desinstala** nada: el detalle explica cómo
+  hacerlo en Terminal y ofrece botones **Copy** para `brew uninstall --cask <token>` y
+  `brew uninstall --cask <token> --zap` (solo casks; `--zap`
   borra además preferencias, cachés y datos). En la versión App Store el sandbox no puede ejecutar
   brew y la sub-pestaña muestra un aviso.
 
@@ -371,8 +375,8 @@ redimensionar; al mostrar la sidebar, el selector y su reborde desaparecen. Los 
 derecha conservan su posición.
 
 Las cards de las franjas de **Networking** (incluida **Traffic**), **CPU & GPU**, **Memory**,
-**Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de **Daemons**,
-**Applications** y **Disk → Analyzer**, comparten el resaltado de **Network statistics**: material
+**Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de **Daemons**
+y **Disk → Analyzer**, comparten el resaltado de **Network statistics**: material
 con un lavado degradado del color de la tarjeta, borde degradado y sombra que se intensifican al
 pasar el ratón; **Activity** y **Traffic** conservan además su borde de foco. En las tarjetas de
 resumen, la selección mantiene el check, un relleno tenue y el borde reforzado. Las tablas y
@@ -393,7 +397,9 @@ El botón de la toolbar (delante del selector de intervalo) colapsa o expande **
 secciones; el botón `Hide cards`/`Show cards` de cada cabecera cambia solo esa pestaña;
 `Cmd+Shift+H` alterna el estado global. El estado es solo de la sesión. Al colapsar se resetean los
 filtros que solo existen dentro de las tarjetas (foco de descarga/subida en Networking y foco de
-volumen/analizador en Disk) para no dejar tablas filtradas sin control visible.
+volumen/analizador en Disk) para no dejar tablas filtradas sin control visible. **Applications** ya
+no tiene cards en ninguna de sus sub-pestañas: su cabecera es plana, sin botón local, y el toggle
+global no produce ningún cambio visible en esa sección.
 
 ## Compilar
 
@@ -474,10 +480,11 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--energy-search <texto>] [--energy-selected <pid>] \
   [--applications-tab inventory|homebrew] \
   [--applications-search <texto>] [--applications-selected <bundle-id>] \
-  [--applications-kind application|widget|plugin[,..]] \
+  [--applications-kind application|widget|plugin[,..]|none] \
   [--applications-scope user|system] \
   [--applications-homebrew-search <texto>] \
   [--applications-homebrew-selected <token>] \
+  [--applications-homebrew-outdated] \
   [--show-status] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-focus download|upload|connections|active|processes] \
@@ -507,10 +514,10 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
 `--cards-collapsed-sections` un estado mixto (lista de secciones); `--screenshot-size 1340x700`
 fija el tamaño de la ventana (mínimo 1340×700 con la sidebar; al ocultarla baja a 1088×700,
 porque el contenido aprovecha sus 252 pt). Los flags **sin valor** (`--cards-collapsed`, `--cards-expanded`,
-`--sidebar-collapsed`, `--disk-scan`, `--show-status`, `--networking-resolve-names`) deben ir al
-final de la línea de
-argumentos; si quedan en medio, macOS puede abrir la app sin ventana principal y la captura no se
-genera.
+`--sidebar-collapsed`, `--disk-scan`, `--show-status`, `--networking-resolve-names`,
+`--applications-homebrew-outdated`)
+deben ir al final de la línea de argumentos; si quedan en medio, macOS puede abrir la app sin
+ventana principal y la captura no se genera.
 
 Guía paso a paso, comandos reproducibles y errores frecuentes:
 [`verification.md` → Captura visual de la UI sin TCC](verification.md#captura-visual-de-la-ui-sin-tcc).

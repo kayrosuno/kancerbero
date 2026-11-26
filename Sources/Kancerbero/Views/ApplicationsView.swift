@@ -5,8 +5,8 @@ import KancerberoCore
 struct ApplicationsView: View {
     @Binding var tab: ApplicationsTab
     @Environment(ApplicationsModel.self) private var model
+    @Environment(HomebrewModel.self) private var homebrew
     @Environment(AppModel.self) private var appModel
-    @Environment(UIState.self) private var ui
     @AppStorage(KBPreferences.tabAnimationsKey)
     private var tabAnimations = KBPreferences.tabAnimationsDefault
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,6 +22,12 @@ struct ApplicationsView: View {
         case failure(TrashFailureReport)
     }
 
+    private let appTint = Color(red: 0.20, green: 0.70, blue: 0.62)
+    private let widgetTint = Color(red: 0.62, green: 0.42, blue: 0.95)
+    private let pluginTint = Color(red: 0.33, green: 0.57, blue: 0.94)
+    private let formulaTint = Color(red: 0.94, green: 0.56, blue: 0.18)
+    private let caskTint = Color(red: 0.60, green: 0.45, blue: 0.90)
+
     private var pillAnimation: Animation? {
         KBPreferences.tabAnimation(stored: tabAnimations,
                                    reduceMotion: reduceMotion,
@@ -34,17 +40,68 @@ struct ApplicationsView: View {
             : .identity
     }
 
+    /// Big, at-a-glance inventory totals beside the tab pills.
+    @ViewBuilder
+    private var sectionStats: some View {
+        switch tab {
+        case .inventory:
+            if !model.bundles.isEmpty {
+                SectionStatsStrip(
+                    accent: AppSection.applications.tint,
+                    stats: [
+                        SectionStat(id: "apps", value: model.applicationCount,
+                                    title: "Apps", systemImage: "app.dashed",
+                                    tint: appTint),
+                        SectionStat(id: "widgets", value: model.widgetCount,
+                                    title: "Widgets",
+                                    systemImage: "square.grid.2x2.fill",
+                                    tint: widgetTint),
+                        SectionStat(id: "plugins", value: model.pluginCount,
+                                    title: "Plugins",
+                                    systemImage: "puzzlepiece.extension",
+                                    tint: pluginTint)
+                    ]
+                )
+            }
+        case .homebrew:
+            if homebrew.packageCount > 0 {
+                SectionStatsStrip(
+                    accent: formulaTint,
+                    stats: [
+                        SectionStat(id: "packages", value: homebrew.packageCount,
+                                    title: "Packages",
+                                    systemImage: "square.stack.3d.up.fill",
+                                    tint: AppSection.applications.tint),
+                        SectionStat(id: "formulae", value: homebrew.formulaCount,
+                                    title: "Formulae",
+                                    systemImage: "terminal.fill",
+                                    tint: formulaTint),
+                        SectionStat(id: "casks", value: homebrew.caskCount,
+                                    title: "Casks",
+                                    systemImage: "shippingbox.fill",
+                                    tint: caskTint),
+                        SectionStat(id: "outdated", value: homebrew.outdatedCount,
+                                    title: "Outdated",
+                                    systemImage: "arrow.triangle.2.circlepath",
+                                    tint: homebrew.outdatedCount > 0 ? .orange : .secondary)
+                    ]
+                )
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 14) {
-            CollapsibleSectionHeader(
-                section: .applications,
+            SectionHeader(
                 title: "Applications",
                 subtitle: "Apps, widgets & plugins"
             )
 
-            HStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 PillTabBar(selection: $tab, selectionAnimation: pillAnimation)
                 Spacer(minLength: 8)
+                sectionStats
+                    .transition(.opacity)
             }
 
             Group {
@@ -101,11 +158,6 @@ struct ApplicationsView: View {
                 text: "Privileged removal, system launchd items and other users' data are unavailable in the Mac App Store version.")
 #endif
 
-            if !ui.cardsCollapsed(for: .applications) {
-                summary
-                    .transition(.opacity)
-            }
-
             HStack(spacing: 12) {
                 ApplicationsTable(selection: $model.selectedPath)
                 if model.selectedBundle != nil {
@@ -143,72 +195,6 @@ struct ApplicationsView: View {
 #else
         HomebrewView()
 #endif
-    }
-
-    // MARK: - Summary
-
-    private var summary: some View {
-        HStack(spacing: 8) {
-            SummaryCard(
-                title: "Applications",
-                value: KBFormat.compactCount(model.visibleCount(of: .application)),
-                caption: "installed apps",
-                systemImage: "app.dashed",
-                tint: Color(red: 0.20, green: 0.70, blue: 0.62),
-                action: { toggleKind(.application) },
-                isSelected: model.kindFilter.contains(.application),
-                filterHint: "Toggle applications",
-                helpText: "Applications: app bundles in /Applications and ~/Applications. "
-                    + "Click to include or exclude them from the table.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            SummaryCard(
-                title: "Widgets",
-                value: KBFormat.compactCount(model.visibleCount(of: .widget)),
-                caption: "widget extensions",
-                systemImage: "square.grid.2x2.fill",
-                tint: Color(red: 0.62, green: 0.42, blue: 0.95),
-                action: { toggleKind(.widget) },
-                isSelected: model.kindFilter.contains(.widget),
-                filterHint: "Toggle widgets",
-                helpText: "Widgets: widget extensions installed by applications. "
-                    + "Click to include or exclude them from the table.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            SummaryCard(
-                title: "Plugins",
-                value: KBFormat.compactCount(model.visibleCount(of: .plugin)),
-                caption: "plug-ins and panels",
-                systemImage: "puzzlepiece.extension",
-                tint: Color(red: 0.33, green: 0.57, blue: 0.94),
-                action: { toggleKind(.plugin) },
-                isSelected: model.kindFilter.contains(.plugin),
-                filterHint: "Toggle plugins",
-                helpText: "Plugins: plug-ins and extension panels installed by applications. "
-                    + "Click to include or exclude them from the table.",
-                singleLine: true
-            )
-            .frame(width: KBTheme.compactSummaryCardWidth)
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func toggleKind(_ kind: KBAppKind) {
-        withAnimation(.snappy(duration: 0.2)) {
-            var next = model.kindFilter
-            if next.contains(kind) {
-                next.remove(kind)
-            } else {
-                next.insert(kind)
-            }
-            model.kindFilter = next
-        }
     }
 
     private var daemonReady: Bool {
@@ -408,5 +394,77 @@ struct ApplicationsView: View {
             || item.hasPrefix(home + "/Library/Group Containers/")
             || item.hasPrefix(home + "/Library/Application Scripts/")
             || item.hasPrefix("/Library/Containers/")
+    }
+}
+
+private struct SectionStat: Identifiable {
+    let id: String
+    let value: Int
+    let title: String
+    let systemImage: String
+    let tint: Color
+}
+
+/// Large at-a-glance counters shown beside the tab pills. Each number keeps
+/// its own tint while the container picks up the selected tab's accent.
+private struct SectionStatsStrip: View {
+    let accent: Color
+    let stats: [SectionStat]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
+                if index > 0 {
+                    Rectangle()
+                        .fill(.quaternary.opacity(0.7))
+                        .frame(width: 1, height: 30)
+                }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: stat.systemImage)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(stat.tint)
+                        Text(stat.value.formatted())
+                            .font(.system(size: 22, weight: .semibold,
+                                          design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .contentTransition(.numericText())
+                    }
+                    Text(stat.title)
+                        .font(.system(size: 9, weight: .semibold))
+                        .textCase(.uppercase)
+                        .tracking(0.6)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(stat.value) \(stat.title)")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.regularMaterial)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(LinearGradient(colors: [accent.opacity(0.12), .clear],
+                                     startPoint: .topLeading,
+                                     endPoint: .bottomTrailing))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [accent.opacity(0.35),
+                                 Color.primary.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        }
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .accessibilityElement(children: .contain)
     }
 }

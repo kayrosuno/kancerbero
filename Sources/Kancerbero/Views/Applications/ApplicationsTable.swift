@@ -48,27 +48,75 @@ struct ApplicationsTable: View {
 
     private var searchBar: some View {
         @Bindable var model = model
-        return HStack(spacing: 8) {
-            TextField("Filter applications", text: $model.searchText)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 190)
-                .help("Filter by name, bundle identifier or path")
-
-            CheckboxFilterGroup(
-                "Scope",
-                selection: scopeSelection,
-                options: [.system, .user],
-                optionTitle: { $0.title }
-            )
-
-#if !APP_STORE
-            if appModel.fullDiskAccess == .denied {
-                fullDiskAccessNotice
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                searchField(model)
+                scopeGroup
+                kindGroup(model)
+                fullDiskAccessNoticeIfNeeded
+                Spacer(minLength: 6)
+                statusGroup(model)
             }
+
+            // Narrow layouts (leftovers panel open) keep the filters
+            // visible instead of clipping the right-hand controls.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    searchField(model)
+                    scopeGroup
+                    fullDiskAccessNoticeIfNeeded
+                    Spacer(minLength: 6)
+                    statusGroup(model)
+                }
+                HStack(spacing: 8) {
+                    kindGroup(model)
+                    Spacer(minLength: 6)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    private func searchField(_ model: ApplicationsModel) -> some View {
+        @Bindable var model = model
+        return TextField("Filter applications", text: $model.searchText)
+            .textFieldStyle(.roundedBorder)
+            .frame(minWidth: 140, idealWidth: 190, maxWidth: 190)
+            .help("Filter by name, bundle identifier or path")
+    }
+
+    private var scopeGroup: some View {
+        CheckboxFilterGroup(
+            "Scope",
+            selection: scopeSelection,
+            options: [.system, .user],
+            optionTitle: { $0.title }
+        )
+    }
+
+    private func kindGroup(_ model: ApplicationsModel) -> some View {
+        @Bindable var model = model
+        return CheckboxFilterGroup(
+            "Kind",
+            selection: $model.kindFilter,
+            options: KBAppKind.allCases,
+            optionTitle: { $0 == .application ? "Apps" : $0.pluralTitle },
+            optionHelp: { kindHelp($0) }
+        )
+    }
+
+    @ViewBuilder
+    private var fullDiskAccessNoticeIfNeeded: some View {
+#if !APP_STORE
+        if appModel.fullDiskAccess == .denied {
+            fullDiskAccessNotice
+        }
 #endif
+    }
 
-            Spacer(minLength: 6)
-
+    private func statusGroup(_ model: ApplicationsModel) -> some View {
+        HStack(spacing: 8) {
             if model.isScanning || model.isTrashing {
                 ProgressView().controlSize(.mini)
             }
@@ -78,6 +126,7 @@ struct ApplicationsTable: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
+                .layoutPriority(1)
 
             Button {
                 Task { await model.refresh(force: true) }
@@ -90,8 +139,17 @@ struct ApplicationsTable: View {
             .help("Rescan applications")
             .accessibilityLabel("Rescan applications")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+    }
+
+    private func kindHelp(_ kind: KBAppKind) -> String {
+        switch kind {
+        case .application:
+            return "Applications: app bundles in /Applications and ~/Applications"
+        case .widget:
+            return "Widgets: widget extensions installed by applications"
+        case .plugin:
+            return "Plugins: plug-ins and extension panels installed by applications"
+        }
     }
 
     private var scopeSelection: Binding<Set<KBAppScope>> {

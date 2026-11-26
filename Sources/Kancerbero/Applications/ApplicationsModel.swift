@@ -36,11 +36,16 @@ final class ApplicationsModel {
         }
         if let index = arguments.firstIndex(of: "--applications-kind"),
            index + 1 < arguments.count {
-            let kinds = arguments[index + 1]
-                .split(separator: ",")
-                .compactMap { KBAppKind(rawValue: $0.lowercased()) }
-            if !kinds.isEmpty {
-                kindFilter = Set(kinds)
+            let value = arguments[index + 1]
+            if value.lowercased() == "none" {
+                kindFilter = []
+            } else {
+                let kinds = value
+                    .split(separator: ",")
+                    .compactMap { KBAppKind(rawValue: $0.lowercased()) }
+                if !kinds.isEmpty {
+                    kindFilter = Set(kinds)
+                }
             }
         }
         if let index = arguments.firstIndex(of: "--applications-scope"),
@@ -69,24 +74,13 @@ final class ApplicationsModel {
         let query = normalizedQuery
         return bundles.filter { bundle in
             kindFilter.contains(bundle.kind)
-                && scopeFilter.contains(bundle.scope)
-                && matchesSearch(bundle, query: query)
+                && matchesBaseFacets(bundle, query: query)
         }
     }
 
-    /// Bundles matching scope and search, ignoring the kind facet. Card counts
-    /// use this so each number equals the rows contributed when toggled on,
-    /// mirroring DaemonsView's clearing-own-facet behavior.
-    private var kindBaseBundles: [KBAppBundle] {
-        let query = normalizedQuery
-        return bundles.filter { bundle in
-            scopeFilter.contains(bundle.scope)
-                && matchesSearch(bundle, query: query)
-        }
-    }
-
-    func visibleCount(of kind: KBAppKind) -> Int {
-        kindBaseBundles.lazy.filter { $0.kind == kind }.count
+    private func matchesBaseFacets(_ bundle: KBAppBundle, query: String) -> Bool {
+        scopeFilter.contains(bundle.scope)
+            && matchesSearch(bundle, query: query)
     }
 
     var selectedBundle: KBAppBundle? {

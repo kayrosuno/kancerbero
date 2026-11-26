@@ -27,7 +27,6 @@ struct HomebrewDetailPanel: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    warning
                     commands
                     metadata
                     dependencies
@@ -96,28 +95,6 @@ struct HomebrewDetailPanel: View {
         switch package.kind {
         case .formula: return "terminal.fill"
         case .cask: return package.isApplication ? "app.fill" : "shippingbox.fill"
-        }
-    }
-
-    private var warning: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.orange)
-            Text("Kancerbero does not uninstall Homebrew packages. "
-                 + "Copy a command and run it in Terminal.")
-                .font(.system(size: 11))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(Color.orange.opacity(0.10))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
         }
     }
 

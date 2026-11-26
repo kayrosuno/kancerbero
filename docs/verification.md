@@ -169,7 +169,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--cards-collapsed] [--cards-expanded] \
   [--cards-collapsed-sections networking,cpu,...] \
   [--screenshot-size <ancho>x<alto>] \
-  [--section networking|disk|daemons|cpu|memory|energy] \
+  [--section networking|disk|daemons|cpu|memory|energy|applications] \
   [--tab interfaces|connections|processes] \
    [--disk-tab volumes|filesystems|analyzer|io] \
   [--disk-path=<carpeta>] [--disk-scan] [--disk-item <diskXsY>] \
@@ -181,6 +181,13 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--cpu-search <texto>] [--cpu-selected <pid>] \
   [--memory-search <texto>] [--memory-selected <pid>] \
   [--energy-search <texto>] [--energy-selected <pid>] \
+  [--applications-tab inventory|homebrew] \
+  [--applications-search <texto>] [--applications-selected <bundle-id>] \
+  [--applications-kind application|widget|plugin[,..]|none] \
+  [--applications-scope user|system] \
+  [--applications-homebrew-search <texto>] \
+  [--applications-homebrew-selected <token>] \
+  [--applications-homebrew-outdated] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-transport tcp|udp|other[,..]|all] \
   [--networking-ip ipv4|ipv6[,..]|all] \
@@ -198,9 +205,10 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
 ```
 
 Los flags **sin valor** (`--cards-collapsed`, `--cards-expanded`, `--sidebar-collapsed`,
-`--disk-scan`, `--show-status`, `--show-about`, `--networking-resolve-names`) deben ir al final de
-la línea de argumentos; si quedan en medio,
-macOS puede abrir la app sin ventana principal y la captura no se genera. `--cards-collapsed` /
+`--disk-scan`, `--show-status`, `--show-about`, `--networking-resolve-names`,
+`--applications-homebrew-outdated`)
+deben ir al final de la línea de argumentos; si quedan en medio, macOS puede abrir la app sin
+ventana principal y la captura no se genera. `--cards-collapsed` /
 `--cards-expanded` fuerzan todas las tarjetas colapsadas/expandidas, `--cards-collapsed-sections`
 un estado mixto y `--screenshot-size 1340x700` fija el tamaño de la ventana.
 
@@ -286,7 +294,7 @@ done
 
 Las cards de las franjas de **Networking** (incluida **Traffic**), **CPU & GPU**, **Memory**,
 **Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de
-**Daemons**, **Applications** y **Disk → Analyzer**, comparten el tratamiento de **Network
+**Daemons** y **Disk → Analyzer**, comparten el tratamiento de **Network
 statistics**: material, lavado y borde degradados con el color de la tarjeta y sombra que se
 intensifica al pasar el ratón; **Activity** y **Traffic** conservan además su borde de foco.
 
@@ -297,7 +305,6 @@ $K --screenshot /tmp/kb-cards-cpu.png --section cpu --screenshot-size 1340x700 -
 $K --screenshot /tmp/kb-cards-mem.png --section memory --screenshot-size 1340x700 --screenshot-delay 4
 $K --screenshot /tmp/kb-cards-energy.png --section energy --screenshot-size 1340x700 --screenshot-delay 4
 $K --screenshot /tmp/kb-cards-daemons.png --section daemons --screenshot-size 1340x700 --screenshot-delay 4
-$K --screenshot /tmp/kb-cards-apps.png --section applications --screenshot-size 1340x700 --screenshot-delay 4
 $K --screenshot /tmp/kb-cards-disk-io.png --section disk --disk-tab io --screenshot-size 1340x700 --screenshot-delay 4
 ```
 
@@ -308,7 +315,7 @@ Las tarjetas de **Disk → Analyzer** solo aparecen tras un escaneo: comprobarla
   1340×700; las tablas y paneles conservan la superficie neutra.
 - **Traffic** muestra el lavado y la sombra de hover; su borde de foco Upload/Download sigue
   cambiando y no hay borde ni sombra duplicados.
-- Las tarjetas de resumen de **Daemons**, **Applications** y **Disk → Analyzer** muestran lavado y
+- Las tarjetas de resumen de **Daemons** y **Disk → Analyzer** muestran lavado y
   borde degradados; al fijar un filtro mantienen el check, un relleno tenue y el borde reforzado, y
   el hover sigue escalando la tarjeta.
 - En **Activity**, los tres tiles (Processes, Connections, Active) muestran un lavado y borde
@@ -319,7 +326,7 @@ Las tarjetas de **Disk → Analyzer** solo aparecen tras un escaneo: comprobarla
   en Traffic Upload/Download siguen funcionando; los popovers de CPU/Memory/Energy se abren con
   normalidad.
 - Manual: el popover de ayuda de cada card aparece tras ~400 ms de hover y se cierra al salir,
-  como en Daemons y Applications; el clic sigue abriendo el popover de detalle.
+  como en Daemons; el clic sigue abriendo el popover de detalle.
 
 ## Retardo de tooltips y popovers
 
@@ -328,7 +335,7 @@ en la app.
 
 - Un botón con `.help` (**Filter Rules…**, **Resolve names**, cabeceras de tabla): el tooltip debe
   aparecer a ~400 ms.
-- Cards de Daemons/Applications, el resto de cards de dashboard (Networking, CPU, Memory, Energy,
+- Cards de Daemons, el resto de cards de dashboard (Networking, CPU, Memory, Energy,
   Disk I/O, Physical Memory y Disk → Analyzer) y el aviso DoH/DoT: el popover de ayuda aparece a
   ~400 ms y se mantiene mientras el ratón siga encima. Las cards con detalle (CPU, Cores, GPU,
   Load & tasks, Memory ×3, Physical Memory y Energy ×3) terminan la ayuda con "Click to see more
@@ -365,7 +372,6 @@ $K --screenshot /tmp/kb-col-memory.png --section memory --screenshot-delay 4 --c
 $K --screenshot /tmp/kb-col-energy.png --section energy --screenshot-delay 4 --cards-collapsed
 $K --screenshot /tmp/kb-col-networking.png --section networking --screenshot-delay 4 --cards-collapsed
 $K --screenshot /tmp/kb-col-daemons.png --section daemons --screenshot-delay 4 --cards-collapsed
-$K --screenshot /tmp/kb-col-applications.png --section applications --screenshot-delay 4 --cards-collapsed
 $K --screenshot /tmp/kb-col-disk-volumes.png --section disk --disk-tab volumes --screenshot-delay 4 --cards-collapsed
 $K --screenshot /tmp/kb-col-disk-io.png --section disk --disk-tab io --screenshot-delay 5 --cards-collapsed
 $K --screenshot /tmp/kb-col-disk-analyzer.png --section disk --disk-tab analyzer --screenshot-delay 5 --cards-collapsed
@@ -373,11 +379,13 @@ $K --screenshot /tmp/kb-col-disk-analyzer.png --section disk --disk-tab analyzer
 
 - En todas: título/subtítulo y botón `Show cards` visibles; tarjetas ocultas; filtros, controles,
   banners, tablas/mapa y tabla intactos; la tabla ocupa el espacio liberado sin recortes.
+  **Applications** queda fuera: no tiene cards, su cabecera no muestra `Hide/Show cards` y
+  `--section applications --cards-collapsed` no cambia nada.
 - Reset de filtros ocultos: `--section disk --disk-tab volumes --volumes-focus capacity
   --screenshot-delay 4 --cards-collapsed` muestra las tablas jerárquicas por disco (no la lista
   plana de capacidad); `--section networking --tab interfaces --networking-focus connections
   --screenshot-delay 4 --cards-collapsed` muestra «N interfaces», no «N of M».
-- Estado mixto: `--cards-collapsed-sections networking,disk,daemons,memory,energy,applications`
+- Estado mixto: `--cards-collapsed-sections networking,disk,daemons,memory,energy`
   con `--section cpu` deja las tarjetas de CPU visibles y el resto ocultas. El botón global pasa a
   «Hide all»; al pulsarlo colapsa todas («Show all»); `Show cards` en CPU expande solo CPU.
 - Ventana mínima: `--screenshot-size 1340x700`; el botón de cabecera y el global caben sin truncar.
@@ -1886,24 +1894,29 @@ K=./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
 P=./build/Build/Products/Debug/KancerberoProbe
 $P apps
 KB_APPS_LEFTOVERS=com.anthropic.claudefordesktop $P apps
-$K --screenshot /tmp/kb-apps.png --section applications --screenshot-delay 10
+$K --screenshot /tmp/kb-apps.png --section applications \
+  --applications-tab inventory --screenshot-delay 10
 $K --screenshot /tmp/kb-apps-claude.png --section applications \
-  --applications-selected Claude --screenshot-delay 10
+  --applications-tab inventory --applications-selected Claude --screenshot-delay 10
 $K --screenshot /tmp/kb-apps-widgets.png --section applications \
-  --applications-kind widget --screenshot-delay 10
-$K --screenshot /tmp/kb-apps-cards-min.png --section applications \
-  --screenshot-size 1340x700 --screenshot-delay 10
+  --applications-tab inventory --applications-kind widget --screenshot-delay 10
+$K --screenshot /tmp/kb-apps-none.png --section applications \
+  --applications-tab inventory --applications-kind none --screenshot-size 1340x700 --screenshot-delay 10
 ```
 
 - Al abrir la pestaña por primera vez no debe haber ninguna app seleccionada ni panel lateral;
   la tabla ocupa todo el ancho. `--applications-scope user`, `--applications-kind` y
   `--applications-search` permiten comprobar los filtros.
-- El resumen son solo tres tarjetas estrechas (**Applications**, **Widgets**, **Plugins**) de
-  230 pt, alineadas a la izquierda y con icono/título/valor/caption en una sola línea; no hay
-  tarjeta Selection ni chips de tipo.
-  Pulsar una alterna el tipo en el filtro (relleno, borde y check); pulsar dos veces lo restaura;
-  apagar las tres deja la tabla vacía. Los números ignoran el facet de tipo y siguen a Scope y a
-  la búsqueda.
+- No hay tarjetas de resumen: la cabecera es un `SectionHeader` sin `Hide/Show cards`. Sobre la
+  tabla, una sola línea reúne buscador, **Scope**, **Kind** (Apps/Widgets/Plugins), **FDA off**,
+  contador «N of M» y **Rescan**. Con el panel de restos abierto la línea no cabe y pasa a dos
+  filas sin recortar ningún control.
+- Kind sustituye a las antiguas tarjetas: apagar uno, dos o los tres cambia las filas; con los tres
+  apagados la tabla muestra «No applications match the filter.» y el contador queda en «0 of M».
+  Scope no puede quedarse vacío.
+- Junto a los selectores Applications/Homebrew, alineada a la derecha, la franja de estadísticas
+  muestra **Apps**, **Widgets** y **Plugins** con cifras grandes, iconos tintados y etiquetas en
+  mayúsculas; aparece al terminar el escaneo y no cambia con los filtros de la tabla.
 - Para Antigravity el panel debe mostrar **5 entradas** (app + 4: Application Support, el PNG de
   Logi, Preferences y Logs) y para Claude **13** (app + 12, incluidas las tres de Services y
   `ClaudeAgentConfig`), igual que AppCleaner. El resumen del pie debe ser la cápsula coloreada
@@ -1912,10 +1925,10 @@ $K --screenshot /tmp/kb-apps-cards-min.png --section applications \
   widgets y plugins) y `KB_APPS_LEFTOVERS` debe listar preferencias, Application Support, caches,
   contenedores, saved state, launch items y logs reales de esa app.
 - La tabla muestra icono, nombre, bundle id, tipo, origen (System/User) y tamaño del
-  seleccionado; la cabecera de la tabla reúne el buscador, los checkboxes **Scope**, el aviso compacto
-  **FDA off** (al pulsarlo abre Ajustes; solo si falta Acceso Total al Disco; el detalle largo va en el
-  tooltip) y **Rescan**, y las tarjetas por tipo. El panel derecho es una lista plana con la app
-  siempre marcada (check fijo) y cada
+  seleccionado; la cabecera de la tabla reúne el buscador, los checkboxes **Scope** y **Kind**,
+  el aviso compacto **FDA off** (al pulsarlo abre Ajustes; solo si falta
+  Acceso Total al Disco; el detalle largo va en el tooltip), el contador y **Rescan**. El panel
+  derecho es una lista plana con la app siempre marcada (check fijo) y cada
   relacionada en dos líneas (nombre y ruta) con su icono, tamaño y marca `admin` cuando toca.
 - Las apps Apple de `/Applications` (Xcode, Developer, Feedback Assistant…) aparecen sin
   candado y con aviso en la hoja de confirmación; `Safari.app` no se lista y todo lo que resuelve
@@ -1969,17 +1982,30 @@ $K --screenshot /tmp/kb-apps-homebrew-abseil.png --section applications \
   --applications-tab homebrew --applications-homebrew-selected abseil --screenshot-delay 12
 $K --screenshot /tmp/kb-apps-homebrew-search.png --section applications \
   --applications-tab homebrew --applications-homebrew-search codex --screenshot-delay 12
+$K --screenshot /tmp/kb-apps-homebrew-outdated.png --section applications \
+  --applications-tab homebrew --screenshot-delay 12 --applications-homebrew-outdated
+$K --screenshot /tmp/kb-apps-homebrew-search-outdated.png --section applications \
+  --applications-tab homebrew --applications-homebrew-search codex --screenshot-delay 12 \
+  --applications-homebrew-outdated
 ```
 
-- En este Mac la paridad es 148 fórmulas y 9 casks: las cards muestran **Total 157**,
-  **Formulae 148** y **Casks 9**. La tabla única **Packages** mezcla ambos tipos en orden
-  alfabético y cada fila lleva badge **Formula** o **Cask** (más Application/CLI en casks).
-  Comparar los tokens de casks con `brew list --cask` y comprobar que las filas con
+- En este Mac la paridad es 149 fórmulas y 9 casks: la franja de la cabecera muestra **158**
+  Packages, **149** Formulae, **9** Casks y **N** Outdated, y cada tabla añade bajo el título
+  «149 installed · N outdated» / «9 installed · N
+  outdated». Las tablas son **Casks** (izquierda) y **Formulae** (derecha). Comparar los
+  tokens de casks con `brew list --cask` y comprobar que las filas con
   `Application` resuelven su `.app` en `/Applications`.
-- El filtro está dentro de un contenedor con el mismo material/borde/sombra que la tabla, sobre
-  ella. Pulsar **Formulae** deja solo fórmulas y el contador pasa a «148 of 157»; volver a
-  pulsarla muestra todo. **Casks** deja «9 of 157»; **Total** limpia el filtro. El check y el
-  resaltado siguen al filtro activo.
+- No hay cards de resumen. El filtro está dentro de un contenedor con el mismo material/borde/sombra
+  que las tablas, sobre ellas, con el buscador y el checkbox **Outdated**.
+  Ambas tablas arrancan con el mismo ancho; el separador central se arrastra con
+  `NSCursor.resizeLeftRight`, respeta los mínimos (Casks 240 / Formulae 280 pt) y la fracción se
+  conserva al cambiar
+  de sub-pestaña y volver (UIState de sesión). Abrir el detalle reduce el espacio de las dos
+  tablas sin romper el 50/50.
+- **Outdated** filtra ambas tablas y se combina con la búsqueda (AND). Al activarlo, cada cabecera
+  muestra «N of M» y el grupo sin resultados muestra «No matches.»; las líneas «N installed · N
+  outdated» mantienen los totales del grupo. La franja de estadísticas no cambia con los filtros y
+  se actualiza al refrescar (o aparece al terminar la primera carga).
 - Mientras se calculan los tamaños aparece un spinner en el filtro; al terminar (~2 s) se muestra
   «9,1 GB est.» y el tamaño de cada fila. `HomebrewSizer` ejecuta un solo `du -sk` sobre ~163 rutas
   (kegs de Cellar, Caskroom y bundles `.app`), no sobre el disco; comprobar que los tamaños son

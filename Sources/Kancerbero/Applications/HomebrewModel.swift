@@ -19,7 +19,7 @@ final class HomebrewModel {
     private(set) var lastRefresh: Date?
     private(set) var brewPath: String?
     var searchText = ""
-    var kindFilter: KBHomebrewPackageKind?
+    var onlyOutdated = false
     var selectedID: String?
     var failure: HomebrewFailure?
 
@@ -42,6 +42,9 @@ final class HomebrewModel {
            index + 1 < arguments.count {
             pendingSelection = arguments[index + 1]
         }
+        if arguments.contains("--applications-homebrew-outdated") {
+            onlyOutdated = true
+        }
     }
 
     var formulaCount: Int { formulae.count }
@@ -50,6 +53,12 @@ final class HomebrewModel {
     var applicationCount: Int { casks.lazy.filter(\.isApplication).count }
     var outdatedCount: Int {
         formulae.lazy.filter(\.isOutdated).count + casks.lazy.filter(\.isOutdated).count
+    }
+    var outdatedFormulaCount: Int {
+        formulae.lazy.filter(\.isOutdated).count
+    }
+    var outdatedCaskCount: Int {
+        casks.lazy.filter(\.isOutdated).count
     }
     var totalEstimatedSize: Int64 {
         (formulae + casks).compactMap(\.sizeBytes).reduce(0, +)
@@ -65,28 +74,21 @@ final class HomebrewModel {
     }
 
     var isFiltering: Bool {
-        !normalizedQuery.isEmpty || kindFilter != nil
+        !normalizedQuery.isEmpty || onlyOutdated
     }
 
-    var visiblePackages: [KBHomebrewPackage] {
-        let all = (formulae + casks).sorted {
-            $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
-        }
-        return filtered(all)
+    var visibleFormulae: [KBHomebrewPackage] {
+        filtered(formulae)
     }
 
-    func toggleKindFilter(_ kind: KBHomebrewPackageKind?) {
-        guard let kind else {
-            kindFilter = nil
-            return
-        }
-        kindFilter = kindFilter == kind ? nil : kind
+    var visibleCasks: [KBHomebrewPackage] {
+        filtered(casks)
     }
 
     private func filtered(_ items: [KBHomebrewPackage]) -> [KBHomebrewPackage] {
         let query = normalizedQuery
         return items.filter { package in
-            if let kindFilter, package.kind != kindFilter { return false }
+            if onlyOutdated, !package.isOutdated { return false }
             guard !query.isEmpty else { return true }
             return package.displayName.lowercased().contains(query)
                 || package.name.lowercased().contains(query)

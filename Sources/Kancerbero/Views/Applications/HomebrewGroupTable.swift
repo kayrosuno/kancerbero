@@ -8,6 +8,7 @@ struct HomebrewGroupTable: View {
     let tint: Color
     let packages: [KBHomebrewPackage]
     let totalCount: Int
+    let outdatedCount: Int
     let isFiltering: Bool
     @Binding var selection: String?
 
@@ -48,24 +49,42 @@ struct HomebrewGroupTable: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(tint)
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-            Spacer(minLength: 6)
-            Text(isFiltering ? "\(packages.count) of \(totalCount)" : "\(totalCount)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 6)
+                if isFiltering {
+                    Text("\(packages.count) of \(totalCount)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+
+            HStack(spacing: 4) {
+                Text("\(totalCount.formatted()) installed")
+                Text("·")
+                Text("\(outdatedCount.formatted()) outdated")
+                    .foregroundStyle(outdatedCount > 0 ? Color.orange : Color.secondary)
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(
+                "\(title): \(totalCount) installed, \(outdatedCount) outdated"
+            )
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
     }
 
     private var emptyMessage: String {
-        if isFiltering {
+        if isFiltering, totalCount > 0 {
             return "No matches."
         }
         return "No Homebrew \(title.lowercased()) installed."
@@ -163,10 +182,6 @@ struct HomebrewGroupTable: View {
     @ViewBuilder
     private func badges(for package: KBHomebrewPackage) -> some View {
         HStack(spacing: 4) {
-            badge(package.kindTitle,
-                  color: package.kind == .formula
-                      ? Color(red: 0.94, green: 0.56, blue: 0.18)
-                      : Color(red: 0.60, green: 0.45, blue: 0.90))
             if package.kind == .cask {
                 badge(package.isApplication ? "Application" : "CLI",
                       color: package.isApplication ? tint : .secondary)
