@@ -43,6 +43,7 @@ final class FilterModel {
     private var locallyResolved: Set<UUID> = []
     private var connecting = false
     private var reconnectTask: Task<Void, Never>?
+    private var lastApprovalRecheck = Date.distantPast
     private var notificationAuthorized = false
 
     private static let rulesKey = "filterRules.v1"
@@ -72,6 +73,29 @@ final class FilterModel {
 
     func updateExtension() {
         controller.ensureInstalled()
+    }
+
+    /// Re-reads the extension/filter state and connects when possible. Setup
+    /// surfaces call this while polling; with `recheckPending`, an approval
+    /// that was granted outside the in-flight request gets a new activation
+    /// request (throttled) so macOS can complete it.
+    func refreshActivationState(recheckPending: Bool = false) async {
+        if recheckPending,
+           controller.state == .requiresApproval,
+           !controller.requiresReboot,
+           !controller.isActivating,
+           Date().timeIntervalSince(lastApprovalRecheck) > 8 {
+            lastApprovalRecheck = Date()
+            KBLog.info("rechecking pending extension approval", category: .filter)
+            controller.installAndEnable()
+        } else {
+            await controller.refresh(preservingPendingApproval: true)
+        }
+        await dns.refresh()
+        syncDNSContext()
+        if controller.state.isEnabled, !isConnected, !connecting {
+            await connect()
+        }
     }
 
     var watchedCount: Int { rules.count }
@@ -129,6 +153,8 @@ final class FilterModel {
 
     func enableFilter() async {
         guard controller.isSupported else { return }
+        KBLog.info("enableFilter requested state=\(controller.state.title)",
+                   category: .filter)
         isBusy = true
         defer { isBusy = false }
         requestNotificationAuthorization()
@@ -147,6 +173,7 @@ final class FilterModel {
     }
 
     func disableFilter() async {
+        KBLog.info("disableFilter requested", category: .filter)
         isBusy = true
         defer { isBusy = false }
         await controller.disable()
@@ -164,6 +191,7 @@ final class FilterModel {
     }
 
     func uninstallFilter() async {
+        KBLog.notice("uninstallFilter requested", category: .filter)
         isBusy = true
         defer { isBusy = false }
         // Remove the DNS proxy configuration first so it never points at a
@@ -192,8 +220,10 @@ final class FilterModel {
     func enableDNSCapture() async -> Bool {
         guard dns.isSupported else {
             lastError = "This build does not carry the DNS proxy entitlement."
+            KBLog.warning("DNS capture unsupported in this build", category: .filter)
             return false
         }
+        KBLog.info("enableDNSCapture requested", category: .filter)
         isDNSBusy = true
         defer { isDNSBusy = false }
 
@@ -215,6 +245,7 @@ final class FilterModel {
 
     @discardableResult
     func disableDNSCapture() async -> Bool {
+        KBLog.info("disableDNSCapture requested", category: .filter)
         isDNSBusy = true
         defer { isDNSBusy = false }
         let disabled = await dns.disable()
@@ -463,11 +494,17 @@ final class FilterModel {
                 self?.apply(push)
             },
             onConnectionChange: { [weak self] connected in
-                self?.isConnected = connected
+                guard let self else { return }
+                let changed = self.isConnected != connected
+                self.isConnected = connected
                 if !connected {
-                    self?.runningExtensionBuild = nil
+                    self.runningExtensionBuild = nil
                 }
-                self?.syncDNSContext()
+                if changed {
+                    KBLog.notice("filter XPC \(connected ? "connected" : "disconnected")",
+                                 category: .xpc)
+                }
+                self.syncDNSContext()
             }
         )
         self.client = client

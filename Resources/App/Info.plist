@@ -24,6 +24,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSSystemExtensionUsageDescription</key>
+	<string>Kancerbero installs a network extension that observes connections and DNS queries, asks you before watched processes connect out, and relays DNS to your configured resolver. macOS will ask you to allow it in Login Items &amp; Extensions.</string>
 	<key>SUFeedURL</key>
 	<string>https://kayrosuno.github.io/kancerbero/appcast.xml</string>
 	<key>SUPublicEDKey</key>

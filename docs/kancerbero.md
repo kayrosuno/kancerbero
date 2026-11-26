@@ -327,6 +327,22 @@ para activar, abrir Login Items, reintentar, reparar/re-registrar, refrescar o r
 falta Acceso Total al Disco, la fila correspondiente abre una guía paso a paso y la pestaña
 Applications muestra un aviso para desbloquear los contenedores de otras apps.
 
+**Primer arranque.** En la primera ejecución de la build Developer ID, Kancerbero abre una sola vez
+la ventana **Set up Kancerbero**: intenta registrar el daemon y activar la network extension, y guía
+la aprobación en **Ajustes → General → Login Items & Extensions** (Allow in the Background y Network
+Extensions). Incluye pasos opcionales para **Full Disk Access** y la captura DNS, se puede terminar
+con advertencias y no bloquea la app. Después queda accesible en el menú **Setup → Set Up
+Kancerbero…** y en la acción **Setup guide…** de System status; no vuelve a aparecer sola. Al
+reabrirla manualmente no se registra ni activa nada automáticamente: solo se muestran estados y
+botones.
+
+Los logs de la app se escriben en **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotación a ~1 MiB,
+3 ficheros) con el arranque, el cierre y los cambios de registro/aprobación/conexión del daemon y de
+la extensión. El registro de instalación y el último estado de permisos viven en
+**`~/Library/Application Support/Kancerbero/install-state.json`**; ambos se pueden abrir desde
+**Setup → Reveal Logs in Finder** y desde System status. No se registran endpoints, IPs ni dominios
+DNS. En la variante App Store el asistente no existe y las rutas caen dentro del contenedor sandbox.
+
 La pestaña **Filter** muestra los flujos que ve la Network Extension (proceso, endpoints,
 protocolo, RX/TX por flujo y estado). En **Processes**, el escudo de cada fila marca un proceso
 como vigilado y, cuando lo está, muestra junto a él un badge con su política (Ask/Allow/Deny):
@@ -485,6 +501,8 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--applications-homebrew-search <texto>] \
   [--applications-homebrew-selected <token>] \
   [--applications-homebrew-outdated] \
+  [--setup-step welcome|daemon|network-extension|optional|finish] \
+  [--show-setup] [--reset-onboarding] \
   [--show-status] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-focus download|upload|connections|active|processes] \
@@ -515,7 +533,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
 fija el tamaño de la ventana (mínimo 1340×700 con la sidebar; al ocultarla baja a 1088×700,
 porque el contenido aprovecha sus 252 pt). Los flags **sin valor** (`--cards-collapsed`, `--cards-expanded`,
 `--sidebar-collapsed`, `--disk-scan`, `--show-status`, `--networking-resolve-names`,
-`--applications-homebrew-outdated`)
+`--applications-homebrew-outdated`, `--show-setup`, `--reset-onboarding`)
 deben ir al final de la línea de argumentos; si quedan en medio, macOS puede abrir la app sin
 ventana principal y la captura no se genera.
 

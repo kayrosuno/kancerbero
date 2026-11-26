@@ -4,6 +4,24 @@ import AppKit
 /// `dockIconStyle` preference as the Dock Icon menu and Settings; the dock tile
 /// itself is rendered by `DockIconController`, which polls that key.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let bundle = Bundle.main
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
+            as? String ?? "—"
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion")
+            as? String ?? "—"
+        KBLog.notice(
+            "applicationWillFinishLaunching app=\(version) build=\(build) "
+                + "macOS=\(ProcessInfo.processInfo.operatingSystemVersionString) "
+                + "path=\(bundle.bundlePath)",
+            category: .lifecycle
+        )
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        ApplicationLog.shared.terminate()
+    }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let raw = UserDefaults.standard.string(forKey: KBPreferences.dockIconStyleKey)
             ?? KBPreferences.dockIconStyleDefault

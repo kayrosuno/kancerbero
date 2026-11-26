@@ -127,6 +127,16 @@ final class AppModel {
     /// offering another register attempt.
     var serviceNeedsApproval = false
     var serviceActionInFlight = false
+
+    private var serviceStatusLabel: String {
+        switch serviceStatus {
+        case .notRegistered: return "notRegistered"
+        case .enabled: return "enabled"
+        case .requiresApproval: return "requiresApproval"
+        case .notFound: return "notFound"
+        @unknown default: return "unknown"
+        }
+    }
     /// Whether a `KancerberoDaemon` process is visible in the process table.
     /// `SMAppService.Status.enabled` only means "registered and eligible to
     /// run"; a job whose signature is rejected never becomes a process.
@@ -444,11 +454,26 @@ final class AppModel {
     }
 
     func refreshServiceStatus() {
+        let previous = serviceStatus
         serviceStatus = daemonService.status
         if serviceStatus == .enabled {
             serviceNeedsApproval = false
         }
         updateDaemonProcessState()
+        if previous != serviceStatus {
+            KBLog.notice("service status \(serviceStatusLabel)", category: .daemon)
+        }
+    }
+
+    /// Cheap polling used by the setup assistant: refreshes the registration
+    /// state and retries a registered-but-not-connected daemon, throttled so
+    /// repeated 2 s polls do not hammer XPC.
+    func refreshDaemonSetupState() {
+        refreshServiceStatus()
+        guard !usingDaemon, !daemonConnecting, serviceStatus == .enabled else { return }
+        guard Date().timeIntervalSince(lastDaemonAttempt) >= 3 else { return }
+        lastDaemonAttempt = Date()
+        connectDaemon()
     }
 
     /// Refreshes the TCC Full Disk Access state off the main actor. The probe is
@@ -506,23 +531,25 @@ final class AppModel {
         daemonProcessRunning = match != nil
     }
 
-    func registerDaemonService() async {
+    func registerDaemonService(openApprovalSettings: Bool = true) async {
 #if APP_STORE
         serviceError = AppStoreLimitations.daemonUnavailable
         return
 #endif
         guard daemonRegistrationAllowed else {
             serviceError = registrationLocationMessage
+            KBLog.warning("daemon registration skipped: \(serviceError ?? "not allowed")",
+                          category: .daemon)
             return
         }
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
         UserDefaults.standard.set(false, forKey: Self.autoRegisterDisabledKey)
-        await registerDaemonServiceInternal()
+        await registerDaemonServiceInternal(openApprovalSettings: openApprovalSettings)
     }
 
-    private func registerDaemonServiceInternal() async {
+    private func registerDaemonServiceInternal(openApprovalSettings: Bool = true) async {
         serviceError = nil
         serviceNeedsApproval = false
         guard daemonRegistrationAllowed else {
@@ -534,14 +561,17 @@ final class AppModel {
             return
         }
         let plistName = Self.daemonServicePlist
+        KBLog.notice("daemon registration attempt", category: .daemon)
         var alreadyRegistered = false
         do {
             try await Task.detached(priority: .userInitiated) {
                 try SMAppService.daemon(plistName: plistName).register()
             }.value
+            KBLog.notice("daemon register() returned success", category: .daemon)
         } catch {
             let nsError = error as NSError
             logger.error("register failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) \(nsError.localizedDescription, privacy: .public)")
+            KBLog.error("daemon register() failed", error: nsError, category: .daemon)
             switch nsError.code {
             case Self.smErrorAlreadyRegistered:
                 // The registration exists. Let the connection attempt decide
@@ -559,8 +589,14 @@ final class AppModel {
             UserDefaults.standard.set(false, forKey: Self.autoRegisterDisabledKey)
         }
         refreshServiceStatus()
+        KBLog.notice("daemon service status=\(serviceStatusLabel) "
+                     + "approval=\(serviceNeedsApproval) "
+                     + "process=\(daemonProcessRunning)",
+                     category: .daemon)
         if serviceStatus == .requiresApproval {
-            openLoginItemsSettings()
+            if openApprovalSettings {
+                openLoginItemsSettings()
+            }
         } else if serviceStatus == .enabled {
             lastDaemonAttempt = .distantPast
             connectDaemon()
@@ -579,6 +615,7 @@ final class AppModel {
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
+        KBLog.notice("daemon unregister requested", category: .daemon)
         // Explicit user action: don't let the launch-time recovery re-enable it.
         UserDefaults.standard.set(true, forKey: Self.autoRegisterDisabledKey)
         await unregisterDaemonServiceInternal()
@@ -604,12 +641,14 @@ final class AppModel {
         } catch {
             let nsError = error as NSError
             logger.error("unregister failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) \(nsError.localizedDescription, privacy: .public)")
+            KBLog.error("daemon unregister failed", error: nsError, category: .daemon)
             if nsError.code != Self.smErrorJobNotFound {
                 serviceError = nsError.localizedDescription
             }
         }
         UserDefaults.standard.removeObject(forKey: Self.daemonFingerprintKey)
         refreshServiceStatus()
+        KBLog.notice("daemon unregister completed", category: .daemon)
     }
 
     /// Removes and re-adds the service registration so macOS can ask for
@@ -626,6 +665,7 @@ final class AppModel {
         guard !serviceActionInFlight else { return }
         serviceActionInFlight = true
         defer { serviceActionInFlight = false }
+        KBLog.notice("daemon repair requested", category: .daemon)
         guard daemonHelperPresent && daemonPlistPresent else {
             serviceError = helperMissingMessage
             return
@@ -675,7 +715,8 @@ final class AppModel {
         if serviceStatus == .notRegistered,
            !UserDefaults.standard.bool(forKey: Self.autoRegisterDisabledKey) {
             logger.notice("background service not registered; registering")
-            await registerDaemonService()
+            KBLog.notice("auto-registering background service", category: .daemon)
+            await registerDaemonService(openApprovalSettings: false)
             return
         }
 
@@ -1005,6 +1046,7 @@ final class AppModel {
                     self.daemonSupportsTrash = false
                     self.daemonSupportsKill = false
                     self.daemonConnectionError = "Daemon connection closed."
+                    KBLog.warning("daemon XPC disconnected", category: .xpc)
                 }
             }
             do {
@@ -1051,6 +1093,10 @@ final class AppModel {
                 }
                 self.daemonConnecting = false
                 self.daemonConnectionError = nil
+                KBLog.notice("daemon connected version=\(hello.daemonVersion) "
+                             + "build=\(hello.daemonBuild ?? "—") "
+                             + "root=\(hello.capabilities.root)",
+                             category: .daemon)
                 if self.interval != requestedInterval {
                     source.updateInterval(self.interval)
                 }
@@ -1061,6 +1107,7 @@ final class AppModel {
                 self.daemonConnecting = false
                 self.daemonConnectionError = message
                 self.logger.error("daemon connection failed: \(message, privacy: .public)")
+                KBLog.error("daemon connection failed: \(message)", category: .daemon)
                 if let collectionError = error as? KBCollectionError,
                    case .schemaMismatch = collectionError {
                     // The old daemon cannot even handshake; replace it with the

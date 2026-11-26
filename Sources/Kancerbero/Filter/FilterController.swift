@@ -87,6 +87,23 @@ final class FilterController: NSObject {
         return Self.developmentBuildGuidance
     }
 
+    /// Guidance for the setup assistant: covers a pending reboot, a
+    /// development-signed build and a build without the extension bundled.
+    var activationGuidance: String? {
+        if requiresReboot {
+            return "macOS staged the filter extension but it will only run after a reboot. "
+                + "Restart the Mac to finish activation; Kancerbero reconnects automatically."
+        }
+        if !isSupported {
+            return "This build does not embed the filter system extension. Use a signed "
+                + "Developer ID build installed in /Applications."
+        }
+        if isDevelopmentSigned {
+            return Self.developmentBuildGuidance
+        }
+        return nil
+    }
+
     private static let developmentBuildGuidance = """
         This is a development-signed build (get-task-allow). With SIP enabled macOS only \
         activates network system extensions from a Developer ID-signed, notarized app in \
@@ -115,20 +132,53 @@ final class FilterController: NSObject {
         NSPasteboard.general.setString(diagnostics, forType: .string)
     }
 
-    func refresh() async {
+    private var refreshInFlight = false
+
+    /// Reads the manager state. With `preservingPendingApproval`, a state that
+    /// is waiting for the user in System Settings (or is mid-activation) is
+    /// kept instead of being degraded to `.disabled`; otherwise polling every
+    /// few seconds would hide the actionable approval state.
+    func refresh(preservingPendingApproval: Bool = false) async {
         guard isSupported else {
             state = .unsupported
             return
         }
+        guard !refreshInFlight else { return }
+        refreshInFlight = true
+        defer { refreshInFlight = false }
+
+        let previous = state
         do {
             let manager = NEFilterManager.shared()
             try await load(manager)
+
+            if preservingPendingApproval {
+                switch state {
+                case .activating:
+                    return
+                case .requiresApproval:
+                    if manager.isEnabled {
+                        state = .enabled
+                        lastError = nil
+                        lastErrorDetail = nil
+                        KBLog.info("extension \(previous.title) -> \(state.title)",
+                                   category: .filter)
+                    }
+                    return
+                default:
+                    break
+                }
+            }
+
             state = manager.isEnabled ? .enabled : .disabled
             lastError = nil
             lastErrorDetail = nil
         } catch {
             lastError = error.localizedDescription
             state = .failed(error.localizedDescription)
+        }
+        if previous != state {
+            KBLog.info("extension \(previous.title) -> \(state.title)", category: .filter)
         }
     }
 
@@ -196,6 +246,8 @@ final class FilterController: NSObject {
         requests.append(request)
         OSSystemExtensionManager.shared.submitRequest(request)
         filterLog.notice("submitted activation request, enableWhenDone=\(enableWhenDone, privacy: .public)")
+        KBLog.notice("extension activation requested enableWhenDone=\(enableWhenDone)",
+                     category: .filter)
     }
 
     func enable() async {
@@ -218,9 +270,12 @@ final class FilterController: NSObject {
             state = .enabled
             lastError = nil
             lastErrorDetail = nil
+            KBLog.notice("filter configuration enabled", category: .filter)
         } catch {
             lastError = error.localizedDescription
             state = .failed(error.localizedDescription)
+            KBLog.error("filter configuration enable failed", error: error,
+                        category: .filter)
         }
     }
 
@@ -235,9 +290,12 @@ final class FilterController: NSObject {
             state = .disabled
             lastError = nil
             lastErrorDetail = nil
+            KBLog.notice("filter configuration disabled", category: .filter)
         } catch {
             lastError = error.localizedDescription
             state = .failed(error.localizedDescription)
+            KBLog.error("filter configuration disable failed", error: error,
+                        category: .filter)
         }
     }
 
@@ -245,6 +303,7 @@ final class FilterController: NSObject {
     func uninstall() async {
         await disable()
         guard isSupported else { return }
+        KBLog.notice("extension deactivation requested", category: .filter)
         let request = OSSystemExtensionRequest.deactivationRequest(
             forExtensionWithIdentifier: FilterXPCNames.extensionBundleIdentifier,
             queue: .main
@@ -261,6 +320,7 @@ final class FilterController: NSObject {
         state = .requiresApproval
         finishInstall(false)
         filterLog.notice("system extension requires user approval")
+        KBLog.warning("extension requires user approval", category: .filter)
     }
 
     /// True when macOS staged a newer extension but will only run it after a
@@ -275,6 +335,7 @@ final class FilterController: NSObject {
         case .completed:
             requiresReboot = false
             finishInstall(true)
+            KBLog.notice("extension activation completed", category: .filter)
             if enableAfterActivation {
                 enableAfterActivation = false
                 Task { await enable() }
@@ -286,6 +347,7 @@ final class FilterController: NSObject {
             requiresReboot = true
             state = .requiresApproval
             lastError = "The filter extension will be active after the next reboot."
+            KBLog.warning("extension activation will complete after reboot", category: .filter)
             finishInstall(false)
         @unknown default:
             state = .failed("Unknown system extension result")
@@ -304,6 +366,8 @@ final class FilterController: NSObject {
         state = .failed(message)
         finishInstall(false)
         filterLog.error("system extension request failed: \(failure.rawDescription, privacy: .public)")
+        KBLog.error("extension activation failed: \(failure.rawDescription)",
+                    category: .filter)
     }
 
     // MARK: - Async wrappers

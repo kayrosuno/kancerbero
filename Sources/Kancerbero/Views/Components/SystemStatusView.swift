@@ -15,6 +15,7 @@ struct SystemStatusView: View {
     @Environment(AppModel.self) private var model
     @Environment(FilterModel.self) private var filter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showRepairConfirmation = false
@@ -62,21 +63,10 @@ struct SystemStatusView: View {
 #if !APP_STORE
             model.refreshFullDiskAccess(force: true)
 #endif
-            // Do not recompute over a transient state: refresh() would erase
-            // the activation error or the approval instruction.
-            switch filter.controller.state {
-            case .activating, .requiresApproval, .failed:
-                break
-            default:
-                Task {
-                    await filter.controller.refresh()
-                    // NEFilterManager.isEnabled only proves a saved
-                    // configuration. Probe the extension so a stale "Enabled"
-                    // cannot paint the checklist green.
-                    if filter.controller.state.isEnabled && !filter.isConnected {
-                        await filter.connect()
-                    }
-                }
+            // Refresh without erasing a pending approval or activation error;
+            // the controller preserves those transient states.
+            Task {
+                await filter.refreshActivationState()
             }
         }
         .onReceive(NotificationCenter.default.publisher(
@@ -84,6 +74,10 @@ struct SystemStatusView: View {
 #if !APP_STORE
             model.refreshFullDiskAccess()
 #endif
+            model.refreshServiceStatus()
+            Task {
+                await filter.refreshActivationState(recheckPending: true)
+            }
         }
         .sheet(item: $guide) { guide in
             ActivationGuideView(guide: guide)
@@ -164,7 +158,21 @@ struct SystemStatusView: View {
 #if !APP_STORE
                     model.refreshFullDiskAccess(force: true)
 #endif
+                    Task {
+                        await filter.refreshActivationState(recheckPending: true)
+                    }
                 }
+
+#if !APP_STORE
+                railAction("Setup guide…") {
+                    SetupLaunch.pendingOrigin = .manual
+                    openWindow(id: SetupWindow.id)
+                }
+
+                railAction("Open logs folder") {
+                    KBLog.revealInFinder()
+                }
+#endif
 
                 railAction("Reveal app in Finder") {
                     model.revealAppInFinder()

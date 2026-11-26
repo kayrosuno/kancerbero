@@ -188,6 +188,8 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--applications-homebrew-search <texto>] \
   [--applications-homebrew-selected <token>] \
   [--applications-homebrew-outdated] \
+  [--setup-step welcome|daemon|network-extension|optional|finish] \
+  [--show-setup] [--reset-onboarding] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-transport tcp|udp|other[,..]|all] \
   [--networking-ip ipv4|ipv6[,..]|all] \
@@ -206,7 +208,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
 
 Los flags **sin valor** (`--cards-collapsed`, `--cards-expanded`, `--sidebar-collapsed`,
 `--disk-scan`, `--show-status`, `--show-about`, `--networking-resolve-names`,
-`--applications-homebrew-outdated`)
+`--applications-homebrew-outdated`, `--show-setup`, `--reset-onboarding`)
 deben ir al final de la línea de argumentos; si quedan en medio, macOS puede abrir la app sin
 ventana principal y la captura no se genera. `--cards-collapsed` /
 `--cards-expanded` fuerzan todas las tarjetas colapsadas/expandidas, `--cards-collapsed-sections`
@@ -1498,6 +1500,47 @@ Revisar que se ven el banner general, las filas del checklist, el botón Repair 
 restante (pasos y troubleshooting) está en el ScrollView. Probar los estados
 `unregister`/`register` y la confirmación de Repair; no se puede automatizar la aprobación de
 macOS. Evitar capturas de pantalla completa: pueden incluir ventanas ajenas.
+
+## Primer arranque, asistente y logs
+
+La app Developer ID abre **Set up Kancerbero** una sola vez. La build Debug no lo auto-presenta
+(pero `--show-setup` lo abre) y la variante App Store no lo incluye.
+
+```bash
+APP=./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
+STATE="$HOME/Library/Application Support/Kancerbero/install-state.json"
+
+# Abrir el asistente en un paso concreto y capturarlo
+"$APP" --screenshot /tmp/kb-setup.png --screenshot-delay 3 \
+  --setup-step network-extension --show-setup
+# Los flags sin valor (--show-setup, --reset-onboarding) van al final.
+
+tail -n 80 ~/Library/Logs/Kancerbero/kancerbero.log
+jq '.launchCount, .onboarding, .permissions' "$STATE"
+stat -f '%Sp %N' ~/Library/Logs/Kancerbero "$STATE"
+```
+
+- Ventana con rail de 5 pasos (Welcome, Background service, Network extension, Optional access,
+  Finish), estado en vivo cada ~2 s y recheck al volver a la app. En Debug los pasos de daemon y
+  extensión muestran la explicación de build de desarrollo.
+- Auto-presentación solo en Release Developer ID y sin flags de diagnóstico (incluido
+  `--screenshot`); se sella `shownAt` y no vuelve a aparecer. Cerrarla sin terminar deja
+  `skippedAt`; se puede reabrir desde **Setup → Set Up Kancerbero…**, System status → **Setup
+  guide…** o `--show-setup` (este último no consume el primer arranque).
+- `--reset-onboarding` limpia solo el onboarding del JSON (conserva contadores y permisos).
+- Release: aprobar el daemon en Allow in the Background y la extensión en Network Extensions;
+  volver a la app debe pasar a Connected/Running sin reiniciar (`didBecomeActive` + polling). El
+  consentimiento de filtrado y `systemextensionsctl list` deben verse como en la sección del
+  filtro.
+- FDA y DNS son opcionales (Skip); FDA exige reiniciar la app tras concederla.
+- Logs: `~/Library/Logs/Kancerbero/kancerbero.log` (rotación 1 MiB, `.1`/`.2`), permisos
+  `0700/0600`, con arranque, cierre, registro/aprobación/conexión y estados; sin endpoints ni DNS.
+  El JSON contiene `firstLaunchAt`, `lastLaunchAt`, `launchCount`, `onboarding` y `permissions`.
+- App Store: sin ventana ni menú Setup; logs y JSON dentro del contenedor
+  (`~/Library/Containers/uno.kayros.kancerbero/Data/Library/...`).
+- Tests standalone de rotación y decodificación:
+  `xcrun swiftc Sources/KancerberoCore/Support/KBInstallState.swift Tests/KancerberoTests/InstallStateTests.swift -o "$TMPDIR/kb-install-tests" && "$TMPDIR/kb-install-tests"`;
+  ídem con `KBFileLogRotator.swift` y `KBLogRotationTests.swift`.
 
 ## Variante Mac App Store
 

@@ -335,13 +335,38 @@
   `retryDaemonConnection`, `repairDaemonService` (unregister + register para re-lanzar la
   aprobación), `revealAppInFinder` y `openApplicationsFolder`. La
   ventana abre Settings/Finder y usa SMAppService; no ejecuta sudo ni scripts.
+- `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
+  Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
+  (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta
+  `registerDaemonService(openApprovalSettings: false)` y `filter.enableFilter()`; después hace
+  polling cada 2 s con `AppModel.refreshDaemonSetupState()` y
+  `FilterModel.refreshActivationState(recheckPending:)`. `RootView` lo abre una sola vez
+  (`InstallStateStore.shouldAutoPresentOnboarding`), y también desde el menú Setup, System status o
+  `--show-setup`. `FilterController.refresh(preservingPendingApproval:)` evita que el polling borre
+  el estado de aprobación; `refreshActivationState(recheckPending:)` reenvía la activación con
+  throttle al volver de Ajustes.
+- `KBInstallState`/`InstallStateStore`: registro en
+  `~/Library/Application Support/Kancerbero/install-state.json` (directorio `0700`, fichero `0600`,
+  escritura atómica). Guarda `firstLaunchAt`, `lastLaunchAt`, `launchCount`, versión/build, macOS,
+  ruta, `inApplications`, `onboarding` (`shownAt`/`completedAt`/`skippedAt`) y el snapshot de
+  permisos (daemon, XPC, filtro, DNS, FDA). Migra instalaciones existentes mediante claves de
+  `UserDefaults` o estado vivo y conserva el fichero corrupto como
+  `install-state.corrupt-<fecha>.json`.
+- `KBLog`/`KBFileLogRotator`/`ApplicationLog`: logs de la app en
+  `~/Library/Logs/Kancerbero/kancerbero.log` (rotación ~1 MiB, 3 ficheros, `0600`; directorio
+  `0700`), con línea ISO8601 + nivel + categoría y espejo a `os.Logger`. `ApplicationLog` registra
+  el arranque, un snapshot cada 15 s (solo cambios) y el cierre; el daemon y la extensión siguen
+  usando solo el log unificado. No se registran endpoints, IPs, dominios DNS ni rutas de usuario.
 - Persistencia: `@AppStorage("selectedSection")`, `@AppStorage("networkingTab")`,
   `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")` y `@AppStorage("dockIconStyle")`. El
   estado de UI de cada sección (filtros, tarjeta activa, selección,
   panel de detalle, tablas expandidas y la fracción del split de Homebrew) vive en `UIState`, un
   `@Observable` inyectado desde
   `KancerberoApp`. Es **solo de sesión**: sobrevive a la destrucción de las vistas al cambiar de
-  sección/subpestaña, pero no se guarda en disco. Los overrides `--networking-focus`,
+  sección/subpestaña, pero no se guarda en disco. Sí persisten el registro de instalación
+  (`install-state.json`) y los logs de la app (`kancerbero.log`). Los overrides `--show-setup`,
+  `--setup-step` y `--reset-onboarding` controlan la captura y el reinicio del asistente. Los
+  overrides `--networking-focus`,
   `--networking-transport`, `--networking-ip` y `--networking-state` (listas separadas por comas;
   `all` o un valor desconocido no filtran), `--networking-connection-search`,
   `--networking-interface-search`,

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import KancerberoFilterContract
 
@@ -275,7 +276,14 @@ struct RootView: View {
         }
         .task {
             syncApproval(filter.pending)
-            await autoOpenStatusWindowIfRequested()
+            await autoOpenWindowsIfRequested()
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshServiceStatus()
+            Task {
+                await filter.refreshActivationState(recheckPending: true)
+            }
         }
         .sheet(item: $approvalRequest) { request in
             FilterApprovalSheet(request: request)
@@ -359,10 +367,30 @@ struct RootView: View {
         approvalRequest = pending.first
     }
 
-    /// Screenshot hook: `--show-status` opens the System status window after
-    /// the first snapshot arrives.
-    private func autoOpenStatusWindowIfRequested() async {
-        guard CommandLine.arguments.contains("--show-status") else { return }
+    /// First-run assistant and the `--show-setup` / `--show-status` hooks.
+    @MainActor
+    private func autoOpenWindowsIfRequested() async {
+        let arguments = CommandLine.arguments
+
+#if !APP_STORE
+        if arguments.contains("--show-setup") {
+            try? await Task.sleep(for: .milliseconds(800))
+            SetupLaunch.pendingOrigin = .diagnostic
+            openWindow(id: SetupWindow.id)
+            return
+        }
+
+        InstallStateStore.shared.adoptExistingInstallIfNeeded(model: model,
+                                                              filter: filter)
+        if InstallStateStore.shared.shouldAutoPresentOnboarding() {
+            try? await Task.sleep(for: .milliseconds(800))
+            SetupLaunch.pendingOrigin = .auto
+            KBLog.notice("onboarding auto-presented", category: .onboarding)
+            openWindow(id: SetupWindow.id)
+        }
+#endif
+
+        guard arguments.contains("--show-status") else { return }
         try? await Task.sleep(for: .milliseconds(800))
         openWindow(id: SystemStatusWindow.id)
     }

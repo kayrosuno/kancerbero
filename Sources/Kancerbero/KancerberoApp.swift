@@ -27,6 +27,7 @@ struct KancerberoApp: App {
         UserDefaults.standard.set(KBPreferences.helpDelayMilliseconds,
                                   forKey: KBPreferences.initialToolTipDelayKey)
         KBAppearance.applyStored()
+        _ = InstallStateStore.shared
     }
 
     var body: some Scene {
@@ -42,7 +43,7 @@ struct KancerberoApp: App {
                 .task {
 #if !APP_STORE
                     if CommandLine.arguments.contains("--register-service") {
-                        await model.registerDaemonService()
+                        await model.registerDaemonService(openApprovalSettings: false)
                         print("service status: \(model.serviceStatus)")
                     } else if CommandLine.arguments.contains("--unregister-service") {
                         await model.unregisterDaemonService()
@@ -52,6 +53,12 @@ struct KancerberoApp: App {
                     model.start()
                     filter.start()
                     dockIcon.start(model: model)
+                    ApplicationLog.shared.launch(model: model, filter: filter,
+                                                  store: .shared)
+                    Task {
+                        await filter.refreshActivationState()
+                        ApplicationLog.shared.recordStateChange("startup")
+                    }
                     await ScreenshotMode.runIfRequested(model: model)
                 }
         }
@@ -60,6 +67,10 @@ struct KancerberoApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             SidebarCommands()
+
+#if !APP_STORE
+            SetupCommands()
+#endif
 
             CommandGroup(replacing: .appInfo) {
                 Button("About Kancerbero") {
@@ -159,6 +170,16 @@ struct KancerberoApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .windowResizability(.contentMinSize)
+
+#if !APP_STORE
+        Window("Set up Kancerbero", id: SetupWindow.id) {
+            SetupView()
+                .environment(model)
+                .environment(filter)
+        }
+        .defaultSize(width: 900, height: 660)
+        .windowResizability(.contentMinSize)
+#endif
 
         Window("Filter rules", id: FilterRulesWindow.id) {
             FilterRulesView()

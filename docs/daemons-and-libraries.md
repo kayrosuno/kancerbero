@@ -101,6 +101,11 @@ Hay un único modo de distribución:
 |---|---|---|---|---|
 | `SMAppService` | `Kancerbero.app/Contents/MacOS/KancerberoDaemon` | `uno.kayros.kancerbero.daemon.service.plist` embebido en la app; lo registra `SMAppService.daemon(plistName:)` | root | `os.Logger` (subsystem `uno.kayros.kancerbero`) |
 
+El daemon no escribe ficheros de log propios: sus eventos siguen en el log unificado. La app
+registra además en `~/Library/Logs/Kancerbero/kancerbero.log` lo que observa desde fuera
+(intentos de registro, aprobación, conexión/desconexión XPC, build del daemon) junto con su propio
+arranque y cierre. Ver `security.md` para permisos y contenido.
+
 En el modo de distribución la app embebe el binario en `Contents/MacOS` y el plist en
 `Contents/Library/LaunchDaemons`, y macOS ejecuta el helper desde dentro del bundle.
 La aprobación se hace en **Ajustes → General → Login Items & Extensions → Allow in the

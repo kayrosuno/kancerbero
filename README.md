@@ -215,6 +215,17 @@ requires; the direct download from [kayros.uno](https://kayros.uno) is the full 
 **Kancerbero** to `/Applications`, and launch it. Updates are delivered by Sparkle and verified
 with EdDSA signatures.
 
+On the first launch, **Set up Kancerbero** opens once: it tries to register the background helper
+and activate the network extension, then guides you through the macOS approval in **System
+Settings → General → Login Items & Extensions** (Allow in the Background and Network Extensions).
+Full Disk Access and DNS capture are optional steps. The assistant can be reopened from **Setup →
+Set Up Kancerbero…** or **System status → Setup guide…**.
+
+The app keeps launch/runtime logs in **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotated, about
+3 MB maximum) and an installation/permission record in
+**`~/Library/Application Support/Kancerbero/install-state.json`**. Both stay local; logs never
+include endpoints, IP addresses or DNS queries. **Setup → Reveal Logs in Finder** opens them.
+
 **Build from source:**
 
 ```bash

@@ -275,5 +275,6 @@ final class DNSProxyController {
         managerError = text
         state = .failed(text)
         log.error("DNS proxy \(message, privacy: .public): \(detail, privacy: .public)")
+        KBLog.error("DNS proxy \(message): \(detail)", category: .filter)
     }
 }

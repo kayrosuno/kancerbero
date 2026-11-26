@@ -259,6 +259,21 @@ Pendiente para producción:
   comparten app y helper, y TCC también se aplica a root. `hasFullDataAccess` (acceso root del
   daemon) y FDA son conceptos distintos; la UI los presenta por separado.
 
+## Logs y registro de instalación
+
+- `KBLog` escribe solo en `~/Library/Logs/Kancerbero/` (contenedor en la variante App Store):
+  `kancerbero.log` más `.1`/`.2` con rotación a ~1 MiB, directorio `0700` y ficheros `0600`. El
+  daemon y la system extension no escriben ficheros propios; siguen en `os.Logger`.
+- Contenido permitido: versión/build, macOS, rutas del bundle y de la extensión, estados de
+  registro/aprobación/conexión, pasos del onboarding y `domain`/`code`/descripción de errores.
+  **Nunca** endpoints, IPs, dominios DNS consultados, contenido de ficheros, rutas de usuario ni
+  argumentos de procesos.
+- `~/Library/Application Support/Kancerbero/install-state.json` (directorio `0700`, fichero
+  `0600`) guarda el registro de instalación y el snapshot de permisos; ambos son locales y no se
+  envían a ningún servicio. Un fichero corrupto se conserva como `install-state.corrupt-<fecha>`.
+- Retención: como máximo ~3 MiB de logs y un JSON de pocos KB; el usuario puede borrarlos desde
+  Finder (`Reveal Logs in Finder`). No hay exportación automática.
+
 ## Actualizaciones (Sparkle 2)
 
 - **Firma EdDSA.** La clave privada vive en el Keychain (cuenta `kancerbero-ed25519`); la pública
