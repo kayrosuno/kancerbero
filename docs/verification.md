@@ -178,6 +178,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--disk-units decimal|binary] \
   [--volumes-focus disks|containers|volumes|capacity|free] \
   [--volumes-maximized tree|details] \
+  [--volumes-disk <diskX|diskXsY>] \
   [--cpu-search <texto>] [--cpu-selected <pid>] \
   [--memory-search <texto>] [--memory-selected <pid>] \
   [--energy-search <texto>] [--energy-selected <pid>] \
@@ -223,6 +224,10 @@ actividad; `--disk-io-search`/`--disk-io-selected` filtran y preseleccionan proc
 el sistema de unidades de tamaño/velocidad de la pestaña Disk (por defecto decimal); sin el flag
 se usa el valor guardado por el selector. `--volumes-maximized tree|details` maximiza la tarjeta
 indicada al área de Volumes; sin selección, el detalle maximizado cae al layout normal.
+`--volumes-disk <device>` fija la pestaña de disco de Volumes en el primer inventario; acepta la
+raíz (`disk0`) o cualquier descendiente (`disk3s1s1`, resuelto a su raíz) y, si la selección
+inicial cae en otro disco, selecciona la raíz de la pestaña. Tiene prioridad sobre `--disk-item`
+cuando apuntan a discos distintos.
 `--cpu-search` aplica el filtro inicial de
 la tabla de CPU, `--cpu-selected` preselecciona un PID, `--memory-search`/`--memory-selected`
 hacen lo mismo en la tabla de Memory, `--energy-search`/`--energy-selected` en la de Energy,
@@ -562,6 +567,17 @@ $K --screenshot /tmp/kb-headers-1340.png --section disk --disk-tab volumes \
 $K --screenshot /tmp/kb-follow-disk4.png --section disk --disk-tab volumes \
   --disk-item disk4 --disk-units decimal --screenshot-size 1440x900 \
   --screenshot-delay 5 --cards-expanded
+$K --screenshot /tmp/kb-vol-tabs.png --section disk --disk-tab volumes \
+  --volumes-disk disk0 --screenshot-size 1440x900 --screenshot-delay 5
+$K --screenshot /tmp/kb-vol-tabs-descendant.png --section disk --disk-tab volumes \
+  --volumes-disk disk4 --disk-item disk3s1s1 --screenshot-size 1440x900 \
+  --screenshot-delay 5
+$K --screenshot /tmp/kb-vol-tabs-focus.png --section disk --disk-tab volumes \
+  --volumes-focus containers --volumes-disk disk3 --screenshot-size 1440x900 \
+  --screenshot-delay 5
+$K --screenshot /tmp/kb-vol-tabs-max-tree.png --section disk --disk-tab volumes \
+  --volumes-disk disk0 --volumes-maximized tree --screenshot-size 1440x900 \
+  --screenshot-delay 5
 $K --screenshot /tmp/kb-disk-folders.png --section disk \
   --disk-tab analyzer --disk-path="$HOME/Documents" --disk-scan \
   --analyzer-focus folders --screenshot-delay 8
@@ -569,59 +585,62 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   --disk-tab io --screenshot-delay 6
 ```
 
-- Volumes: por defecto tablas 1/2 + detalle 1/2 (sin selección, las tablas ocupan todo); no existe
-  una tercera tarjeta ni las tarjetas resumen superiores. El divisor central se puede arrastrar
-  para repartir el ancho entre ambos paneles (mínimos de 300 pt para las tablas y 360 pt para el
-  detalle) y la proporción se conserva durante la sesión. El panel izquierdo es una pila de tablas,
-  una por disco, con cabecera colapsable en una línea (chevron, `Nombre — disk0`, tipo de medio más
-  tenue y capacidad · usado · libre a la derecha, con textos contrastados) y todas abiertas por
-  defecto. Cada tabla repite la cabecera
-  **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y sin
-  indentación (la jerarquía se lee por los chevrons y la cabecera de la sección). Los títulos de
-  Used, Free y Mounted van centrados, y los valores de Mounted también. La cabecera
-  muestra separadores verticales arrastrables: al arrastrar uno, la columna cambia de ancho, Mount
-  absorbe el espacio sobrante y el ancho se mantiene al cambiar de disco, sección o tamaño de
-  ventana. Los anchos son de sesión y se comparten entre todas las tablas; los defaults son
-  Name 132, Disk 70, Type 72, Size/Used/Free 46 y Mounted 50. Con esos anchos (~549 pt de mínimo)
-  las ocho columnas caben a 1/2 en una ventana de 1440 sin barra horizontal; en 1340 cada tabla se
-  desplaza horizontalmente si no caben. La tabla conserva su
-  posición de scroll al seleccionar un elemento: ya no se centra ni se alinea la sección; solo
-  cambian el resaltado y el detalle. Disk muestra el
-  `deviceIdentifier` de cada fila (`disk0`, `disk0s2`, `disk3s1`…) tanto en las filas de la
-  jerarquía como en las filas planas de `--volumes-focus`; Type combina el tipo con el sistema de
-  ficheros
-  (`Volume APFS`, `Partition MS-DOS`) y Mounted Yes/No solo en volúmenes y snapshots (`—` en el
-  resto). Used muestra el valor y una
-  mini barra (volúmenes: parte del usado del contenedor; resto: usado/capacidad); Free muestra `—`
-  en volúmenes (libre compartido); Mount trunca con tooltip. Un contenedor sin volumen montado
-  muestra `—` en Used/Free. La cabecera de la tarjeta muestra el nombre del disco con los chips de
-  capacidad y de particiones/contenedores/volúmenes con nombre y número, en una sola línea (el
-  título se trunca antes). No hay flecha
-  de subir nivel.
+- Volumes: barra de pestañas de disco (`DiskDeviceTabBar`) encima de los dos paneles, con una
+  píldora por disco físico (icono, `disk0` en monoespaciado y nombre del medio truncado; tooltip
+  con nombre, medio y capacidad). La pestaña activa se conserva durante la sesión; cambiarla
+  selecciona el disco si la selección actual está fuera de él. Bajo la barra, el panel izquierdo
+  es un único árbol de disclosure del disco activo: el disco físico es la fila raíz y debajo,
+  indentados 14 pt por nivel, particiones, contenedores APFS, volúmenes y snapshots; cada fila
+  con hijos muestra un `+` (contraído) o `−` (desplegado) de 14 pt que no cambia la selección, y
+  unas guías verticales tenues marcan cada nivel. Sin selección el árbol ocupa todo el ancho; con
+  selección, árbol y detalle se reparten el ancho con un divisor arrastrable (por defecto 0.55,
+  mínimos 300 pt de árbol y 360 pt de detalle) que se conserva durante la sesión. La cabecera
+  fina de la tarjeta muestra el disco activo (nombre, `disk0`, medio) y a la derecha
+  `capacidad · usado · libre`, más el botón maximizar. Las columnas son
+  **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea, cebra y
+  selección por botón de fila; los títulos de Used, Free y Mounted van centrados. La cabecera
+  muestra separadores verticales arrastrables (Name 110–400, Disk 62–150, Type 58–180,
+  Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 190, Disk 70, Type 72,
+  Size/Used/Free 46 y Mounted 50, con Mount mínimo 46 y tabla mínima ≈613 pt. Los anchos son de
+  sesión y se comparten entre discos; Mount absorbe el sobrante. Con 1440 y el reparto por
+  defecto las ocho columnas caben sin barra horizontal; en ventanas más estrechas o con menos
+  reparto la tabla se desplaza horizontalmente. La tabla no hace scroll-to-selection: al
+  seleccionar solo cambian el resaltado y el detalle. Disk muestra el `deviceIdentifier` de cada
+  fila (`disk0`, `disk0s2`, `disk3s1`…), también en las filas planas de `--volumes-focus`; Type
+  combina el tipo con el sistema de ficheros (`Volume APFS`, `Partition MS-DOS`) y Mounted
+  Yes/No solo en volúmenes y snapshots (`—` en el resto). Used muestra el valor y una mini barra
+  (volúmenes: parte del usado del contenedor; resto: usado/capacidad); Free muestra `—` en
+  volúmenes (libre compartido); Mount trunca con tooltip. Un contenedor sin volumen montado
+  muestra `—` en Used/Free. La cabecera de la tarjeta de detalle muestra el nombre del disco con
+  los chips de capacidad y de particiones/contenedores/volúmenes con nombre y número, en una sola
+  línea (el título se trunca antes). No hay flecha de subir nivel.
 - Columnas: en `kb-vol-cols.png` (árbol maximizado) se ven las ocho cabeceras y los separadores
   verticales; en `kb-vol-cols-narrow.png` se comprueba que la tabla estrecha conserva la cabecera
   y hace scroll horizontal. Arrastrar un separador a izquierda/derecha cambia el ancho, Mount
-  absorbe el sobrante y el valor se mantiene al cambiar de disco o de sección (interacción manual).
-  Las filas de un mismo panel comparten el mismo borde izquierdo, sin indentación, y los chevrons
-  siguen expandiendo/colapsando la jerarquía.
-- Tabla compacta: en `kb-vol-compact-1440.png` las ocho columnas caben en el panel a 1/2 sin barra
-  horizontal; USED/FREE/MOUNTED están centrados, MOUNTED no se corta, Mounted muestra Yes/No/—
-  centrado y Mount queda estrecho, con el texto del mount en el mismo color de tinta que el resto
-  de celdas (no gris). Disk y Mounted son más estrechos que antes. En
-  `kb-vol-compact-1340.png` se comprueba el comportamiento en la ventana mínima (puede requerir
-  scroll por el ancho del panel).
-- Cabeceras por disco: en `kb-mediakind-1440.png` cada cabecera muestra `Nombre — disk0` en una
-  sola línea, sin identificador suelto, seguido del tipo de medio más tenue (`Internal`, `USB`,
-  `Disk Image`…), y a la derecha `capacidad · usado · libre`. Los textos del título, tipo, resumen
-  y cabecera de columnas usan tinta contrastada. En `kb-mediakind-tree.png` se comprueban disk0
-  `Internal`, disk4/disk10 `USB` y disk6/disk8 `Disk Image`.
-- Divisor de paneles: en `kb-vol-5050.png` las dos tarjetas ocupan aproximadamente la mitad y el
-  divisor queda centrado; en `kb-vol-noselect.png` no hay divisor y la tabla ocupa todo el ancho.
-  Arrastrar el divisor cambia el reparto, respeta los mínimos (300 pt tablas / 360 pt detalle) y la
-  proporción se conserva al cambiar de disco, sección o pestaña. En `kb-vol-noscroll.png` la tabla
-  sigue arriba (sección disk0) mientras el detalle muestra disk4: la selección no desplaza la
-  tabla; `kb-vol-2col.png` puede abrir con la fila seleccionada fuera del área visible, sin
-  centrarla.
+  absorbe el sobrante y el valor se mantiene al cambiar de pestaña o de sección (interacción
+  manual). Las filas del árbol se indentan 14 pt por nivel con guías verticales, y el `+`/`−`
+  despliega y colapsa sin cambiar la fila seleccionada.
+- Tabla compacta: en `kb-vol-compact-1440.png` las ocho columnas caben con el reparto por defecto
+  sin barra horizontal; USED/FREE/MOUNTED están centrados, Mounted muestra Yes/No/— centrado y
+  Mount queda estrecho, con el texto del mount en el mismo color de tinta que el resto de celdas
+  (no gris). En `kb-vol-compact-1340.png` se comprueba el comportamiento en la ventana mínima
+  (puede requerir scroll por el ancho del panel).
+- Pestañas y cabecera del disco: en `kb-mediakind-1440.png` cada píldora muestra `disk0` y el
+  nombre del medio truncado, y la cabecera fina repite `Nombre — disk0 · medio` con
+  `capacidad · usado · libre` a la derecha. En `kb-mediakind-tree.png` se comprueban disk0
+  `Internal`, disk4/disk10 `USB` y disk6/disk8 `Disk Image`. Con `--volumes-disk` se fija la
+  pestaña; acepta una raíz o un descendiente y gana a `--disk-item` en discos distintos. En
+  `kb-vol-tabs.png` se ve la barra con disk0 activo, el árbol con `+`/`−`, guías y la fila raíz;
+  `kb-vol-tabs-descendant.png` (`--volumes-disk disk4 --disk-item disk3s1s1`) deja la pestaña en
+  disk4 y selecciona su raíz; `kb-vol-tabs-focus.png` aplana las filas bajo la raíz con el foco
+  `containers`; `kb-vol-tabs-max-tree.png` conserva la barra y la cabecera fina al maximizar.
+- Divisor de paneles: en `kb-vol-5050.png` las dos tarjetas se reparten el ancho (0.55 por
+  defecto) y el divisor queda entre ambas; en `kb-vol-noselect.png` no hay divisor y el árbol
+  ocupa todo el ancho. Arrastrar el divisor cambia el reparto, respeta los mínimos (300 pt árbol /
+  360 pt detalle) y la proporción se conserva al cambiar de pestaña, sección o tamaño de ventana.
+  En `kb-vol-noscroll.png` el árbol conserva su posición de scroll al cambiar la selección (no hay
+  scroll-to-selection); `kb-vol-2col.png` puede abrir con la fila seleccionada fuera del área
+  visible, sin centrarla.
 - Treemap y barra: la tarjeta muestra Capacity/Free/Used a la izquierda, una barra vertical en
   medio y el treemap a la derecha; ambos ocupan el alto disponible de la tarjeta y terminan a la
   misma línea (la barra deja 25 pt para su caption). La barra es un carril oscuro de esquinas
@@ -1206,11 +1225,15 @@ diskutil info disk3s5
   partición → contenedor APFS (`AppleAPFSMedia`) → volumen (`AppleAPFSVolume`).
 - El usado por volumen (`Used`/`CapacityInUse`) debe coincidir con `diskutil info`; procede de
   `getattrlist(ATTR_VOL_SPACEUSED)` y no de una API privada.
-- `diskutil`, `ioreg` y `mount` se usan **solo como referencia externa**; la app no los ejecuta.
-  Comprobación:
+- `diskutil`, `ioreg` y `mount` se usan **solo como referencia externa** para el inventario. La
+  única llamada de la app a `diskutil` es el desbloqueo APFS (sección «Desbloquear volumen
+  cifrado»), y el inventario no ejecuta ningún proceso. Comprobación:
 
 ```bash
-grep -R "diskutil" Sources/ || echo "sin diskutil en el código"
+grep -Rn "diskutil" Sources/ \
+  | grep -v "VolumeUnlockRunner.swift" \
+  | grep -vE ":[0-9]+: *(///|//)" \
+  || echo "sin diskutil ejecutable fuera del runner"
 ```
 
 Estructura del detalle (Volumes):
@@ -1265,7 +1288,9 @@ $K --screenshot /tmp/kb-hero-min.png --section disk --disk-tab volumes \
   (12.5 maximizado) y se trunca antes que reducirse. Todas las etiquetas incluyen el identificador
   y el tipo
   (`disk3s5 · Macintosh HD - Data · APFS volume`, `disk0s2 · Container · Partition`,
-  `disk3 · Free space`). Cada partición, contenedor y volumen muestra su usado y porcentaje
+  `disk3 · Shared free space` para el libre de un contenedor con varios volúmenes y
+  `disk7 · Free space` cuando el contenedor tiene un único volumen). Cada partición, contenedor
+  y volumen muestra su usado y porcentaje
   inline a la derecha de la cabecera/fila (o `Usage unknown`/`Not mounted`). Los colores son fijos
   por nivel sobre la tarjeta material:
   particiones hueso claro `#e8e2d7`, contenedores hueso medio `#d9d1c3`, volúmenes por defecto
@@ -1295,9 +1320,10 @@ $K --screenshot /tmp/kb-hero-min.png --section disk --disk-tab volumes \
 - Los volúmenes del contenedor muestran el desglose por usado (usado + residual +
   snapshots/metadatos + libre). Al seleccionar un contenedor o volumen, el elemento y sus
   ancestros quedan resaltados en sus rectángulos.
-- Pulsar un rectángulo selecciona ese ítem en las tablas y actualiza el detalle. No hay flecha de
-  subir nivel; la navegación es por las tablas y los rectángulos. Las tablas por disco tienen
-  cabecera colapsable y abren todas por defecto; el chevron colapsa solo la tabla de ese disco.
+- Pulsar un rectángulo selecciona ese ítem en el árbol (cambia a la pestaña de su disco) y
+  actualiza el detalle. No hay flecha de subir nivel; la navegación es por el árbol y los
+  rectángulos. El árbol del disco activo abre desplegado por defecto y el `+`/`−` de cada fila
+  despliega solo su subárbol.
 - Un contenedor sin volumen montado muestra un rectángulo desconocido y `—` (nunca `0 B`).
 - `usado de volúmenes + residual + libre = capacidad`; permitir la diferencia documentada de
   `ATTR_VOL_SPACEUSED` frente a `diskutil`. Si la suma de usado excede lo usable, las porciones se
@@ -2147,7 +2173,7 @@ hdiutil attach -nomount /tmp/kancerbero-operation-test.dmg
 On 2026-11-09, the application built successfully and a disposable HFS+ image
 passed real Disk Arbitration mount, volume unmount, whole-disk unmount and eject.
 A disposable APFS image also passed, including resolution from the synthetic
-APFS volume to its physical image device. The simulated suite passed. Real external hardware, locked encryption,
+APFS volume to its physical image device. The simulated suite passed. Real external hardware,
 SMB/NFS servers, busy resources, permission denial and physical disconnects
 remain manual checks; they were not exercised against user devices.
 
@@ -2158,6 +2184,60 @@ refresh, vanished selections clear, and filtering/sorting survive refresh.
 
 Automated UI inspection could not complete: the native app controller timed out
 opening the Debug application. The menu interaction checks above remain manual.
+
+### Desbloquear volumen cifrado (APFS)
+
+Suite de política (no toca el sistema):
+
+```sh
+swiftc -module-cache-path /tmp/kancerbero-swift-cache \
+  Sources/KancerberoCore/Models/KBDiskModels.swift \
+  Sources/KancerberoCore/Models/KBDiskSpaceUsage.swift \
+  Sources/KancerberoCore/Models/KBFilesystem.swift \
+  Sources/KancerberoCore/Support/VolumeUnlockPolicy.swift \
+  Tests/KancerberoTests/VolumeUnlockPolicyTests.swift \
+  -o /tmp/kancerbero-volume-unlock-tests
+/tmp/kancerbero-volume-unlock-tests
+```
+
+Cubre la validación del nombre BSD, los límites de contraseña, el rechazo de roles de arranque,
+la protección y los payloads reales de `diskutil -plist` (`Success`, `DiskManagementErrorCode`
+-69589 / -69591 / -69593) además de los diagnósticos por texto.
+
+Manual (imagen desechable, nunca un dispositivo de producción):
+
+```sh
+hdiutil create -size 2g -type SPARSE -fs APFS -volname KBTEST /tmp/kbtest.sparseimage
+hdiutil attach /tmp/kbtest.sparseimage      # anotar el contenedor, p. ej. disk11
+diskutil apfs addVolume disk11 apfs Vault -passphrase 'secret123'
+diskutil unmount disk11s2                   # queda bloqueado
+
+./build/Build/Products/Debug/KancerberoProbe disk info disk11s2   # encrypted: yes, locked: yes
+
+K=build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
+$K --screenshot /tmp/kb-unlock.png --section disk --disk-tab volumes \
+  --disk-item disk11s2 --unlock-item disk11s2 --screenshot-delay 4
+```
+
+- Mount (o «Unlock…») sobre «Vault» abre la hoja de contraseña; Cancelar no monta nada.
+- Contraseña incorrecta: «The password was incorrect.» en la hoja, que no se cierra.
+- Contraseña correcta: desbloquea y monta; `mount`/`diskutil list` muestran el volumen montado.
+- «Remember this password in my keychain»: desmontar y Mount vuelve a desbloquear sin diálogo;
+  Keychain Access muestra el ítem con servicio `uno.kayros.kancerbero.volume-passphrase`.
+- «Forget saved password» lo elimina y el siguiente Mount vuelve a preguntar.
+- `ps aux | grep diskutil` muestra solo `-stdinpassphrase`; ni `log show` ni `kancerbero.log`
+  contienen la contraseña.
+- Con el daemon parado y un volumen que exija privilegios, el error es explícito y no se cuelga.
+- Un volumen de arranque (roles System/Data/Preboot/Recovery/VM) nunca ofrece Unlock.
+
+Nota: `--screenshot` renderiza el `contentView` de la ventana principal y **no** incluye hojas
+adjuntas; `--unlock-item` sirve para abrir la hoja de forma reproducible, y para capturarla hay
+que usar `screencapture` con la ventana visible (requiere permiso de grabación de pantalla).
+
+En 2026-11-28, una imagen APFS desechable con un volumen cifrado bloqueado pasó: detección
+(`encrypted: yes`, `locked: yes`), contraseña incorrecta (`passphrase`, «The password was
+incorrect.»), desbloqueo sin privilegios con la contraseña correcta y montaje automático, y el
+caso ya desbloqueado (`unlocked`, ok).
 
 ## Actualizaciones (Sparkle 2)
 

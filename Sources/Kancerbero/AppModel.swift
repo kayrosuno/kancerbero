@@ -47,6 +47,8 @@ final class AppModel {
     var daemonSupportsTrash = false
     /// The connected daemon handles privileged process signals.
     var daemonSupportsKill = false
+    /// The connected daemon can unlock encrypted APFS volumes.
+    var daemonSupportsUnlock = false
     /// TCC Full Disk Access for this process. Independent from `hasFullDataAccess`
     /// (which describes root/daemon access) and refreshed on demand.
     private(set) var fullDiskAccess: KBFullDiskAccessStatus = .unknown
@@ -631,6 +633,7 @@ final class AppModel {
         daemonIsRoot = false
         daemonSupportsTrash = false
         daemonSupportsKill = false
+        daemonSupportsUnlock = false
         serviceError = nil
         serviceNeedsApproval = false
         let plistName = Self.daemonServicePlist
@@ -790,6 +793,7 @@ final class AppModel {
         daemonIsRoot = false
         daemonSupportsTrash = false
         daemonSupportsKill = false
+        daemonSupportsUnlock = false
         Task { await collector.stop() }
     }
 
@@ -983,6 +987,17 @@ final class AppModel {
         }.value
     }
 
+    /// Privileged unlock fallback through the root daemon. Returns nil when
+    /// the daemon cannot perform it, so the caller keeps the local error.
+    func unlockVolume(_ request: KBUnlockVolumeRequest) async
+        -> KBUnlockVolumeResult? {
+        guard usingDaemon, daemonSupportsUnlock, daemonIsRoot,
+              let source = daemonSource else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            try? source.unlockVolume(request)
+        }.value
+    }
+
     func detail(for process: KBProcessInfo) async -> KBProcessDetail {
         let pid = process.pid
         if usingDaemon, let source = daemonSource {
@@ -1045,6 +1060,7 @@ final class AppModel {
                     self.daemonIsRoot = false
                     self.daemonSupportsTrash = false
                     self.daemonSupportsKill = false
+                    self.daemonSupportsUnlock = false
                     self.daemonConnectionError = "Daemon connection closed."
                     KBLog.warning("daemon XPC disconnected", category: .xpc)
                 }
@@ -1082,6 +1098,7 @@ final class AppModel {
                 self.daemonIsRoot = hello.capabilities.root
                 self.daemonSupportsTrash = hello.capabilities.trash ?? false
                 self.daemonSupportsKill = hello.capabilities.kill ?? false
+                self.daemonSupportsUnlock = hello.capabilities.unlock ?? false
                 self.usingDaemon = true
                 self.serviceNeedsApproval = false
                 self.serviceError = nil
@@ -1239,6 +1256,7 @@ final class AppModel {
         daemonBuild = nil
         daemonSupportsTrash = false
         daemonSupportsKill = false
+        daemonSupportsUnlock = false
         daemonConnectionError = nil
         daemonConnecting = false
         lastDaemonAttempt = .distantPast

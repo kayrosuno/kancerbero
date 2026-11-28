@@ -18,8 +18,8 @@ private actor Executor: KBDiskOperationExecuting {
             fileSystem: fs, mountPoint: mount, sizeBytes: 100, usedBytes: nil,
             freeBytes: nil, availableBytes: nil, volumeUUID: id, mediaUUID: nil,
             volumeGroupUUID: group, roles: roles, isInternal: false, isRemovable: true,
-            isWritable: true, isEncrypted: false, deviceModel: nil, deviceProtocol: nil,
-            busName: nil, parentID: nil, children: children)
+            isWritable: true, isEncrypted: false, isLocked: false, deviceModel: nil,
+            deviceProtocol: nil, busName: nil, parentID: nil, children: children)
     }
     static func fs(_ device: String, _ mount: String, type: String = "apfs") -> KBFilesystem {
         KBFilesystem(filesystem: device, type: type, mountPoint: mount,

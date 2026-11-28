@@ -233,8 +233,10 @@ anuncia como “Disk Space Analyzer”) y de `/System/Applications/Utilities/Dis
   `SKAPFSStoreDisk`, `SKFilesystem`) y DiskArbitration (`DASessionCreate`,
   `DADiskCreateFromBSDName`, `DADiskGetBSDName`). StorageKit/DiskManagement viven en la caché
   dinámica y no son enlazables.
-- **Decisión:** no enlazar frameworks privados ni ejecutar `diskutil` desde la app. Se replica el
-  modelo con APIs públicas:
+- **Decisión:** no enlazar frameworks privados ni ejecutar `diskutil` desde la app para el
+  inventario. Se replica el modelo con APIs públicas: (la única excepción es desbloquear un
+  volumen cifrado, que usa `diskutil apfs unlockVolume` con la contraseña por stdin; ver
+  `security.md`).
   - IOKit: jerarquía `IOMedia` y propiedades APFS (`Role`, `VolGroupUUID`, `FullName`).
   - DiskArbitration: nombre/tipo de volumen, mount point, UUIDs, modelo, protocolo, bus, flags.
   - `getmntinfo` + `getattrlist(ATTR_VOL_*)`: capacidad, libre, disponible y usado por volumen.

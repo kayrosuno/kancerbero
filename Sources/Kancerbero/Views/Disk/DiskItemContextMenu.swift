@@ -60,7 +60,19 @@ struct DiskOperationMenu: View {
     let target: KBDiskOperationTarget?
     let name: String
 
+    private var unlockable: KBDiskItem? {
+        guard let target else { return nil }
+        return disk.unlockableItem(for: target)
+    }
+
     var body: some View {
+        if let unlockable {
+            Button("Unlock…") {
+                disk.beginUnlock(unlockable)
+            }
+            .disabled(disk.operationProgress != nil || disk.isUnlocking)
+            Divider()
+        }
         ForEach(KBDiskAction.allCases, id: \.self) { action in
             Button(action.rawValue) {
                 if let target {

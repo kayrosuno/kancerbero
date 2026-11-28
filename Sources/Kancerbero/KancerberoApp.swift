@@ -51,6 +51,12 @@ struct KancerberoApp: App {
                     }
 #endif
                     model.start()
+                    // Privileged fallback for unlocking encrypted volumes; the
+                    // app tries in-process first and only escalates on a
+                    // privilege failure.
+                    disk.unlockEscalation = { request in
+                        await model.unlockVolume(request)
+                    }
                     filter.start()
                     dockIcon.start(model: model)
                     ApplicationLog.shared.launch(model: model, filter: filter,

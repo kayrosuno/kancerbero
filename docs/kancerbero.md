@@ -120,27 +120,27 @@ El detalle de binarios, permisos, instalación y librerías está en
     montaje, UUID, roles APFS, modelo/protocolo y cifrado. No ejecuta procesos externos. La
     cabecera de la tarjeta muestra el disco que se está viendo con el chip de capacidad resaltado y
     los chips de Capacity/Partitions/Containers/Volumes (icono + nombre + número), más pequeños y
-    siempre en una sola línea: el nombre del disco se reduce o trunca antes; las tablas por disco
-    muestran la jerarquía
-    completa. El flag `--volumes-focus` sigue permitiendo filtrar las tablas para capturas. El
-    panel izquierdo es una pila de tablas, una por disco, con cabecera colapsable en una línea
-    (chevron, `Nombre — disk0`, tipo de medio más tenue y, a la derecha, capacidad · usado ·
-    libre), con textos en tinta contrastada; por defecto están todas abiertas. Cada tabla repite las columnas
-    **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y sin
-    indentación (la jerarquía se sigue por los chevrons y la cabecera de cada disco). Los títulos
+    siempre en una sola línea: el nombre del disco se reduce o trunca antes; el árbol del disco
+    activo muestra la jerarquía completa. El flag `--volumes-focus` sigue permitiendo filtrar las
+    filas para capturas. Una barra de pestañas (`DiskDeviceTabBar`) elige el disco activo, con una
+    píldora por disco físico (`disk0` y el nombre del medio); debajo, el panel izquierdo es un
+    único árbol con el disco como fila raíz, hijos indentados 14 pt por nivel y `+` / `−` para
+    desplegar, con guías verticales tenues por nivel. El árbol repite las columnas
+    **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y
+    selección por botón de fila. Los títulos
     de Used, Free y Mounted van centrados, y los valores de Mounted también. La cabecera
     separa las columnas con líneas arrastrables para redimensionarlas; los anchos se comparten
-    entre tablas y se conservan durante la sesión, y Mount absorbe el espacio sobrante. Con los
-    anchos por defecto las ocho columnas caben en el panel a 1/2 en una ventana de 1440, sin barra
-    horizontal; si no caben, cada tabla se desplaza horizontalmente.
+    entre pestañas y se conservan durante la sesión, y Mount absorbe el espacio sobrante. Por
+    defecto Name mide 190 pt; con el reparto por defecto las ocho columnas caben en una ventana de
+    1440, y si no caben el árbol se desplaza horizontalmente.
     Disk muestra el identificador del dispositivo de cada fila (`disk0`, `disk0s2`, `disk3s1`…);
     Type combina el tipo y el sistema de ficheros
     (`Volume APFS`, `Partition MS-DOS`, `Container APFS`; nombre completo en el tooltip) y Mounted
     Yes/No en volúmenes y snapshots, `—` en el resto. Mount usa el mismo color de tinta que el
     resto de celdas, no un gris más claro. Used incluye una mini barra (volúmenes: parte del usado
     del contenedor; resto: usado/capacidad) y Free muestra `—` en volúmenes (espacio compartido).
-    El panel de tablas y el de detalle se reparten el ancho a la mitad
-    (sin selección, las tablas ocupan todo); el divisor central se puede arrastrar para cambiar el
+    El panel del árbol y el de detalle se reparten el ancho (0.55 por defecto)
+    (sin selección, el árbol ocupa todo); el divisor central se puede arrastrar para cambiar el
     reparto y la proporción se conserva durante la sesión. La tabla conserva su posición de scroll
     al seleccionar un elemento. El detalle muestra una tarjeta hero con Capacity/Free/Used a la
     izquierda, una barra vertical de volúmenes en medio y un treemap rectangular anidado con la
@@ -156,7 +156,9 @@ El detalle de binarios, permisos, instalación y librerías está en
     filas compactas); los tiles suficientemente grandes
     muestran nombre, usado y porcentaje (los volúmenes vacíos, `Not mounted`). Cada etiqueta
     incluye el identificador y el tipo (`disk3s5 · Macintosh HD - Data · APFS volume`), y las
-    particiones/contenedores dejan un marco visible (inset 12/9/7 pt) alrededor de sus hijos. Las
+    particiones/contenedores dejan un marco visible (inset 12/9/7 pt) alrededor de sus hijos. El
+    libre de un contenedor con más de un volumen se rotula `Shared free space`; con un solo
+    volumen, o en discos/particiones sin APFS, sigue siendo `Free space`. Las
     particiones comparten un hueso claro, los contenedores un hueso medio y los volúmenes, por
     defecto, la paleta azul grisácea de tres tonos (`#c9cbd0 #b9bcc2 #a9adb4`; free `#f7f3ea`,
     residual `#d2c9ba`). Si hay un volumen seleccionado, ese pasa al azul de la app (`#4f93cc`) y
@@ -634,7 +636,12 @@ La build Debug ad-hoc puede mostrar la UI y el estado, pero no se espera que `re
 
 - Inventario nativo, sin `diskutil`: IOKit (`IOMedia`, `AppleAPFSMedia`, `AppleAPFSVolume`) para la
   jerarquía y los metadatos APFS; DiskArbitration para nombres, puntos de montaje, UUIDs, modelo y
-  cifrado; `getmntinfo` + `getattrlist(ATTR_VOL_*)` para capacidad y usado por volumen.
+  cifrado; `getmntinfo` + `getattrlist(ATTR_VOL_*)` para capacidad y usado por volumen. El estado
+  bloqueado de un volumen cifrado sale de las propiedades `Encrypted`/`Locked` del `IOMedia`.
+- Mount / Unmount / Eject usan DiskArbitration. Un volumen APFS cifrado y bloqueado abre un
+  diálogo de contraseña (`VolumeUnlockSheet`) con opción de guardarla en el llavero; el
+  desbloqueo ejecuta `diskutil apfs unlockVolume -stdinpassphrase` primero en la app y, si faltan
+  privilegios, en el daemon root.
 - Análisis con `getattrlistbulk` por directorio (`ATTR_CMN_RETURNED_ATTRS`, `NAME`, `OBJTYPE`,
   `ATTR_FILE_TOTALSIZE/ALLOCSIZE`, `ATTR_DIR_ALLOCSIZE/MOUNTSTATUS`), sin seguir symlinks y sin
   cruzar puntos de montaje por defecto.

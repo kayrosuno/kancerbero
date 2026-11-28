@@ -195,13 +195,15 @@ Tipos de `request`:
 | `daemonServices` | `KBDaemonSnapshotPayload` del dominio `system` | Ninguna adicional |
 | `daemonAction` | `KBDaemonActionResultPayload` con el resultado y el snapshot posterior | Solo dominio `system`, `canControl` y límite de 10 acciones/minuto |
 | `processSignal` | `KBProcessSignalResponsePayload` con `KBProcessSignalResult` (ok, código, mensaje) | `canSignal`; identidad `pid + startTimeUS + uid`; `SIGTERM`/`SIGKILL` solo; otro uid/root exige external form de `system.privilege.admin`; política y límites de «Terminar procesos (kill)» |
+| `unlockVolume` | `KBUnlockVolumeResponsePayload` con `KBUnlockVolumeResult` (ok, código, mensaje) | `canUnlock` (misma firma que `trashItems`/`processSignal`), `geteuid() == 0`; dispositivo APFS bloqueado revalidado contra el inventario del daemon; contraseña por stdin; 1 en vuelo y 5/minuto globales |
 
 La colección la hace `CollectionActor.refresh()`: procesos (libproc), sockets y ficheros por PID,
 interfaces (IFMIB), tráfico por proceso (NetworkStatistics), CPU/memoria (`host_processor_info`,
 `host_statistics64`, `getloadavg`), inventario launchd y disco. El daemon no lee contenido de
-ficheros ni ejecuta comandos arbitrarios; las acciones son operaciones concretas de
-`/bin/launchctl` con dominio explícito y sin shell, y las señales solo llegan a un `pid`
-revalidado con `proc_pidinfo` (nunca a grupos ni PIDs negativos).
+ficheros ni ejecuta comandos arbitrarios; solo lanza una allowlist fija de binarios con argumentos
+validados y sin shell: `/bin/launchctl` (con dominio explícito), `/bin/launchctl bootout` en el
+desinstalador y `/usr/sbin/diskutil apfs unlockVolume` con la contraseña por stdin. Las señales
+solo llegan a un `pid` revalidado con `proc_pidinfo` (nunca a grupos ni PIDs negativos).
 
 Uso desde la app:
 
@@ -238,8 +240,10 @@ registrar desde la app (afecta a todos los ítems de Login Items del sistema).
   `elapsed <= max(5 s, 2,5 × cadencia)`. Así 5 s (selector) y hasta 10 s (suscripción) producen
   tasas reales; solo un hueco mayor (pausa, desconexión) se descarta y reporta 0 en esa muestra.
 - Las acciones y las señales están limitadas a **10 por minuto y cliente**; `processSignal`
-  además permite una sola petición en vuelo. No hay todavía límite de 4 clientes ni payload
-  máximo de 32 MB (figuran como pendientes en `docs/security.md`).
+  además permite una sola petición en vuelo. `unlockVolume` permite una en vuelo y **5 por
+  minuto globales** (no por cliente), porque cada conexión nueva tendría su propio cupo. No hay
+  todavía límite de 4 clientes ni payload máximo de 32 MB (figuran como pendientes en
+  `docs/security.md`).
 - Las acciones de `gui`/`user` no pasan por el daemon: las ejecuta la app en local. Sin daemon,
   el dominio `system` es de solo lectura. El kill del mismo uid también funciona sin daemon; si
   falta `KBCapabilities.kill`, la app deshabilita solo la ruta privilegiada.

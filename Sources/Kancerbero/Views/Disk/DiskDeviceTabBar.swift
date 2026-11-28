@@ -1,0 +1,90 @@
+import SwiftUI
+import KancerberoCore
+
+/// One pill per physical disk. `PillTabBar` needs a static `CaseIterable`
+/// item type, so the runtime list of disks gets its own compact bar with the
+/// same capsule styling.
+struct DiskDeviceTabBar: View {
+    let disks: [KBDiskItem]
+    @Binding var selection: String?
+    var selectionAnimation: Animation? = .snappy(duration: 0.28)
+
+    @Environment(\.byteUnitSystem) private var byteUnitSystem
+    @Namespace private var namespace
+
+    private var tint: Color { DiskPalette.tint(for: .physicalDisk) }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                row
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .fixedSize(horizontal: false, vertical: true)
+            .onChange(of: selection) { _, identifier in
+                guard let identifier else { return }
+                withAnimation(selectionAnimation) {
+                    proxy.scrollTo(identifier, anchor: .center)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Physical disks")
+    }
+
+    private var row: some View {
+        HStack(spacing: 4) {
+            ForEach(disks) { disk in
+                tab(for: disk)
+                    .id(disk.deviceIdentifier)
+            }
+        }
+        .padding(4)
+        .background { Capsule().fill(.quaternary.opacity(0.4)) }
+        .overlay { Capsule().strokeBorder(.quaternary.opacity(0.55), lineWidth: 1) }
+        .animation(selectionAnimation, value: selection)
+    }
+
+    private func tab(for disk: KBDiskItem) -> some View {
+        let isSelected = selection == disk.deviceIdentifier
+        let help = "\(disk.name) — \(disk.deviceIdentifier) · "
+            + "\(disk.volumesMediaLabel) · "
+            + KBFormat.bytes(disk.sizeBytes, units: byteUnitSystem)
+
+        return Button {
+            selection = disk.deviceIdentifier
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: disk.isRemovable == true
+                      ? "externaldrive" : "internaldrive")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(disk.deviceIdentifier)
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                if !disk.name.isEmpty, disk.name != disk.deviceIdentifier {
+                    Text(disk.name)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 120, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(KBTheme.gradient(tint))
+                        .matchedGeometryEffect(id: "diskTabPill", in: namespace)
+                        .shadow(color: tint.opacity(0.35), radius: 4, y: 2)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityHint("Shows this disk's volumes")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

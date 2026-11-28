@@ -144,29 +144,36 @@
   Decimal (por defecto) usa base 1000 con KB/MB/GB; Binary usa base 1024 con KiB/MiB/GiB. El
   valor vive en `UserDefaults` (`diskByteUnitSystem`) y `DiskView` lo propaga con
   `EnvironmentValues.byteUnitSystem`; fuera de Disk el valor por defecto es binario para no
-  alterar CPU/Memory/Network. Volumes reparte tablas y detalle a la mitad (sin selección, las
-  tablas ocupan todo); el divisor central es arrastrable y la proporción
-  (`volumesSplitFraction`) se conserva durante la sesión. Al seleccionar un ítem no se abre
-  ninguna tercera tarjeta ni se desplaza la tabla. Cada tarjeta
-  tiene un botón maximizar/restaurar que la lleva al área de Volumes (oculta la otra columna;
-  cabecera y pestañas siguen visibles). El estado vive en `DiskUIState`
-  (`maximizedVolumesPanel`). El panel izquierdo es una pila de tablas, una por disco, con cabecera
-  colapsable en una línea (chevron + `Nombre — disk0` + tipo de medio más tenue y
-  capacidad/usado/libre a la derecha, con textos
-  de tinta contrastada), todas abiertas por defecto; cada tabla repite las
-  columnas `Name / Disk / Type / Size / Used / Free / Mounted / Mount`, con filas de una línea,
-  chevron, sin indentación (la jerarquía se lee por el chevron y la cabecera de la sección), cebra
-  y selección por botón de fila. Los títulos de Used, Free y Mounted van centrados, y los valores
-  de Mounted también; la celda Mount usa el mismo color de tinta que el resto, sin gris
-  secundario. La cabecera dibuja separadores arrastrables para redimensionar cada columna
-  (Name 90–400, Disk 62–150, Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por
-  defecto Name 132, Disk 70, Type 72, Size/Used/Free 46, Mounted 50 y Mount mínimo 40, con
-  spacing 5 y padding horizontal 6 (mínimo ≈549 pt). Los anchos viven en
-  `DiskUIState.volumeColumnWidths` para compartirse entre tablas y conservarse durante la sesión,
-  y Mount absorbe el espacio sobrante; el scroll vertical es único. En el panel a 1/2 de una
-  ventana de 1440 (≈559 pt) las ocho
-  columnas caben sin scroll horizontal; en ventanas más estrechas aparece scroll por tabla. Disk
-  muestra el `deviceIdentifier` de cada fila
+  alterar CPU/Memory/Network. **Volumes** muestra una barra de pestañas,
+  `DiskDeviceTabBar`, con una píldora por disco físico (raíz de `inventory.items`: icono,
+  `disk0` en monoespaciado y el nombre del medio truncado, con tooltip de nombre, medio y
+  capacidad). La pestaña activa vive en `DiskUIState.volumesDiskID` y se conserva durante la
+  sesión; al cambiarla se selecciona el disco si la selección actual está fuera de él, así los
+  dos paneles siguen visibles. La barra va encima de los dos paneles, de modo que sobrevive a
+  maximizar el árbol o el detalle, y se desplaza en horizontal (`scrollTo` a la pestaña activa)
+  cuando hay muchos discos. Bajo la barra, el panel izquierdo es **un único árbol de disclosure**
+  del disco activo: el disco físico es la fila raíz (nivel 0) y debajo, indentados 14 pt por
+  nivel (máximo 5), van particiones, contenedores APFS, volúmenes y snapshots. El despliegue es
+  un `+` / `−` de 14 pt superpuesto a la fila (no cambia la selección) y unas guías verticales
+  tenues (1 pt al 8 % de tinta) marcan cada nivel para leer la dependencia. La fila raíz usa
+  nombre 13 pt semibold y fondo propio; el resto, 12.5 pt. Sin selección el árbol ocupa todo el
+  ancho; con selección, el divisor central es arrastrable y la proporción
+  (`volumesSplitFraction`, por defecto 0.55) se conserva durante la sesión. Al seleccionar un
+  ítem no se abre ninguna tercera tarjeta ni se desplaza la tabla. Cada tarjeta tiene un botón
+  maximizar/restaurar que la lleva al área de Volumes (oculta la otra columna; cabecera y
+  pestañas siguen visibles); el estado vive en `DiskUIState` (`maximizedVolumesPanel`). La
+  cabecera fina de la tarjeta muestra el disco activo (nombre, `disk0`, medio) y a la derecha
+  capacidad/usado/libre. Las columnas son `Name / Disk / Type / Size / Used / Free / Mounted /
+  Mount`, con filas de una línea, cebra y selección por botón de fila; los títulos de Used, Free
+  y Mounted van centrados y la celda Mount usa el mismo color de tinta que el resto. La cabecera
+  dibuja separadores arrastrables para redimensionar cada columna (Name 110–400, Disk 62–150,
+  Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 190, Disk 70,
+  Type 72, Size/Used/Free 46, Mounted 50 y Mount mínimo 46, con spacing 5 y padding horizontal 6
+  (tabla mínima ≈613 pt; por debajo aparece scroll horizontal). Los anchos viven en
+  `DiskUIState.volumeColumnWidths` y Mount absorbe el espacio sobrante; el scroll vertical es
+  único y la cabecera de columnas se desplaza con el contenido. `--volumes-focus` filtra las
+  pestañas y muestra filas planas bajo la fila raíz, sin `+`/`−`.
+  Disk muestra el `deviceIdentifier` de cada fila
   (`disk0`, `disk0s2`, `disk3s1`…); Type
   combina la etiqueta corta del tipo (Disk/Partition/Container/Volume/Snapshot) con el sistema de
   ficheros (`Volume APFS`, `Partition MS-DOS`) en vez de `DiskPalette.kindLabel`, cuyas etiquetas
@@ -183,7 +190,9 @@
   particiones/contenedores/volúmenes (con nombre y número, en una sola línea; el título se
   reduce/trunca antes)
   y no cambia con la selección; el gráfico no tiene bloque de resumen y el flag `--volumes-focus`
-  permite filtrar la lista para capturas.
+  permite filtrar la lista para capturas. Mount sobre un volumen APFS cifrado y bloqueado abre
+  `VolumeUnlockSheet` (contraseña y «Remember this password in my keychain») en vez de montar, y
+  `--unlock-item <device>` abre la hoja para capturas.
 - `DaemonsView`: inventario launchd deduplicado por label (`DaemonDeduplicator`). Las tarjetas
   **Agents** y **Daemons** alternan el tipo dentro del conjunto, y **Running / Stopped / Disabled /
   Not loaded** alternan ese estado, con la misma semántica: se muestran las filas de los valores
@@ -374,7 +383,7 @@
   `--networking-process-protocol`, `--networking-process-socket`,
   `--networking-search`, `--networking-resolve-names`, `--networking-dns-search`,
   `--networking-dns-selected`, `--sidebar-collapsed`, `--daemon-*`,
-  `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
+  `--volumes-focus`, `--volumes-maximized`, `--volumes-disk`, `--analyzer-focus`, `--unlock-item`,
   `--disk-io-search`, `--disk-io-selected`, `--disk-io-graph`, `--disk-units`, `--cpu-search`,
   `--cpu-selected`, `--memory-search`, `--memory-selected`, `--energy-search` y
   `--energy-selected` se aplican una sola vez al crear `UIState`. Los overrides
@@ -439,16 +448,20 @@
   ejecución como insignia en la banda del título y el panel lateral lista las versiones del
   ejecutable/app bundle (Kancerbero, daemon y filtro). La UI no repite el build. Runbook:
   `docs/updates.md`.
-- Disk → Volumes mantiene `expanded`, `volumesFocus`, `volumeColumnWidths` y
-  `volumesSplitFraction` en `UIState`. La
+- Disk → Volumes mantiene `expanded`, `volumesFocus`, `volumesDiskID`, `volumeColumnWidths` y
+  `volumesSplitFraction` en `UIState`. La pestaña activa se resuelve con `volumesDiskID` y
+  `pendingVolumesDiskID` (`--volumes-disk`): la selección de una fila mantiene la pestaña, la
+  selección de otra raíz la cambia, y un disco desconectado deja la pestaña de respaldo (raíz de
+  `/`, o la primera) sin seleccionar fila. La
   expansión inicial se hace una sola vez (`didExpandVolumesOnce`); los refrescos de inventario solo
   podan ids obsoletos, así que el colapso manual se conserva. Los anchos de columna se comparten
-  entre todas las tablas y sobreviven a cambiar de disco o de sección (solo se conservan en la
-  sesión, no en `UserDefaults`). El reparto de los dos paneles (por defecto 0.5) también es de
-  sesión. La tarjeta All limpia el filtro y re-expande las tablas completas.
-  Pulsar un rectángulo del treemap limpia el foco, expande los ancestros y selecciona el ítem
-  (`DiskModel.select`), de modo que las tablas y el detalle siempre apuntan al mismo elemento; la
-  tabla no hace scroll-to-selection, así que su posición vertical no cambia.
+  entre discos y sobreviven a cambiar de pestaña o de sección (solo se conservan en la
+  sesión, no en `UserDefaults`). El reparto de los dos paneles (por defecto 0.55) también es de
+  sesión.
+  Pulsar un rectángulo del treemap limpia el foco, cambia a la pestaña del disco del ítem,
+  expande los ancestros y lo selecciona
+  (`DiskModel.select`), de modo que el árbol y el detalle siempre apuntan al mismo elemento; el
+  árbol no hace scroll-to-selection, así que su posición vertical no cambia.
 - Apariencia: el primer botón del toolbar alterna claro/oscuro con un icono `moon`/`sun.max` según
   el modo efectivo. `appearanceMode` persiste en `@AppStorage` (`system` por defecto; valores
   `light`/`dark`); `KBAppearance.apply` asigna `NSApp.appearance`, por lo que el cambio alcanza
@@ -461,7 +474,7 @@
   `--networking-process-ip` (alias ipv4/ipv6), `--networking-process-protocol`,
   `--networking-process-socket`, `--networking-search`, `--networking-resolve-names`,
   `--networking-dns-search`, `--networking-dns-selected`,
-  `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
+  `--volumes-focus`, `--volumes-maximized`, `--volumes-disk`, `--analyzer-focus`, `--unlock-item`,
   `--disk-io-search`, `--disk-io-selected`,
   `--disk-io-graph`, `--cpu-search`, `--cpu-selected`, `--memory-search`,
   `--memory-selected`, `--energy-search`, `--energy-selected`, `--screenshot-dock`,
@@ -564,8 +577,10 @@
     visible. Los tiles grandes muestran nombre + usado + porcentaje (o `Not mounted`). Cada
     etiqueta incluye el identificador del dispositivo y el tipo (`disk3s5 · Macintosh HD - Data
     · APFS volume`, `disk0s2 · Container · Partition`) y los padres dejan un inset visible
-    (12/9/7 pt normal) alrededor de los hijos para leer la contención. Cada partición muestra
-    además su usado y porcentaje alineado a la derecha en la cabecera. Cada partición reserva
+    (12/9/7 pt normal) alrededor de los hijos para leer la contención. El libre de un contenedor
+    con más de un volumen se rotula `Shared free space` (lo comparten sus volúmenes); con un
+    único volumen, o en discos/particiones sin APFS, sigue siendo `Free space`. Cada partición
+    muestra además su usado y porcentaje alineado a la derecha en la cabecera. Cada partición reserva
     altura suficiente para los volúmenes que contiene (altura recursiva con tope 520/600 pt), de
     modo que las particiones pequeñas muestran su contenido y no hay leyenda debajo del treemap.
     La altura del treemap y de la barra se ajusta al alto disponible de la tarjeta: se mide el
@@ -634,7 +649,10 @@
     representa su parte del usado del contenedor (el resto usa usado/capacidad). Para contenedores
     y volúmenes APFS se añade una fila “Shared with” con el contenedor y los volúmenes implicados.
     El chrome de la tarjeta conserva sus acentos.
-  - No se ejecuta ningún proceso externo.
+  - El inventario no ejecuta ningún proceso externo. `Encrypted` y `Locked` se leen de las
+    propiedades del `IOMedia` (DiskArbitration no siempre las expone en un volumen bloqueado).
+    Un volumen APFS cifrado y bloqueado se desbloquea con `diskutil apfs unlockVolume` al pulsar
+    Mount: primero en la app, y solo si faltan privilegios en el daemon root.
 - **Escaneo (`DiskScanner`)**
   - Una llamada C a `kb_disk_list_directory` por directorio; la capa C usa `open(O_RDONLY |
     O_DIRECTORY)` y `getattrlistbulk` con `ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME |
@@ -771,7 +789,10 @@
 - Mach service: `uno.kayros.kancerbero.daemon.service` (label del job y plist: el mismo nombre).
 - Protocolo: `handshake`, `subscribe`, `request`, `unsubscribe`; callback `push`.
 - `request` transporta un `KBRequestMessage` con `kind`: `trashItems`, `daemonAction`,
-  `daemonServices` y `processSignal`. `processSignal` lleva `pid`, `startTimeUS`, `expectedUID`,
+  `daemonServices`, `processSignal` y `unlockVolume`. `unlockVolume` es el reintento privilegiado
+  del desbloqueo APFS: lleva `deviceIdentifier`, `volumeUUID?` y la contraseña como `Data`, y
+  responde in-band con `KBUnlockVolumeResult` (`ok`, `code`, `message`). Es aditivo y no sube
+  `schema`; `hello.capabilities.unlock` (opcional, nil en daemons antiguos) anuncia el soporte. `processSignal` lleva `pid`, `startTimeUS`, `expectedUID`,
   `expectedPath` opcional, la señal enumerada y, solo para otro uid/root, el external form de
   Authorization Services; la respuesta es in-band (`KBProcessSignalResult`). La UI deshabilita la
   ruta privilegiada si `hello.capabilities.kill` no está presente (daemon anterior).

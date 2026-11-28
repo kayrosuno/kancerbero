@@ -178,6 +178,7 @@ final class UIState {
         if let raw = Self.value(for: "--volumes-maximized", in: arguments) {
             disk.maximizedVolumesPanel = DiskVolumesPanel(rawValue: raw.lowercased())
         }
+        disk.pendingVolumesDiskID = Self.value(for: "--volumes-disk", in: arguments)
         disk.analyzerFocus = Self.value(for: "--analyzer-focus", in: arguments)
             .flatMap { DiskAnalyzerFocus(rawValue: $0.lowercased()) } ?? .scanned
         disk.ioSearch = Self.value(for: "--disk-io-search", in: arguments) ?? ""
@@ -313,11 +314,16 @@ struct DiskUIState: Equatable {
     var volumesFocus: DiskVolumesFocus?
     var expanded: Set<String> = []
     var didExpandVolumesOnce = false
+    /// Root of `inventory.items` shown by the Volumes disk tab bar.
+    var volumesDiskID: String?
+    /// `--volumes-disk`, applied once when the first inventory arrives.
+    var pendingVolumesDiskID: String?
     /// Session-only column widths shared by every disk table.
     var volumeColumnWidths = DiskVolumeColumnWidths()
-    /// Session-only share of the two-panel Volumes area given to the tables.
-    /// 0.5 = half/half. Ignored while no item is selected or a panel is maximized.
-    var volumesSplitFraction: CGFloat = 0.5
+    /// Session-only share of the two-panel Volumes area given to the tree.
+    /// 0.55 = a little more room for the indented disclosure tree. Ignored
+    /// while no item is selected or a panel is maximized.
+    var volumesSplitFraction: CGFloat = DiskVolumesSplit.defaultFraction
     /// Detail card maximized over the Volumes area.
     var maximizedVolumesPanel: DiskVolumesPanel?
     var analyzerFocus: DiskAnalyzerFocus = .scanned

@@ -20,8 +20,8 @@ import DiskArbitration
                 fileSystem: "apfs", mountPoint: nil, sizeBytes: 0, usedBytes: nil,
                 freeBytes: nil, availableBytes: nil, volumeUUID: nil, mediaUUID: nil,
                 volumeGroupUUID: nil, roles: [], isInternal: false, isRemovable: true,
-                isWritable: true, isEncrypted: false, deviceModel: nil, deviceProtocol: nil,
-                busName: nil, parentID: nil, children: children)
+                isWritable: true, isEncrypted: false, isLocked: false, deviceModel: nil,
+                deviceProtocol: nil, busName: nil, parentID: nil, children: children)
         }
         // A minimal inventory fixture keeps the real IOService resolution
         // test independent of the C collector and works with HFS+ and APFS.

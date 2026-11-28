@@ -43,6 +43,7 @@ final class DaemonService: NSObject, KancerberoDaemonXPC, @unchecked Sendable {
     private let canControl: Bool
     private let canTrash: Bool
     private let canSignal: Bool
+    private let canUnlock: Bool
     private let peer: PeerIdentity
     private var actionTimestamps: [Date] = []
     private var trashTimestamps: [Date] = []
@@ -51,11 +52,12 @@ final class DaemonService: NSObject, KancerberoDaemonXPC, @unchecked Sendable {
     private var signalInFlight = false
 
     init(peer: PeerIdentity, canControl: Bool, canTrash: Bool, canSignal: Bool,
-         connection: NSXPCConnection, collector: CollectionActor) {
+         canUnlock: Bool, connection: NSXPCConnection, collector: CollectionActor) {
         self.peer = peer
         self.canControl = canControl
         self.canTrash = canTrash
         self.canSignal = canSignal
+        self.canUnlock = canUnlock
         self.connection = connection
         self.collector = collector
         super.init()
@@ -285,6 +287,36 @@ final class DaemonService: NSObject, KancerberoDaemonXPC, @unchecked Sendable {
                 box.send(try? KBWireCodec.encode(
                     KBProcessSignalResponsePayload(result: result)))
             }
+        case .unlockVolume:
+            guard let unlockRequest = request.unlockRequest else {
+                reply(nil, NSError(domain: "kancerbero", code: 18,
+                                   userInfo: [NSLocalizedDescriptionKey: "missing unlock request"]))
+                return
+            }
+            guard isUnlockAllowed() else {
+                logger.warning("rejected unlock request from unauthorized client")
+                reply(nil, NSError(domain: "kancerbero", code: 19,
+                                   userInfo: [NSLocalizedDescriptionKey: "client is not authorized to unlock volumes"]))
+                return
+            }
+            guard geteuid() == 0 else {
+                reply(nil, NSError(domain: "kancerbero", code: 20,
+                                   userInfo: [NSLocalizedDescriptionKey: "the root daemon is required"]))
+                return
+            }
+            guard UnlockRateLimiter.shared.allow() else {
+                reply(nil, NSError(domain: "kancerbero", code: 21,
+                                   userInfo: [NSLocalizedDescriptionKey: "too many unlock attempts, wait a minute"]))
+                return
+            }
+            let box = ReplyBox(reply)
+            let peer = self.peer
+            Task.detached(priority: .userInitiated) {
+                defer { UnlockRateLimiter.shared.finish() }
+                let result = VolumeUnlockService.unlock(unlockRequest, peer: peer)
+                box.send(try? KBWireCodec.encode(
+                    KBUnlockVolumeResponsePayload(result: result)))
+            }
         }
     }
 
@@ -306,6 +338,10 @@ final class DaemonService: NSObject, KancerberoDaemonXPC, @unchecked Sendable {
 
     private func isSignalAllowed() -> Bool {
         canSignal
+    }
+
+    private func isUnlockAllowed() -> Bool {
+        canUnlock
     }
 
     private func allowActionRate() -> Bool {

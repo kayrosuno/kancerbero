@@ -74,6 +74,9 @@ public final class DiskInventoryCollector: @unchecked Sendable {
                 isRemovable: raw.is_removable != 0,
                 isWritable: raw.is_writable != 0,
                 isEncrypted: raw.is_encrypted != 0,
+                // Only APFS exposes the lock state; other filesystems keep it
+                // unknown instead of reporting "not locked".
+                isLocked: raw.is_apfs_volume != 0 ? raw.is_locked != 0 : nil,
                 deviceModel: nonEmpty(KBInterop.string(raw.device_model)),
                 deviceProtocol: nonEmpty(KBInterop.string(raw.device_protocol)),
                 busName: nonEmpty(KBInterop.string(raw.bus_name)),
@@ -178,6 +181,7 @@ private extension KBDiskItem {
             isRemovable: isRemovable,
             isWritable: isWritable,
             isEncrypted: isEncrypted,
+            isLocked: isLocked,
             deviceModel: deviceModel,
             deviceProtocol: deviceProtocol,
             busName: busName,

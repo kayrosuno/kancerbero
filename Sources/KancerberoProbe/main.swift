@@ -535,6 +535,7 @@ private func printDiskInfo(_ identifier: String) {
     write("removable: \(item.isRemovable.map { $0 ? "yes" : "no" } ?? "-")\n")
     write("writable: \(item.isWritable.map { $0 ? "yes" : "no" } ?? "-")\n")
     write("encrypted: \(item.isEncrypted.map { $0 ? "yes" : "no" } ?? "-")\n")
+    write("locked: \(item.isLocked.map { $0 ? "yes" : "no" } ?? "-")\n")
     write("model: \(item.deviceModel ?? "-")\n")
     write("protocol: \(item.deviceProtocol ?? "-")\n")
     write("bus: \(item.busName ?? "-")\n")

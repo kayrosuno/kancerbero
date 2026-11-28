@@ -36,6 +36,7 @@ struct DiskView: View {
     }
 
     var body: some View {
+        @Bindable var disk = disk
         VStack(spacing: 14) {
             CollapsibleSectionHeader(
                 section: .disk,
@@ -110,6 +111,10 @@ struct DiskView: View {
             if disk.consumeAutoScan() {
                 await disk.startScan()
             }
+        }
+        .sheet(item: $disk.unlockRequest) { request in
+            VolumeUnlockSheet(request: request)
+                .environment(disk)
         }
     }
 
