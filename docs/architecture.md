@@ -146,30 +146,37 @@
   `EnvironmentValues.byteUnitSystem`; fuera de Disk el valor por defecto es binario para no
   alterar CPU/Memory/Network. **Volumes** muestra una barra de pestañas,
   `DiskDeviceTabBar`, con una píldora por disco físico (raíz de `inventory.items`: icono,
-  `disk0` en monoespaciado y el nombre del medio truncado, con tooltip de nombre, medio y
-  capacidad). La pestaña activa vive en `DiskUIState.volumesDiskID` y se conserva durante la
-  sesión; al cambiarla se selecciona el disco si la selección actual está fuera de él, así los
-  dos paneles siguen visibles. La barra va encima de los dos paneles, de modo que sobrevive a
-  maximizar el árbol o el detalle, y se desplaza en horizontal (`scrollTo` a la pestaña activa)
-  cuando hay muchos discos. Bajo la barra, el panel izquierdo es **un único árbol de disclosure**
-  del disco activo: el disco físico es la fila raíz (nivel 0) y debajo, indentados 14 pt por
-  nivel (máximo 5), van particiones, contenedores APFS, volúmenes y snapshots. El despliegue es
-  un `+` / `−` de 14 pt superpuesto a la fila (no cambia la selección) y unas guías verticales
-  tenues (1 pt al 8 % de tinta) marcan cada nivel para leer la dependencia. La fila raíz usa
-  nombre 13 pt semibold y fondo propio; el resto, 12.5 pt. Sin selección el árbol ocupa todo el
-  ancho; con selección, el divisor central es arrastrable y la proporción
-  (`volumesSplitFraction`, por defecto 0.55) se conserva durante la sesión. Al seleccionar un
-  ítem no se abre ninguna tercera tarjeta ni se desplaza la tabla. Cada tarjeta tiene un botón
-  maximizar/restaurar que la lleva al área de Volumes (oculta la otra columna; cabecera y
-  pestañas siguen visibles); el estado vive en `DiskUIState` (`maximizedVolumesPanel`). La
-  cabecera fina de la tarjeta muestra el disco activo (nombre, `disk0`, medio) y a la derecha
-  capacidad/usado/libre. Las columnas son `Name / Disk / Type / Size / Used / Free / Mounted /
+  `disk0` en monoespaciado y el nombre del medio truncado; al pasar el ratón, un popover
+  (`hoverHelpPopover`, 400 ms) muestra el nombre completo, el identificador, el medio y la
+  capacidad, y un clic con el popover abierto selecciona la pestaña). La pestaña activa vive en
+  `DiskUIState.volumesDiskID` y se conserva durante la sesión; al cambiarla se selecciona el disco
+  si la selección actual está fuera de él, así los dos paneles siguen visibles. La barra va encima
+  de todo, de modo que sobrevive a maximizar el árbol o el detalle, y se desplaza en horizontal
+  (`scrollTo` a la pestaña activa) cuando hay muchos discos. Bajo la barra, una **cabecera común**
+  (`DiskVolumesHeader`) ocupa todo el ancho del contenido, como la cabecera de la tabla: una banda
+  rectangular con lavado cálido del tinte de Disk (`AppSection.disk.tint`, de más a menos hacia la
+  derecha) y una línea inferior tenue. Muestra el nombre del disco activo seguido de los chips
+  informativos, alineados a la izquierda, una sola vez: `Capacity` (resaltado), `Used`, `Free`,
+  `Partitions`, `Containers` y `Volumes` (`DiskHeaderChip`); también queda fuera de los paneles,
+  así que se ve al maximizar. Bajo la
+  cabecera, el panel izquierdo es **un único árbol de disclosure** del disco activo: el disco
+  físico es la fila raíz (nivel 0) y debajo, indentados 14 pt por nivel (máximo 5), van
+  particiones, contenedores APFS, volúmenes y snapshots. El despliegue es un `+` / `−` de 14 pt
+  superpuesto a la fila (no cambia la selección) y unas guías verticales tenues (1 pt al 8 % de
+  tinta) marcan cada nivel para leer la dependencia. La fila raíz usa nombre 13 pt semibold y
+  fondo propio; el resto, 12.5 pt. Sin selección el árbol ocupa todo el ancho; con selección, el
+  divisor central es arrastrable y la proporción (`volumesSplitFraction`, por defecto 0.55) se
+  conserva durante la sesión. Al seleccionar un ítem no se abre ninguna tercera tarjeta ni se
+  desplaza la tabla. Cada tarjeta conserva una **tira fina de control** (solo iconos): maximizar
+  y restaurar en el árbol, y maximizar/restaurar y cerrar el inspector en el detalle; al
+  maximizar, la cabecera común y la tira del panel maximizado siguen visibles, y el estado vive en
+  `DiskUIState` (`maximizedVolumesPanel`). Las columnas son `Name / Disk / Type / Size / Used / Free / Mounted /
   Mount`, con filas de una línea, cebra y selección por botón de fila; los títulos de Used, Free
   y Mounted van centrados y la celda Mount usa el mismo color de tinta que el resto. La cabecera
   dibuja separadores arrastrables para redimensionar cada columna (Name 110–400, Disk 62–150,
-  Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 190, Disk 70,
-  Type 72, Size/Used/Free 46, Mounted 50 y Mount mínimo 46, con spacing 5 y padding horizontal 6
-  (tabla mínima ≈613 pt; por debajo aparece scroll horizontal). Los anchos viven en
+  Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 183, Disk 62,
+  Type 90, Size/Used/Free 46, Mounted 50 y Mount mínimo 46, con spacing 5 y padding horizontal 6
+  (tabla mínima ≈616 pt; por debajo aparece scroll horizontal). Los anchos viven en
   `DiskUIState.volumeColumnWidths` y Mount absorbe el espacio sobrante; el scroll vertical es
   único y la cabecera de columnas se desplaza con el contenido. `--volumes-focus` filtra las
   pestañas y muestra filas planas bajo la fila raíz, sin `+`/`−`.
@@ -185,12 +192,10 @@
   fijas de 170 pt alineadas a la izquierda (no crecen al ampliar la ventana), y debajo los
   controles de escaneo, el progreso, `RadialDiskMap` y las tablas de contenidos y mayores
   archivos; I/O muestra el gráfico Data/Operations y la tabla de procesos por actividad de disco.
-  En Analyzer las tarjetas filtran el contenido; en Volumes la cabecera de la tarjeta muestra el
-  disco que se está viendo con los chips de capacidad y de
-  particiones/contenedores/volúmenes (con nombre y número, en una sola línea; el título se
-  reduce/trunca antes)
-  y no cambia con la selección; el gráfico no tiene bloque de resumen y el flag `--volumes-focus`
-  permite filtrar la lista para capturas. Mount sobre un volumen APFS cifrado y bloqueado abre
+  En Analyzer las tarjetas filtran el contenido; en Volumes el detalle ya no repite el nombre ni
+  los chips del disco (viven en la cabecera común): la tarjeta solo lleva la tira de control
+  (maximizar y cerrar) y el gráfico, que mantiene el bloque Capacity/Free/Used del elemento
+  seleccionado; el flag `--volumes-focus` permite filtrar la lista para capturas. Mount sobre un volumen APFS cifrado y bloqueado abre
   `VolumeUnlockSheet` (contraseña y «Remember this password in my keychain») en vez de montar, y
   `--unlock-item <device>` abre la hoja para capturas.
 - `DaemonsView`: inventario launchd deduplicado por label (`DaemonDeduplicator`). Las tarjetas

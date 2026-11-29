@@ -117,21 +117,25 @@ El detalle de binarios, permisos, instalación y librerías está en
     Diagnóstico: `KancerberoProbe disk filesystems` (bytes exactos).
   - **Volumes** — jerarquía nativa de discos físicos, particiones, contenedores APFS y volúmenes
     (IOKit + DiskArbitration + `getmntinfo`/`getattrlist`), con capacidad, usado, libre, punto de
-    montaje, UUID, roles APFS, modelo/protocolo y cifrado. No ejecuta procesos externos. La
-    cabecera de la tarjeta muestra el disco que se está viendo con el chip de capacidad resaltado y
-    los chips de Capacity/Partitions/Containers/Volumes (icono + nombre + número), más pequeños y
-    siempre en una sola línea: el nombre del disco se reduce o trunca antes; el árbol del disco
-    activo muestra la jerarquía completa. El flag `--volumes-focus` sigue permitiendo filtrar las
-    filas para capturas. Una barra de pestañas (`DiskDeviceTabBar`) elige el disco activo, con una
-    píldora por disco físico (`disk0` y el nombre del medio); debajo, el panel izquierdo es un
-    único árbol con el disco como fila raíz, hijos indentados 14 pt por nivel y `+` / `−` para
-    desplegar, con guías verticales tenues por nivel. El árbol repite las columnas
+    montaje, UUID, roles APFS, modelo/protocolo y cifrado. No ejecuta procesos externos. Una
+    cabecera común (`DiskVolumesHeader`) sobre las dos tablas ocupa todo el ancho como una
+    cabecera de tabla: banda con lavado cálido del tinte de Disk y línea inferior, con el nombre
+    del disco seguido (a la izquierda) de los chips `Capacity` (resaltado), `Used`, `Free`,
+    `Partitions`, `Containers` y `Volumes`, una sola vez; el árbol y el detalle no repiten esa
+    información. El flag `--volumes-focus` sigue
+    permitiendo filtrar las filas para capturas. Una barra de pestañas (`DiskDeviceTabBar`) elige
+    el disco activo, con una píldora por disco físico (`disk0` y el nombre del medio truncado); al
+    pasar el ratón, un popover muestra el nombre completo, el identificador, el medio y la
+    capacidad. Debajo, el panel izquierdo es un único árbol con el disco como fila raíz, hijos
+    indentados 14 pt por nivel y `+` / `−` para desplegar, con guías verticales tenues por nivel;
+    cada tarjeta conserva solo una tira fina de control (maximizar y, en el detalle, cerrar). El
+    árbol repite las columnas
     **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y
     selección por botón de fila. Los títulos
     de Used, Free y Mounted van centrados, y los valores de Mounted también. La cabecera
     separa las columnas con líneas arrastrables para redimensionarlas; los anchos se comparten
     entre pestañas y se conservan durante la sesión, y Mount absorbe el espacio sobrante. Por
-    defecto Name mide 190 pt; con el reparto por defecto las ocho columnas caben en una ventana de
+    defecto Name mide 183 pt; con el reparto por defecto las ocho columnas caben en una ventana de
     1440, y si no caben el árbol se desplaza horizontalmente.
     Disk muestra el identificador del dispositivo de cada fila (`disk0`, `disk0s2`, `disk3s1`…);
     Type combina el tipo y el sistema de ficheros
@@ -164,9 +168,9 @@ El detalle de binarios, permisos, instalación y librerías está en
     residual `#d2c9ba`). Si hay un volumen seleccionado, ese pasa al azul de la app (`#4f93cc`) y
     los demás conservan los grises; cada partición muestra su usado y porcentaje alineado a la
     derecha en la cabecera. El texto de los tiles tiene un mínimo legible de 11.5 pt (12.5
-    maximizado): si no cabe se trunca con elipsis, nunca se reduce por debajo. La cabecera de la
-    tarjeta muestra el nombre del disco con el chip de capacidad resaltado y los chips de
-    componentes con sus nombres (icono + nombre + número); el disco aparece como contenedor raíz
+    maximizado): si no cabe se trunca con elipsis, nunca se reduce por debajo. El detalle no
+    repite el nombre ni los chips del disco (están en la cabecera común): la tarjeta solo lleva la
+    tira de control con maximizar y cerrar; el disco aparece como contenedor raíz
     dentro del treemap, con su banda de cabecera (`disk0`, capacidad, usado y libre) y las
     particiones dentro; el gráfico no lleva fondo ni recuadro exterior, se apoya directamente en
     la tarjeta de detalle. La tarjeta de detalle vuelve al material claro de la app, con un lavado

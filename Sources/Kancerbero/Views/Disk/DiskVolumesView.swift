@@ -37,17 +37,29 @@ struct DiskVolumesView: View {
         VStack(spacing: 10) {
             deviceTabBar
 
-            Group {
-                if let maximized = effectiveMaximized {
-                    maximizedCard(maximized)
-                        .transition(.opacity)
-                } else {
-                    GeometryReader { proxy in
-                        columns(width: proxy.size.width, height: proxy.size.height)
+            // The header sits flush against the two panels, like a table
+            // header; only the tab bar keeps its 10 pt gap.
+            VStack(spacing: 0) {
+                if let active = disk.inventory.flatMap({ activeDisk(in: $0) }) {
+                    DiskVolumesHeader(
+                        disk: active,
+                        capacityText: treeCapacityText(active),
+                        usedText: treeUsedText(active),
+                        freeText: treeFreeText(active))
+                }
+
+                Group {
+                    if let maximized = effectiveMaximized {
+                        maximizedCard(maximized)
+                            .transition(.opacity)
+                    } else {
+                        GeometryReader { proxy in
+                            columns(width: proxy.size.width, height: proxy.size.height)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(layoutAnimation, value: disk.selectedItemID)
         .animation(layoutAnimation, value: effectiveMaximized)
@@ -150,7 +162,7 @@ struct DiskVolumesView: View {
 
     private func treeCard(isMaximized: Bool) -> some View {
         VStack(spacing: 0) {
-            treeCardHeader(isMaximized: isMaximized)
+            treeControlStrip(isMaximized: isMaximized)
 
             Divider().opacity(0.5)
 
@@ -199,38 +211,17 @@ struct DiskVolumesView: View {
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
-    private func treeCardHeader(isMaximized: Bool) -> some View {
-        let active = disk.inventory.flatMap { activeDisk(in: $0) }
-        return HStack(spacing: 6) {
-            if let active {
-                Text(treeName(active))
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text("— \(active.deviceIdentifier) · \(active.volumesMediaLabel)")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 4)
-                Text("\(treeCapacityText(active)) · \(treeUsedText(active)) used · \(treeFreeText(active)) free")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color.primary.opacity(0.78))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .layoutPriority(1)
-            } else {
-                Text("Volumes")
-                    .font(.system(size: 11, weight: .semibold))
-                Spacer(minLength: 4)
-            }
+    /// Thin strip with the tree panel's controls; the disk name and the
+    /// informational chips live in the shared header above both cards.
+    private func treeControlStrip(isMaximized: Bool) -> some View {
+        HStack(spacing: 6) {
+            Spacer(minLength: 0)
             DiskExpandButton(isMaximized: isMaximized, subject: "Volumes panel") {
                 toggleMaximize(.tree)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 4)
     }
 
     // MARK: - Tree

@@ -25,9 +25,11 @@ enum DiskVolumesFocus: String, CaseIterable, Identifiable, Sendable {
 /// so every disk table shares the same columns while the section is visible.
 struct DiskVolumeColumnWidths: Equatable {
     /// Wide enough to keep nested (indented) names readable.
-    var name: CGFloat = 190
-    var disk: CGFloat = 70
-    var type: CGFloat = 72
+    var name: CGFloat = 183
+    /// Device identifiers only (`disk3s1s1`), so it can stay narrow.
+    var disk: CGFloat = 62
+    /// Fits "Container APFS", "Partition APFS" and "Partition MS-DOS".
+    var type: CGFloat = 90
     var size: CGFloat = 46
     var used: CGFloat = 46
     var free: CGFloat = 46

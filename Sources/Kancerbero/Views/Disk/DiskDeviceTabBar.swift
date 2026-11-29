@@ -47,9 +47,10 @@ struct DiskDeviceTabBar: View {
 
     private func tab(for disk: KBDiskItem) -> some View {
         let isSelected = selection == disk.deviceIdentifier
-        let help = "\(disk.name) — \(disk.deviceIdentifier) · "
-            + "\(disk.volumesMediaLabel) · "
-            + KBFormat.bytes(disk.sizeBytes, units: byteUnitSystem)
+        let capacity = KBFormat.bytes(disk.sizeBytes, units: byteUnitSystem)
+        let summary = "\(disk.deviceIdentifier) · \(disk.volumesMediaLabel) · \(capacity)"
+        // The tab truncates the media name; the hover popover shows it whole.
+        let popover = "\(disk.name)\n\(summary)"
 
         return Button {
             selection = disk.deviceIdentifier
@@ -82,8 +83,9 @@ struct DiskDeviceTabBar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+        .hoverHelpPopover(popover, maxWidth: 320,
+                          onActivate: { selection = disk.deviceIdentifier })
+        .accessibilityLabel("\(disk.name), \(summary)")
         .accessibilityHint("Shows this disk's volumes")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

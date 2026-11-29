@@ -121,8 +121,10 @@ struct DiskView: View {
     private var contextLabel: String? {
         switch tab {
         case .volumes:
-            let count = disk.inventory?.mountedVolumes.count ?? 0
-            return "\(count) mounted volumes"
+            let disks = disk.inventory?.items.count ?? 0
+            let volumes = disk.inventory?.mountedVolumes.count ?? 0
+            return "\(disks) disk\(disks == 1 ? "" : "s") · "
+                + "\(volumes) mounted volume\(volumes == 1 ? "" : "s")"
         case .filesystems:
             let systemCount = disk.filesystemSnapshot?.filesystems.count ?? 0
             return "\(systemCount) filesystems"

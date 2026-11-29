@@ -594,14 +594,19 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   con hijos muestra un `+` (contraído) o `−` (desplegado) de 14 pt que no cambia la selección, y
   unas guías verticales tenues marcan cada nivel. Sin selección el árbol ocupa todo el ancho; con
   selección, árbol y detalle se reparten el ancho con un divisor arrastrable (por defecto 0.55,
-  mínimos 300 pt de árbol y 360 pt de detalle) que se conserva durante la sesión. La cabecera
-  fina de la tarjeta muestra el disco activo (nombre, `disk0`, medio) y a la derecha
-  `capacidad · usado · libre`, más el botón maximizar. Las columnas son
+  mínimos 300 pt de árbol y 360 pt de detalle) que se conserva durante la sesión. Una cabecera
+  común (`DiskVolumesHeader`) sobre los dos paneles ocupa todo el ancho como una cabecera de
+  tabla: banda con lavado cálido del tinte de Disk y línea inferior; el nombre completo del disco
+  activo va seguido, a la izquierda, de los seis chips `Capacity` / `Used` / `Free` / `Partitions`
+  / `Containers` / `Volumes` una sola vez (capacidad resaltada); cada tarjeta conserva solo una
+  tira fina de control con maximizar (y cerrar en el detalle), así que el nombre y los chips no se
+  repiten.
+  Las columnas son
   **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea, cebra y
   selección por botón de fila; los títulos de Used, Free y Mounted van centrados. La cabecera
   muestra separadores verticales arrastrables (Name 110–400, Disk 62–150, Type 58–180,
-  Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 190, Disk 70, Type 72,
-  Size/Used/Free 46 y Mounted 50, con Mount mínimo 46 y tabla mínima ≈613 pt. Los anchos son de
+  Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 183, Disk 62, Type 90,
+  Size/Used/Free 46 y Mounted 50, con Mount mínimo 46 y tabla mínima ≈616 pt. Los anchos son de
   sesión y se comparten entre discos; Mount absorbe el sobrante. Con 1440 y el reparto por
   defecto las ocho columnas caben sin barra horizontal; en ventanas más estrechas o con menos
   reparto la tabla se desplaza horizontalmente. La tabla no hace scroll-to-selection: al
@@ -611,9 +616,9 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   Yes/No solo en volúmenes y snapshots (`—` en el resto). Used muestra el valor y una mini barra
   (volúmenes: parte del usado del contenedor; resto: usado/capacidad); Free muestra `—` en
   volúmenes (libre compartido); Mount trunca con tooltip. Un contenedor sin volumen montado
-  muestra `—` en Used/Free. La cabecera de la tarjeta de detalle muestra el nombre del disco con
-  los chips de capacidad y de particiones/contenedores/volúmenes con nombre y número, en una sola
-  línea (el título se trunca antes). No hay flecha de subir nivel.
+  muestra `—` en Used/Free. La tarjeta de detalle no repite el nombre ni los chips (están en la
+  cabecera común): solo lleva la tira de control (maximizar y cerrar) y, en el gráfico, el bloque
+  Capacity/Free/Used del elemento seleccionado. No hay flecha de subir nivel.
 - Columnas: en `kb-vol-cols.png` (árbol maximizado) se ven las ocho cabeceras y los separadores
   verticales; en `kb-vol-cols-narrow.png` se comprueba que la tabla estrecha conserva la cabecera
   y hace scroll horizontal. Arrastrar un separador a izquierda/derecha cambia el ancho, Mount
@@ -626,14 +631,19 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   (no gris). En `kb-vol-compact-1340.png` se comprueba el comportamiento en la ventana mínima
   (puede requerir scroll por el ancho del panel).
 - Pestañas y cabecera del disco: en `kb-mediakind-1440.png` cada píldora muestra `disk0` y el
-  nombre del medio truncado, y la cabecera fina repite `Nombre — disk0 · medio` con
-  `capacidad · usado · libre` a la derecha. En `kb-mediakind-tree.png` se comprueban disk0
+  nombre del medio truncado; al pasar el ratón, un popover (400 ms) muestra el nombre completo,
+  el identificador, el medio y la capacidad, y un clic con el popover abierto selecciona la
+  pestaña (comprobación manual: las capturas no simulan hover). La cabecera común muestra el
+  nombre completo y los seis chips a su derecha, sobre la banda de color a todo el ancho con línea
+  inferior; comprobar la banda en apariencia clara y oscura (`-appearanceMode light|dark`). En
+  `kb-mediakind-tree.png` se comprueban disk0
   `Internal`, disk4/disk10 `USB` y disk6/disk8 `Disk Image`. Con `--volumes-disk` se fija la
   pestaña; acepta una raíz o un descendiente y gana a `--disk-item` en discos distintos. En
   `kb-vol-tabs.png` se ve la barra con disk0 activo, el árbol con `+`/`−`, guías y la fila raíz;
   `kb-vol-tabs-descendant.png` (`--volumes-disk disk4 --disk-item disk3s1s1`) deja la pestaña en
   disk4 y selecciona su raíz; `kb-vol-tabs-focus.png` aplana las filas bajo la raíz con el foco
-  `containers`; `kb-vol-tabs-max-tree.png` conserva la barra y la cabecera fina al maximizar.
+  `containers`; `kb-vol-tabs-max-tree.png` conserva la barra, la cabecera común y la tira de
+  control al maximizar.
 - Divisor de paneles: en `kb-vol-5050.png` las dos tarjetas se reparten el ancho (0.55 por
   defecto) y el divisor queda entre ambas; en `kb-vol-noselect.png` no hay divisor y el árbol
   ocupa todo el ancho. Arrastrar el divisor cambia el reparto, respeta los mínimos (300 pt árbol /
@@ -672,11 +682,10 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   `#f7f3ea`, residual `#d2c9ba`. Bordes y texto en tinta cálida oscura. La tarjeta es un panel
   material claro con lavado ámbar/teal, borde y sombra suaves. El disco aparece como contenedor
   raíz dentro del treemap, con su banda de cabecera (`disk0`, capacidad, usado y libre) y las
-  particiones anidadas; la cabecera de la tarjeta muestra el nombre del disco con los chips de
-  capacidad y de componentes con nombre y número, en una sola línea (el título se trunca
-  antes). **No hay
+  particiones anidadas; el detalle no repite el nombre ni los chips (viven en la cabecera común
+  sobre las dos tablas): la tarjeta solo lleva la tira de control con maximizar y cerrar. **No hay
   bloque-resumen sobre el gráfico ni leyenda debajo**; el rectángulo ocupa ese espacio. La
-  cabecera no cambia al seleccionar un volumen o contenedor. Cada contenedor y volumen muestra su
+  cabecera común no cambia al seleccionar un volumen o contenedor. Cada contenedor y volumen muestra su
   uso/% (inline si la fila es compacta). El
   texto de los tiles tiene un mínimo de 11.5 pt (12.5 maximizado): si no cabe se trunca con
   elipsis, nunca se reduce. El rectángulo seleccionado usa un trazo de tinta de 2 pt, distinto del
@@ -706,7 +715,8 @@ $K --screenshot /tmp/kb-disk-io.png --section disk \
   APFS aparece la fila “Shared with” con el contenedor y los volúmenes (nombre+id); no se muestra
   para discos, particiones ni snapshots. Las barras de las tablas siguen en azul.
 - Maximizar/restaurar en tablas y detalle: la tarjeta ocupa el área de Volumes y se oculta la otra
-  columna; la cabecera, las pestañas y el selector de unidades siguen visibles.
+  columna; la cabecera común, la tira de control del panel maximizado, las pestañas y el selector
+  de unidades siguen visibles.
   `--volumes-maximized details` sin selección cae al layout normal.
 
 La barra inferior debe mostrar métricas de la sección activa y la marca de actualización de su
@@ -1259,10 +1269,9 @@ $K --screenshot /tmp/kb-hero-min.png --section disk --disk-tab volumes \
   --disk-item disk0 --screenshot-size 1340x700 --screenshot-delay 5 --cards-collapsed
 ```
 
-- La cabecera de la tarjeta muestra el nombre del disco con los chips de capacidad y de
-  particiones/contenedores/volúmenes con nombre y número, en una sola línea (el título se trunca
-  antes);
-  el título no cambia al seleccionar un volumen o contenedor. El disco aparece como contenedor
+- La cabecera común muestra el nombre del disco y los seis chips una sola vez; el detalle solo
+  lleva la tira de control (maximizar y cerrar).
+  El nombre no cambia al seleccionar un volumen o contenedor. El disco aparece como contenedor
   raíz dentro del treemap, con su banda de cabecera (`disk0`, capacidad, usado y libre) y las
   particiones dentro; no queda ningún bloque de
   resumen de conteos ni cabecera de selección encima del gráfico. El detalle termina en el
