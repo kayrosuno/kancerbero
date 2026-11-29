@@ -14,6 +14,30 @@ struct VolumeUnlockRequest: Identifiable, Equatable {
     var hadStoredPassphrase: Bool
 }
 
+/// Modal dialog for a disk operation (mount, unmount, eject). It lives from
+/// the start of the operation until the user closes it, so progress and
+/// outcome share one sheet instead of two consecutive presentations.
+struct DiskOperationDialog: Identifiable, Equatable {
+    enum Phase: Equatable {
+        case running(progress: String)
+        case succeeded
+        case failed(message: String)
+    }
+
+    let id: UUID
+    let action: KBDiskAction
+    let name: String
+    var phase: Phase
+
+    init(id: UUID = UUID(), action: KBDiskAction, name: String,
+         phase: Phase = .running(progress: "Preparing…")) {
+        self.id = id
+        self.action = action
+        self.name = name
+        self.phase = phase
+    }
+}
+
 @MainActor
 @Observable
 final class DiskModel {
@@ -33,8 +57,15 @@ final class DiskModel {
     var filesystemError: String?
     var isLoadingFilesystems = false
 
-    var operationProgress: String?
-    var operationError: String?
+    /// Dialog shown for mount, unmount and eject: progress and outcome.
+    var operationDialog: DiskOperationDialog?
+    /// Non-nil while an operation runs; keeps the operation menus disabled.
+    var operationProgress: String? {
+        if case .running(let progress)? = operationDialog?.phase { return progress }
+        return nil
+    }
+    @ObservationIgnored
+    private var operationDialogDismissTask: Task<Void, Never>?
     private var ejectDisks: [String: String] = [:]
     private let operationService = DiskOperationService()
 
@@ -77,15 +108,18 @@ final class DiskModel {
     }
 
     func perform(_ action: KBDiskAction, on target: KBDiskOperationTarget, name: String) async {
+        guard operationDialog == nil else { return }
         if action == .mount, let item = unlockableItem(for: target) {
             beginUnlock(item)
             return
         }
-        guard operationProgress == nil else { return }
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = nil
+        let dialogID = UUID()
+        // Set synchronously, before the first suspension, so a second request
+        // cannot start while this one is in flight.
+        operationDialog = DiskOperationDialog(id: dialogID, action: action, name: name)
         let originalInventory = inventory
-        operationProgress = "\(action.rawValue) · \(name)…"
-        operationError = nil
-        defer { operationProgress = nil }
         // Collect independent fresh snapshots even if a UI refresh is already
         // in flight. Never authorize an operation from cached menu state.
         let collector = inventoryCollector
@@ -94,6 +128,7 @@ final class DiskModel {
             return (inventory, FilesystemCollector.snapshot(), DiskOperationService.ejectDisks(in: inventory))
         }.value
         inventory = fresh.0; filesystemSnapshot = fresh.1; ejectDisks = fresh.2
+        var failure: String?
         do {
             guard let originalInventory,
                   let steps = operationPolicy?.steps(for: action, target: target),
@@ -124,21 +159,62 @@ final class DiskModel {
                       Self.sameDevices(Array(steps[index...]), before: fresh.0, after: latest.0) else {
                     throw KBDiskOperationError(message: "The device state or its protections changed during the operation.")
                 }
-                operationProgress = "\(step.action.rawValue) · \(name) (\(step.device))…"
+                updateOperationDialog(id: dialogID,
+                    phase: .running(progress: "\(step.action.rawValue) · \(step.device)…"))
                 try await operationService.execute(step)
             }
         } catch {
-            operationError = "\(action.rawValue) · \(name): \(error.localizedDescription)"
+            var message = error.localizedDescription
             if action == .mount, item(for: target)?.isLocked == true {
-                operationError! += " This volume can only be unlocked in Disk Utility."
+                message += " This volume can only be unlocked in Disk Utility."
             }
+            failure = message
         }
-        // Wait out a UI refresh so the final refresh cannot be skipped.
+        // Wait out a UI refresh so the final refresh cannot be skipped. The
+        // dialog stays in `.running` until the lists reflect the new state.
         while isLoadingInventory || isLoadingFilesystems {
             try? await Task.sleep(for: .milliseconds(50))
         }
         await refreshInventory(force: true)
         await refreshFilesystems()
+        if let failure {
+            updateOperationDialog(id: dialogID, phase: .failed(message: failure))
+        } else if operationDialog?.id == dialogID {
+            updateOperationDialog(id: dialogID, phase: .succeeded)
+            scheduleOperationDialogDismiss(id: dialogID)
+        }
+    }
+
+    // MARK: - Operation dialog
+
+    /// The only way to change the dialog's phase. A dialog the user already
+    /// closed (`nil`) or a newer operation replaced is never resurrected by a
+    /// late tail from the previous one.
+    private func updateOperationDialog(id: UUID,
+                                       phase: DiskOperationDialog.Phase) {
+        guard var dialog = operationDialog, dialog.id == id else { return }
+        dialog.phase = phase
+        operationDialog = dialog
+    }
+
+    /// A successful operation confirms itself for a moment and closes; a
+    /// failure stays open until the user closes it.
+    private func scheduleOperationDialogDismiss(id: UUID) {
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self,
+                  self.operationDialog?.id == id,
+                  self.operationDialog?.phase == .succeeded else { return }
+            self.operationDialog = nil
+            self.operationDialogDismissTask = nil
+        }
+    }
+
+    func closeOperationDialog() {
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = nil
+        operationDialog = nil
     }
 
     private static func sameDevices(_ steps: [KBDiskOperationStep],

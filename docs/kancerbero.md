@@ -642,7 +642,9 @@ La build Debug ad-hoc puede mostrar la UI y el estado, pero no se espera que `re
   jerarquía y los metadatos APFS; DiskArbitration para nombres, puntos de montaje, UUIDs, modelo y
   cifrado; `getmntinfo` + `getattrlist(ATTR_VOL_*)` para capacidad y usado por volumen. El estado
   bloqueado de un volumen cifrado sale de las propiedades `Encrypted`/`Locked` del `IOMedia`.
-- Mount / Unmount / Eject usan DiskArbitration. Un volumen APFS cifrado y bloqueado abre un
+- Mount / Unmount / Eject usan DiskArbitration. Cada operación muestra una hoja modal
+  (`DiskOperationSheet`) con el progreso y el resultado en el mismo sitio: el éxito se cierra
+  solo a los 1,5 s y el fallo queda hasta **Close**. Un volumen APFS cifrado y bloqueado abre un
   diálogo de contraseña (`VolumeUnlockSheet`) con opción de guardarla en el llavero; el
   desbloqueo ejecuta `diskutil apfs unlockVolume -stdinpassphrase` primero en la app y, si faltan
   privilegios, en el daemon root.

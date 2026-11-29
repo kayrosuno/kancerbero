@@ -62,18 +62,6 @@ struct DiskView: View {
                 }
             }
 
-            if let progress = disk.operationProgress {
-                HStack { ProgressView().controlSize(.small); Text(progress).font(.caption) }
-            }
-            if let error = disk.operationError {
-                HStack(alignment: .top) {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange).textSelection(.enabled)
-                    Spacer()
-                    Button("Dismiss") { disk.operationError = nil }
-                }
-            }
-
             Group {
                 switch tab {
                 case .volumes:
@@ -114,6 +102,11 @@ struct DiskView: View {
         }
         .sheet(item: $disk.unlockRequest) { request in
             VolumeUnlockSheet(request: request)
+                .environment(disk)
+        }
+        .sheet(item: $disk.operationDialog) { _ in
+            // Reads the live dialog so progress and outcome share one sheet.
+            DiskOperationSheet()
                 .environment(disk)
         }
     }

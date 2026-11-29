@@ -2188,8 +2188,12 @@ remain manual checks; they were not exercised against user devices.
 
 UI checks: open menus on a different row from the selection; verify Filesystems
 multi-row menus disable every operation; verify only one operation runs at a
-time, progress/error text identifies the action and target, both inventories
-refresh, vanished selections clear, and filtering/sorting survive refresh.
+time and that `DiskOperationSheet` names the action and target while running,
+shows a check that closes itself after ~1.5 s on success, and keeps a selectable
+failure message until **Close** (no inline strip is left in `DiskView`). Both
+inventories must refresh, vanished selections clear, and filtering/sorting
+survive refresh. Also check that leaving the section during an operation and
+coming back never re-presents an expired success dialog.
 
 Automated UI inspection could not complete: the native app controller timed out
 opening the Debug application. The menu interaction checks above remain manual.

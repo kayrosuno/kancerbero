@@ -14,7 +14,9 @@ struct DiskItemContextMenu: View {
     private var mountPoint: String? { item.mountPoint }
 
     var body: some View {
-        DiskOperationMenu(target: .disk(item.id, identity: .init(item)), name: item.name)
+        DiskOperationMenu(
+            target: .disk(item.id, identity: .init(item)),
+            name: item.name.isEmpty ? item.deviceIdentifier : item.name)
         Divider()
 
         Button("Reveal") {

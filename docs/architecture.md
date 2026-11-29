@@ -197,7 +197,11 @@
   (maximizar y cerrar) y el gráfico, que mantiene el bloque Capacity/Free/Used del elemento
   seleccionado; el flag `--volumes-focus` permite filtrar la lista para capturas. Mount sobre un volumen APFS cifrado y bloqueado abre
   `VolumeUnlockSheet` (contraseña y «Remember this password in my keychain») en vez de montar, y
-  `--unlock-item <device>` abre la hoja para capturas.
+  `--unlock-item <device>` abre la hoja para capturas. Mount, Unmount y Eject muestran una hoja
+  modal (`DiskOperationSheet`) que reúne progreso y resultado en el mismo sitio, sea cual sea la
+  superficie o pestaña desde la que se lancen: mientras corre, spinner y el paso actual; al
+  terminar bien, un check se cierra solo a los 1,5 s; si falla, el mensaje seleccionable espera a
+  **Close**. Esta hoja sustituye la antigua franja inline de `DiskView`.
 - `DaemonsView`: inventario launchd deduplicado por label (`DaemonDeduplicator`). Las tarjetas
   **Agents** y **Daemons** alternan el tipo dentro del conjunto, y **Running / Stopped / Disabled /
   Not loaded** alternan ese estado, con la misma semántica: se muestran las filas de los valores
