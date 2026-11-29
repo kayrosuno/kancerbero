@@ -295,6 +295,8 @@ El detalle de binarios, permisos, instalación y librerías está en
   y mueve la app y los elementos marcados a la papelera. Si el borrado falla, una hoja grande
   lista todas las rutas no eliminadas con su error y código, permite seleccionar el texto y
   ofrece **Copy Report** para llevarlo a otra aplicación; el éxito se avisa con un alert breve.
+  Al confirmar el borrado suena una vez el efecto de papelera de Finder, que sigue el ajuste
+  «Play user interface sound effects» del sistema.
   La sección tiene dos sub-pestañas: **Applications** (lo anterior) y **Homebrew**. Homebrew ejecuta
   `brew info --installed --json=v2` y muestra un filtro dentro de un contenedor con el mismo material
   que las tablas, con el buscador y el checkbox **Outdated**, que filtra ambas tablas y se combina

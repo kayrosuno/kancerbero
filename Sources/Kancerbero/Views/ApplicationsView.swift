@@ -326,6 +326,9 @@ struct ApplicationsView: View {
     }
 
     private func performTrash() async {
+        // The Finder convention: the trash sound belongs to the confirmation,
+        // not to the outcome, so it plays once even if the move fails later.
+        SystemSoundPlayer.playMoveToTrash()
         let bundle = model.selectedBundle
         let appNeedsDaemon = bundle.map {
             !$0.isProtected && !FileManager.default.isWritableFile(atPath: $0.path)

@@ -2016,7 +2016,9 @@ $K --screenshot /tmp/kb-apps-none.png --section applications \
   el borrado pide el autodespido (`daemonAction` stop), espera la reconexión y continúa; el PID
   del daemon debe cambiar y `log show` debe mostrar el nuevo handshake.
 - Mover a la papelera una app de prueba en `~/Applications` con un plist y una carpeta en
-  `~/Library`: todo debe acabar en `~/.Trash` y la lista refrescarse.
+  `~/Library`: todo debe acabar en `~/.Trash` y la lista refrescarse. Al confirmar debe oírse una
+  sola vez el crujido de Finder; abrir la hoja o cancelar no suena, un fallo posterior no lo
+  repite, y con «Play user interface sound effects» desactivado el borrado es silencioso.
 - Rutas privilegiadas (`/Library/Application Support/...`, apps de `/Applications` propiedad de
   root): requieren el daemon instalado y actualizado; comprobar que acaban en el `~/.Trash` del
   usuario con `stat -f "%Su %Sg %Sp"` y revisar

@@ -313,7 +313,9 @@
   mensaje y código y `TrashFailureSheet` las muestra en una hoja de 760×580 con texto
   monoespaciado seleccionable, guía de FDA y **Copy Report**; el éxito y el fallo del helper usan
   el alert «Removal finished». La hoja se presenta con `pendingOutcome` una vez cerrada la
-  confirmación.
+  confirmación. Al confirmar se reproduce el crujido de Finder (`finder/move to trash.aif`) con
+  `SystemSoundPlayer` (AudioToolbox); como todo UI sound, respeta «Play user interface sound
+  effects» y el volumen de efectos, sin preferencia propia.
 - `ApplicationsTab`/`HomebrewModel`/`HomebrewRunner`: la sub-pestaña **Homebrew** ejecuta el brew
   detectado en `/opt/homebrew/bin/brew` o `/usr/local/bin/brew` con `info --installed --json=v2`
   —el mismo método que Homebrew.app, cuya cadena aparece en REA en su binario v0.6.0— y decodifica
