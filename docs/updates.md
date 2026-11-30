@@ -233,7 +233,8 @@ KANCERBERO_MARKETING_VERSION = 0.2.2611160955   # <prefijo>.<build>
 KANCERBERO_BUILD_VERSION = 2611160955           # YYMMDDHHMM UTC, creciente
 ```
 
-`Config/Version.xcconfig` guarda el prefijo (`0.2`, cambiable con `scripts/set-version.sh`) y los
+`Config/Version.xcconfig` guarda el prefijo (`0.2`, cambiable con `scripts/set-version.sh`, que
+también puede fijar los prefijos de filtro y daemon con `<app> [filtro] [daemon]`) y los
 fallbacks, e incluye el fichero generado. `KBVersion.current`/`KBVersion.build` salen de
 `kb_version()`/`kb_build_version()`; el `Info.plist` de la app usa los mismos build settings. La
 build de la app es la clave de Sparkle y del appcast; **el último componente de la versión es
@@ -260,6 +261,9 @@ KANCERBERO_FILTER_MARKETING_VERSION = 0.2.2611160954
   crear un bucle). Si el hash cambia, fija el build al timestamp y reescribe la versión literal
   `prefijo.build`; si no, conserva build y versión.
 - El marketing se escribe literal para que los scripts de release lo lean con `awk`.
+- Los prefijos de filtro y daemon se fijan con `scripts/set-version.sh <app> [filtro] [daemon]`;
+  cambiar un prefijo no modifica el build del componente (solo lo hace el hash de sus
+  fuentes/configuración).
 - El fichero está versionado: un cambio de componente lo deja modificado; hay que commitearlo
   (el release lo exige).
 - El daemon recibe sus macros `KANCERBERO_DAEMON_*` y reporta `daemonVersion`/`daemonBuild` en el
@@ -300,16 +304,20 @@ embebidos), y la relanza.
   (launchctl mata el job); `KeepAlive.SuccessfulExit=false` hace que launchd lo relance desde el
   bundle nuevo. Si el stop falla, cae a `repairDaemonService()` y muestra el estado en **System
   status**. Una build de la app que no cambia el daemon no lo reinicia.
-- **Identidad del servicio**: desde esta versión el daemon usa
-  `uno.kayros.kancerbero.daemon.service` (antes `.v2`). En la primera ejecución tras actualizar, la
-  app desregistra una vez el servicio antiguo con el plist legado incrustado; como la identidad
-  cambia, macOS pide aprobar de nuevo el background item en Login Items. El plist legado y su
-  código de limpieza se retiran tras un ciclo de release.
+- **Identidad del servicio**: el daemon usa `uno.kayros.kancerbero.daemon.service` y el plist
+  `uno.kayros.kancerbero.daemon.service.plist`. El binario vive en `Contents/MacOS` y el plist en
+  `Contents/Library/LaunchDaemons`. Si el layout cambia, la app re-registra una vez tras actualizar
+  y macOS puede pedir aprobar de nuevo el background item en Login Items.
 - **System extension**: el `CFBundleVersion` del filtro solo cambia cuando cambia el componente.
   Al arrancar, `FilterModel.start()` llama `ensureInstalled()` si el filtro está habilitado;
   sysextd recibe una activation request `.replace` y staged la versión nueva. Si macOS responde
   `willCompleteAfterReboot`, Ajustes → Updates muestra “The network filter update completes after a
   restart”. Una build de la app que no cambia el filtro no lo reemplaza.
+  La 0.3 añade el provider DNS al mismo bundle: si el DNS proxy está activo, la card/pestaña DNS
+  muestra *Not running / Update extension* hasta que sysextd reemplaza la copia antigua. Al
+  desinstalar, `FilterModel` desactiva y elimina antes la configuración de `NEDNSProxyManager`.
+  Si el reemplazo queda pendiente de reinicio, el DNS sigue funcionando con la build anterior
+  (que no captura) hasta reiniciar.
 - **FDA/TCC**: el reemplazo es in-place, con el mismo bundle id, ruta y team Developer ID
   (`AK37TK8X2Y`). La concesión de Full Disk Access se conserva; verificar tras la actualización.
 

@@ -245,7 +245,7 @@ struct FilterRulesView: View {
         .help("Policy: \(rule.policy.title) — \(rule.policy.detail)")
         .accessibilityLabel("Policy for \(rule.displayName)")
         .accessibilityValue(rule.policy.title)
-        .popover(isPresented: Binding(
+        .delayedPopover(isPresented: Binding(
             get: { policyEditorRuleID == rule.id },
             set: { if !$0 { policyEditorRuleID = nil } }
         ), arrowEdge: .bottom) {

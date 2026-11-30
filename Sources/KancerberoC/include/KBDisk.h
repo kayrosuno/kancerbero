@@ -71,6 +71,7 @@ typedef struct {
     uint8_t  is_ejectable;
     uint8_t  is_internal;
     uint8_t  is_encrypted;
+    uint8_t  is_locked;           /* APFS volume locked (IOMedia "Locked") */
     uint8_t  is_mounted;
     uint8_t  is_apfs_container;
     uint8_t  is_apfs_volume;

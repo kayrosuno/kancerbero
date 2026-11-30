@@ -91,6 +91,25 @@ public struct KBDiskOperationPolicy: Sendable {
         return ids.contains(item.id) || item.children.contains { protected($0) }
     }
 
+    /// Whether `id` or any of its IORegistry ancestors is protected. Unknown
+    /// identifiers fail closed.
+    public func isProtected(_ id: String) -> Bool {
+        let all = inventory.allItems
+        guard var current = all.first(where: { $0.id == id }) else { return true }
+        let ids = protectedIDs
+        var hops = 0
+        while hops < 64 {
+            if ids.contains(current.id) { return true }
+            guard let parentID = current.parentID,
+                  let parent = all.first(where: { $0.id == parentID }) else {
+                return false
+            }
+            current = parent
+            hops += 1
+        }
+        return true
+    }
+
     public func steps(for action: KBDiskAction, target: KBDiskOperationTarget) -> [KBDiskOperationStep]? {
         let item: KBDiskItem
         switch target {

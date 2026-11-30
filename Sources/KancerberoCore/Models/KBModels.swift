@@ -423,10 +423,12 @@ public struct KBCapabilities: Codable, Sendable {
     public var trash: Bool?
     /// The daemon handles the `processSignal` request. Nil on older daemons.
     public var kill: Bool?
+    /// The daemon handles the `unlockVolume` request. Nil on older daemons.
+    public var unlock: Bool?
 
     public init(nstat: Bool = false, root: Bool = false, statisticsPrivcheck: Int = 0,
                 libprocAllUsers: Bool = false, interfaceSplits: Bool = false,
-                trash: Bool? = nil, kill: Bool? = nil) {
+                trash: Bool? = nil, kill: Bool? = nil, unlock: Bool? = nil) {
         self.nstat = nstat
         self.root = root
         self.statisticsPrivcheck = statisticsPrivcheck
@@ -434,6 +436,7 @@ public struct KBCapabilities: Codable, Sendable {
         self.interfaceSplits = interfaceSplits
         self.trash = trash
         self.kill = kill
+        self.unlock = unlock
     }
 }
 

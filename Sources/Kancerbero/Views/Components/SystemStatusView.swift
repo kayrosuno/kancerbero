@@ -15,6 +15,7 @@ struct SystemStatusView: View {
     @Environment(AppModel.self) private var model
     @Environment(FilterModel.self) private var filter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var showRepairConfirmation = false
@@ -62,21 +63,10 @@ struct SystemStatusView: View {
 #if !APP_STORE
             model.refreshFullDiskAccess(force: true)
 #endif
-            // Do not recompute over a transient state: refresh() would erase
-            // the activation error or the approval instruction.
-            switch filter.controller.state {
-            case .activating, .requiresApproval, .failed:
-                break
-            default:
-                Task {
-                    await filter.controller.refresh()
-                    // NEFilterManager.isEnabled only proves a saved
-                    // configuration. Probe the extension so a stale "Enabled"
-                    // cannot paint the checklist green.
-                    if filter.controller.state.isEnabled && !filter.isConnected {
-                        await filter.connect()
-                    }
-                }
+            // Refresh without erasing a pending approval or activation error;
+            // the controller preserves those transient states.
+            Task {
+                await filter.refreshActivationState()
             }
         }
         .onReceive(NotificationCenter.default.publisher(
@@ -84,6 +74,10 @@ struct SystemStatusView: View {
 #if !APP_STORE
             model.refreshFullDiskAccess()
 #endif
+            model.refreshServiceStatus()
+            Task {
+                await filter.refreshActivationState(recheckPending: true)
+            }
         }
         .sheet(item: $guide) { guide in
             ActivationGuideView(guide: guide)
@@ -164,7 +158,21 @@ struct SystemStatusView: View {
 #if !APP_STORE
                     model.refreshFullDiskAccess(force: true)
 #endif
+                    Task {
+                        await filter.refreshActivationState(recheckPending: true)
+                    }
                 }
+
+#if !APP_STORE
+                railAction("Setup guide…") {
+                    SetupLaunch.pendingOrigin = .manual
+                    openWindow(id: SetupWindow.id)
+                }
+
+                railAction("Open logs folder") {
+                    KBLog.revealInFinder()
+                }
+#endif
 
                 railAction("Reveal app in Finder") {
                     model.revealAppInFinder()
@@ -356,6 +364,15 @@ struct SystemStatusView: View {
                 level: .warning,
                 title: "Approval required",
                 message: "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background.")
+        }
+        if model.serviceNeedsApproval {
+            return OverallState(
+                level: .error,
+                title: "Background item disabled",
+                message: model.serviceError
+                    ?? "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.",
+                actionTitle: "Open Login Items",
+                action: { model.openLoginItemsSettings() })
         }
         if model.serviceStatus == .enabled && model.isConnectingToDaemon {
             return OverallState(
@@ -793,11 +810,19 @@ struct SystemStatusView: View {
             action = { guide = .backgroundService }
             actionDisabled = model.serviceActionInFlight
         case .notRegistered:
-            level = .warning
-            value = "Not registered"
-            detail = "Enable it to collect other users and control system services."
-            actionTitle = "How to activate…"
-            action = { guide = .backgroundService }
+            if model.serviceNeedsApproval {
+                level = .error
+                value = "Disabled"
+                detail = "macOS has disabled the background item. Enable Kancerbero in Login Items and try again."
+                actionTitle = "Open Login Items"
+                action = { model.openLoginItemsSettings() }
+            } else {
+                level = .warning
+                value = "Not registered"
+                detail = "Enable it to collect other users and control system services."
+                actionTitle = "How to activate…"
+                action = { guide = .backgroundService }
+            }
             actionDisabled = model.serviceActionInFlight
         case .notFound:
             level = .error
@@ -1079,10 +1104,20 @@ struct SystemStatusView: View {
         } else {
             switch model.serviceStatus {
             case .notRegistered:
-                railAction("Enable background service", prominent: true) {
-                    Task { await model.registerDaemonService() }
+                if model.serviceNeedsApproval {
+                    railAction("Open Login Items", prominent: true) {
+                        model.openLoginItemsSettings()
+                    }
+                    .disabled(model.serviceActionInFlight)
+                } else {
+                    railAction("Enable background service", prominent: true) {
+                        Task { await model.registerDaemonService() }
+                    }
+                    .disabled(model.serviceActionInFlight || !model.canManageDaemonService)
+                    .help(model.canManageDaemonService
+                          ? "Register the background helper with macOS."
+                          : "The background daemon can only be registered from the installed app in /Applications.")
                 }
-                .disabled(model.serviceActionInFlight)
             case .requiresApproval:
                 railAction("Open Login Items", prominent: true) {
                     model.openLoginItemsSettings()
@@ -1130,7 +1165,9 @@ struct SystemStatusView: View {
     }
 
     private var canRepair: Bool {
-        !model.serviceActionInFlight
+        model.canManageDaemonService
+            && !model.serviceNeedsApproval
+            && !model.serviceActionInFlight
             && !model.isConnectingToDaemon
             && model.daemonHelperPresent
             && model.daemonPlistPresent

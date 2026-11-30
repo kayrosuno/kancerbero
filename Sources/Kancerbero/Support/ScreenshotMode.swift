@@ -62,8 +62,10 @@ enum ScreenshotMode {
         NSApp.activate(ignoringOtherApps: true)
 
         // `--show-status` opens the System status window; capture that one
-        // instead of the main window when both flags are present.
-        let wantsStatus = arguments.contains("--show-status")
+        // instead of the main window when both flags are present. The setup
+        // assistant wins over System status when both are requested.
+        let wantsSetup = arguments.contains("--show-setup")
+        let wantsStatus = !wantsSetup && arguments.contains("--show-status")
         let wantsAbout = arguments.contains("--show-about")
         if wantsAbout {
             AboutPanel.present()
@@ -75,6 +77,7 @@ enum ScreenshotMode {
                 $0.isVisible
                     && ($0.contentView?.bounds.width ?? 0) > 100
                     && (!wantsStatus || $0.title == "System status")
+                    && (!wantsSetup || $0.title == "Set up Kancerbero")
                     // The standard About panel has no window title.
                     && (!wantsAbout || $0.title.isEmpty)
             }
@@ -90,6 +93,9 @@ enum ScreenshotMode {
         window.makeKeyAndOrderFront(nil)
         if let size = Self.screenshotSize(arguments) {
             window.setContentSize(size)
+            window.center()
+        } else if wantsSetup {
+            window.setContentSize(NSSize(width: 900, height: 660))
             window.center()
         } else if wantsStatus {
             // Wide enough for the logo rail and the three status columns.

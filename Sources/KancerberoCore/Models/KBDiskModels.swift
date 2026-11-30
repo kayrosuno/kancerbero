@@ -281,6 +281,9 @@ public struct KBDiskItem: Sendable, Identifiable {
     public let isRemovable: Bool?
     public let isWritable: Bool?
     public let isEncrypted: Bool?
+    /// APFS volume locked (encrypted and not unlocked). Nil when the media
+    /// does not report it, which is the case for non-APFS filesystems.
+    public let isLocked: Bool?
     public let deviceModel: String?
     public let deviceProtocol: String?
     public let busName: String?
@@ -305,6 +308,7 @@ public struct KBDiskItem: Sendable, Identifiable {
                 isRemovable: Bool?,
                 isWritable: Bool?,
                 isEncrypted: Bool?,
+                isLocked: Bool?,
                 deviceModel: String?,
                 deviceProtocol: String?,
                 busName: String?,
@@ -328,6 +332,7 @@ public struct KBDiskItem: Sendable, Identifiable {
         self.isRemovable = isRemovable
         self.isWritable = isWritable
         self.isEncrypted = isEncrypted
+        self.isLocked = isLocked
         self.deviceModel = deviceModel
         self.deviceProtocol = deviceProtocol
         self.busName = busName
@@ -347,6 +352,26 @@ public struct KBDiskItem: Sendable, Identifiable {
     public var volumeUsedFraction: Double? {
         guard sizeBytes > 0, let used = spaceUsage.usedBytes else { return nil }
         return min(1, Double(used) / Double(sizeBytes))
+    }
+
+    /// Encrypted APFS volume that is currently locked, so it needs a
+    /// passphrase before it can be mounted.
+    public var isLockedEncryptedVolume: Bool {
+        kind == .apfsVolume && isLocked == true && isEncrypted != false
+    }
+
+    /// Stable Keychain account for the volume's passphrase. The APFS volume
+    /// UUID survives reboots and reinserting the media; the media UUID is the
+    /// fallback when the volume UUID is unavailable.
+    public var passphraseAccount: String? {
+        volumeUUID ?? mediaUUID
+    }
+
+    /// APFS container whose free space can be claimed by more than one
+    /// volume, so it is shown as shared.
+    public var hasSharedFreeSpace: Bool {
+        kind == .apfsContainer
+            && children.filter { $0.kind == .apfsVolume }.count > 1
     }
 }
 

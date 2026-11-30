@@ -44,11 +44,8 @@ struct NetworkingView: View {
                                                  : ProcessProtocolCategory.all
         let processSockets = tab == .processes ? ui.networking.processSocketTypes
                                                : ProcessSocketType.all
-        let ipOnly = NetworkingProtocolFilter(ipVersions: ui.networking.ipVersions)
-        let protocolCounts = Dictionary(
-            grouping: model.sources.filter(ipOnly.matches),
-            by: \.protocolBucket
-        ).mapValues(\.count)
+        let protocolCounts = protocolCounts(focus: ui.networking.focus,
+                                            ipVersions: ui.networking.ipVersions)
 
         let matchingInterfaces = model.filteredInterfaces(ui.networking.focus,
                                                           search: interfaceSearch)
@@ -132,6 +129,18 @@ struct NetworkingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    /// TCP/UDP come from NStat and UNIX from the libproc socket inventory.
+    /// Connections and Active scope UNIX to the same processes as the table.
+    private func protocolCounts(focus: NetworkingFocus?,
+                                ipVersions: Set<NetworkingIPVersion>) -> [KBConnectionProtocol: Int] {
+        let filtered = model.filteredSources(
+            focus,
+            matching: NetworkingProtocolFilter(ipVersions: ipVersions))
+        var counts = Dictionary(grouping: filtered, by: \.protocolBucket).mapValues(\.count)
+        counts[.unix] = model.unixSocketCount(for: focus)
+        return counts
+    }
+
     private func contextLabel(interfaces: [KBInterfaceInfo],
                               sources: [KBNStatSource],
                               processes: [ProcessInventoryRow]) -> String {
@@ -163,6 +172,12 @@ struct NetworkingView: View {
             return active
                 ? "\(processes.count) of \(total) networked processes"
                 : "\(total) networked processes"
+        case .dns:
+            let total = filterModel.dnsQueries.count
+            let shown = filterModel.filteredDNSQueries(search: ui.dns.search).count
+            return shown != total
+                ? "\(shown) of \(total) queries"
+                : "\(total) queries · \(filterModel.dnsUniqueDomains) domains"
         case .filter:
             return "\(filterModel.flows.count) observed flows · \(filterModel.watchedCount) watched"
         }
@@ -189,6 +204,8 @@ struct NetworkingView: View {
                     ConnectionsView(rows: sources, context: context)
                 case .processes:
                     ProcessesView(rows: processes, context: context)
+                case .dns:
+                    DNSView()
                 case .filter:
                     FilterView()
                 }

@@ -102,6 +102,8 @@ struct FilterView: View {
                 .frame(width: 200)
                 .help("Filter by process, path or endpoint")
 
+            rulesSummary
+
             Spacer()
 
             if filter.controller.isEnabled {
@@ -126,6 +128,63 @@ struct FilterView: View {
 
             FilterPowerButton()
         }
+    }
+
+    /// Compact per-process rule summary shown next to the flows filter. The
+    /// counts come from the configured rules regardless of the filter state.
+    private var rulesSummary: some View {
+        let counts = Dictionary(grouping: filter.rules, by: \.policy)
+            .mapValues(\.count)
+        let total = filter.rules.count
+        return HStack(spacing: 8) {
+            if total == 0 {
+                Text("No rules")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            } else {
+                Text("\(total) rules")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                policyMetric(.allow, count: counts[.allow] ?? 0)
+                policyMetric(.deny, count: counts[.deny] ?? 0)
+                policyMetric(.ask, count: counts[.ask] ?? 0)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(rulesSummaryLabel(total: total, counts: counts))
+        .help("Per-process filter rules. Use Filter Rules… to edit them.")
+    }
+
+    private func policyMetric(_ policy: FilterPolicy, count: Int) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(policyTint(policy))
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text("\(policy.title) \(count)")
+                .font(.system(size: 9.5))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+
+    private func policyTint(_ policy: FilterPolicy) -> Color {
+        switch policy {
+        case .ask: return .orange
+        case .allow: return .green
+        case .deny: return .red
+        }
+    }
+
+    private func rulesSummaryLabel(total: Int, counts: [FilterPolicy: Int]) -> String {
+        guard total > 0 else { return "No filter rules" }
+        return "Filter rules: \(total), "
+            + "\(counts[.allow] ?? 0) allow, "
+            + "\(counts[.deny] ?? 0) deny, "
+            + "\(counts[.ask] ?? 0) ask"
     }
 
     /// Always visible: it also renders in the unsupported/disabled states so

@@ -4,25 +4,33 @@
 
 - La app no está sandboxeada y usa APIs privadas; no es apta para App Store.
 - El daemon se registra con `SMAppService` y corre como root; no hay modos legacy de instalación
-  ni helpers instalados con `sudo`. El plist legado `.v2` que se incrusta temporalmente es inerte:
-  no se registra y solo permite desregistrar el servicio anterior durante la migración.
-- El daemon solo expone lectura de inventario (procesos, sockets, ficheros, contadores y
-  CPU/memoria). No lee contenido de ficheros, no ejecuta comandos y no escribe en disco.
+  ni helpers instalados con `sudo`.
+- El daemon expone lectura de inventario (procesos, sockets, ficheros, contadores y
+  CPU/memoria) y un conjunto cerrado de operaciones privilegiadas. No lee contenido de ficheros.
+  Solo ejecuta una allowlist fija de binarios del sistema, sin shell y con argumentos validados:
+  `/bin/launchctl` (acciones de servicios del dominio `system`), `/usr/sbin/diskutil` (únicamente
+  `apfs unlockVolume`, ver «Desbloquear volumen APFS») y las operaciones de `launchctl bootout`
+  del desinstalador. Nunca acepta un ejecutable ni argumentos arbitrarios del cliente.
 
 ## Pestaña Disk
 
 - El inventario usa IOKit (`IOMedia`, `AppleAPFSMedia`, `AppleAPFSVolume`), DiskArbitration
   (`DADiskCreateFromIOMedia`/`DADiskCopyDescription`), `getmntinfo` y
-  `getattrlist(ATTR_VOL_*)`. Son APIs públicas y de solo lectura.
-- La app **no** ejecuta `diskutil` ni ningún otro proceso para Disk. La información detallada se
-  obtiene directamente del sistema.
+  `getattrlist(ATTR_VOL_*)`. Son APIs públicas y de solo lectura. El estado de cifrado y bloqueo
+  de un volumen APFS se lee de las propiedades `Encrypted` y `Locked` del `IOMedia`, porque
+  DiskArbitration no siempre las expone en un volumen bloqueado.
+- La app **no** ejecuta `diskutil` para el inventario ni para el análisis. La única excepción es
+  el desbloqueo de un volumen cifrado, que se intenta primero en el proceso de la app y, solo si
+  el sistema responde que faltan privilegios, se reintenta en el daemon root (ver «Desbloquear
+  volumen APFS»).
 - El escáner usa `open(O_RDONLY|O_DIRECTORY)` + `getattrlistbulk` por directorio. Solo lee
   metadatos (nombre, tipo, tamaños); nunca abre ni lee el contenido de los ficheros.
-- No hay acciones destructivas: no se borra, mueve, monta, desmonta ni reparticiona. Las únicas
-  acciones son revelar en Finder, copiar identificadores y lanzar el analizador.
-- Los errores de permisos se registran como rutas denegadas y se muestran en la UI; no se eleva
-  privilegios ni se recurre al daemon root.
-- El daemon y su superficie XPC no cambian.
+- No hay acciones destructivas: no se borra, mueve ni reparticiona. Las únicas acciones son
+  revelar en Finder, copiar identificadores, lanzar el analizador, montar/desmontar/expulsar y
+  desbloquear un volumen cifrado con la contraseña que teclea el usuario.
+- Los errores de permisos se registran como rutas denegadas y se muestran en la UI; el análisis
+  no eleva privilegios ni recurre al daemon root.
+- La superficie XPC añade `unlockVolume` (ver «Desbloquear volumen APFS»); el resto no cambia.
 
 ## Pestaña CPU
 
@@ -139,6 +147,43 @@ Pendiente para producción:
   `os.Logger` pid, uid, `startTimeUS`, señal, si hubo autorización administrativa, el peer y el
   resultado; jamás el external form ni credenciales.
 
+## Desbloquear volumen APFS (unlockVolume)
+
+- **Dos rutas.** La app ejecuta primero `/usr/sbin/diskutil apfs unlockVolume <dev>
+  -stdinpassphrase -plist` en su propio proceso. Si el resultado es «faltan permisos» (o un error
+  no clasificado), reintenta por XPC en el daemon root (`unlockVolume`). Una contraseña incorrecta
+  o un volumen no cifrado es una respuesta definitiva y la contraseña no sale de la app.
+- **La contraseña solo viaja por stdin.** Nunca se pasa en `argv` (visible en `ps` y en informes
+  de fallos), en el entorno, ni se escribe en un fichero con nombre: el runner crea un fichero
+  temporal con `mkstemp`, lo desvincula con `unlink` antes de escribir y lo entrega como stdin del
+  hijo. Se evita un `Pipe` porque escribir en un tubo sin lector provoca `SIGPIPE`.
+- **Cliente autorizado.** `unlockVolume` exige la misma condición que `trashItems`/`processSignal`
+  (`canUnlock`): en Release, requisito de firma Developer ID + `SecCodeCheckValidity` por PID; en
+  Debug, la ruta dentro de `Kancerbero.app`. El daemon exige además `geteuid() == 0`.
+- **Dispositivo revalidado.** El daemon no confía en la descripción del cliente: vuelve a leer su
+  propio inventario y exige que el `deviceIdentifier` exista como volumen APFS bloqueado, que su
+  UUID coincida con el enviado y que su rol no sea de arranque (`system`, `data`, `preboot`,
+  `recovery`, `vm`, `hardware`, `update`, `xart`). El nombre BSD es el único valor del cliente que
+  llega a un proceso hijo, y solo como argumento de un ejecutable fijo.
+- **Límites.** Un desbloqueo en vuelo y 5 por minuto **en todo el proceso**, no por conexión: un
+  endpoint de contraseñas es un oráculo y abrir conexiones nuevas no debe multiplicar el cupo.
+  Timeout de 30 s en `diskutil` y 60 s en el cliente XPC.
+- **Sin prompt de administrador.** El usuario ya teclea la contraseña del volumen y el cliente se
+  autentica por firma de código. Un proceso comprometido con la firma de la app podría probar
+  contraseñas que hubiera capturado; el limitador global acota el daño y se documenta como
+  limitación aceptada.
+- **Keychain.** «Remember this password in my keychain» guarda un `kSecClassGenericPassword` en el
+  llavero de inicio de sesión del usuario (servicio `uno.kayros.kancerbero.volume-passphrase`,
+  cuenta = UUID del volumen APFS), accesible solo para la identidad de firma de la app. Solo se
+  escribe si el usuario lo marca y el desbloqueo ha funcionado.
+- **Borrado de memoria (best-effort).** Se limpian con `memset_s` el búfer del runner que se
+  escribe en stdin y la copia local del daemon. Swift `Data` comparte almacenamiento por
+  copy-on-write y el transporte XPC no expone sus búferes, así que el borrado no es una garantía;
+  se documenta así en lugar de afirmar un borrado total. El `String` del `SecureField` tampoco se
+  puede limpiar.
+- **Logs.** Solo se registran `deviceIdentifier`, UUID, `ok`, código y el peer. Jamás la
+  contraseña, su longitud ni su valor.
+
 ## Superficie de ataque
 
 - Los mensajes XPC se decodifican con `PropertyListDecoder` desde `Data`; un payload inválido
@@ -146,9 +191,12 @@ Pendiente para producción:
 - `pid` se valida > 0 antes de usarlo en libproc; no se pasa a ninguna shell.
 - Las únicas rutas de fichero que llegan del cliente son las de `trashItems` (revalidadas con
   `realpath` y `KBPathPolicy`) y el `expectedPath` opcional de `processSignal`, que solo se compara
-  con la ruta resuelta por el daemon. No se abre ni se ejecuta nada de lo que envía el cliente.
+  con la ruta resuelta por el daemon. `unlockVolume` añade un nombre BSD de volumen que se
+  revalida contra el inventario del daemon y solo se usa como argumento de `/usr/sbin/diskutil`.
+  No se abre ni se ejecuta nada de lo que envía el cliente.
 - Límites por operación: 32 MB de payload, 4 clientes, una operación en vuelo y 10/minuto para
-  señales y acciones launchd, 6/minuto para borrados. Ver «Terminar procesos (kill)».
+  señales y acciones launchd, 6/minuto para borrados y 5/minuto para desbloqueos. Ver
+  «Terminar procesos (kill)» y «Desbloquear volumen APFS».
 
 ## Filtro de red (system extension)
 
@@ -162,9 +210,9 @@ Pendiente para producción:
   recordadas por ruta de ejecutable, `pending` máximo 32 flujos pausados, snapshot de flujos
   acotado (2.000 activos + 200 en historial). Cada mensaje se decodifica con
   `PropertyListDecoder` desde `Data`; un payload inválido se descarta.
-- La extensión no lee contenido de paquetes: `NEFilterDataProvider` entrega metadatos de flujo y
-  contadores agregados. No hay captura de payloads y el tráfico excluido por Apple no se
-  contabiliza.
+- El filtro (`NEFilterDataProvider`) no lee contenido de paquetes: entrega metadatos de flujo y
+  contadores agregados. El tráfico excluido por Apple no se contabiliza. El provider DNS se
+  describe en la sección siguiente.
 - Datos persistidos por la extensión en su propio container: reglas y decisiones recordadas
   (ruta de ejecutable, destino opcional, allow/deny). Los flujos y el historial viven solo en
   memoria y se envían a la app por XPC.
@@ -178,6 +226,30 @@ Pendiente para producción:
 - Entitlements restringidos: `content-filter-provider-systemextension` en app y extensión,
   `system-extension.install` en la app. Requieren Developer ID + provisioning profiles
   embebidos; una build ad-hoc no puede activar el filtro y la UI lo indica.
+
+## DNS proxy (system extension)
+
+- El segundo provider es un `NEDNSProxyProvider` en el **mismo proceso** que el filtro. Recibe
+  únicamente flujos DNS en claro (UDP/TCP 53), los reenvía al resolver original con
+  `NWConnection` y observa las consultas y respuestas mientras pasan. DoH/DoT y mDNS no se ven.
+- Los nombres consultados son contenido del usuario: se guardan **solo en memoria** (máximo 500
+  registros), nunca en disco ni en `os_log` públicos. La app los muestra en la card/pestaña DNS y
+  desaparecen al cerrar la app; «Clear» vacía también el almacén de la extensión.
+- El reenvío es la operación crítica: se hace **antes** de parsear y no depende de que la app esté
+  conectada. Un paquete malformado, un parser que falle o una app cerrada no bloquean la
+  resolución. Sin resolver utilizable el flujo se cierra con un error visible; no se sintetizan
+  respuestas ni se redirige a terceros. La extensión **nunca filtra sus propias conexiones de
+  reenvío**: `handleNewFlow` las permite incluso con «Block all new connections» armado.
+- El parser (`DNSMessage.swift`) trata los paquetes como datos no confiables: límites de tamaño,
+  labels y nombre, punteros de compresión con detección de bucles, `rdlength` validado y buffers
+  acotados. La extensión corre como root, así que un fallo aquí sería crítico.
+- Atribución: el PID/ruta salen de `NEFlowMetaData.sourceAppAuditToken`. Las consultas del
+  resolvedor del sistema aparecen como `mDNSResponder`; no se resuelven nombres de upstream (evita
+  recursión y fugas).
+- Entitlements: `dns-proxy-systemextension`/`dns-proxy` en app y extensión y
+  `com.apple.security.network.client` en la extensión. Los perfiles deben habilitar DNS Proxy.
+  Solo puede haber un DNS proxy del sistema: activar el nuestro deshabilita el de otra app y
+  viceversa.
 
 ## Desinstalador (pestaña Applications)
 
@@ -235,6 +307,21 @@ Pendiente para producción:
 - No se consulta el daemon: FDA está ligada a la identidad de firma `uno.kayros.kancerbero`, que
   comparten app y helper, y TCC también se aplica a root. `hasFullDataAccess` (acceso root del
   daemon) y FDA son conceptos distintos; la UI los presenta por separado.
+
+## Logs y registro de instalación
+
+- `KBLog` escribe solo en `~/Library/Logs/Kancerbero/` (contenedor en la variante App Store):
+  `kancerbero.log` más `.1`/`.2` con rotación a ~1 MiB, directorio `0700` y ficheros `0600`. El
+  daemon y la system extension no escriben ficheros propios; siguen en `os.Logger`.
+- Contenido permitido: versión/build, macOS, rutas del bundle y de la extensión, estados de
+  registro/aprobación/conexión, pasos del onboarding y `domain`/`code`/descripción de errores.
+  **Nunca** endpoints, IPs, dominios DNS consultados, contenido de ficheros, rutas de usuario,
+  argumentos de procesos ni contraseñas de volumen (ni su longitud).
+- `~/Library/Application Support/Kancerbero/install-state.json` (directorio `0700`, fichero
+  `0600`) guarda el registro de instalación y el snapshot de permisos; ambos son locales y no se
+  envían a ningún servicio. Un fichero corrupto se conserva como `install-state.corrupt-<fecha>`.
+- Retención: como máximo ~3 MiB de logs y un JSON de pocos KB; el usuario puede borrarlos desde
+  Finder (`Reveal Logs in Finder`). No hay exportación automática.
 
 ## Actualizaciones (Sparkle 2)
 

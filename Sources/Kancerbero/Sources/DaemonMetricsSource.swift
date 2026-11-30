@@ -140,6 +140,18 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         return payload.result
     }
 
+    /// Privileged unlock fallback. The client timeout is longer than the
+    /// daemon's `diskutil` timeout so a slow unlock is not reported as a
+    /// generic XPC failure.
+    func unlockVolume(_ request: KBUnlockVolumeRequest) throws -> KBUnlockVolumeResult {
+        let message = try KBWireCodec.encode(
+            KBRequestMessage(kind: .unlockVolume, unlockRequest: request))
+        let data = try requestData(message, timeout: 60)
+        let payload = try KBWireCodec.decode(KBUnlockVolumeResponsePayload.self,
+                                             from: data)
+        return payload.result
+    }
+
     private func requestData(_ message: Data, timeout: TimeInterval = 5) throws -> Data {
         lock.lock()
         let remote = self.remote

@@ -102,6 +102,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     case interfaces
     case connections
     case processes
+    case dns
     case filter
 
     var id: String { rawValue }
@@ -111,6 +112,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case .interfaces: return "Interfaces"
         case .connections: return "Connections"
         case .processes: return "Processes"
+        case .dns: return "DNS"
         case .filter: return "Filter"
         }
     }
@@ -120,6 +122,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case .interfaces: return "network"
         case .connections: return "point.3.connected.trianglepath.dotted"
         case .processes: return "list.bullet"
+        case .dns: return "globe"
         case .filter: return "shield.lefthalf.filled"
         }
     }
@@ -129,6 +132,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case .interfaces: return Color(red: 0.16, green: 0.62, blue: 0.94)
         case .connections: return Color(red: 0.20, green: 0.70, blue: 0.62)
         case .processes: return Color(red: 0.55, green: 0.45, blue: 0.92)
+        case .dns: return Color(red: 0.20, green: 0.62, blue: 0.72)
         case .filter: return Color(red: 0.86, green: 0.42, blue: 0.20)
         }
     }
@@ -146,6 +150,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case "1": return .connections
         case "2": return .processes
         case "3": return .filter
+        case "4": return .dns
         default: return nil
         }
     }
@@ -199,6 +204,49 @@ enum DiskTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case "1": return .filesystems
         case "2": return .analyzer
         case "3": return .io
+        default: return nil
+        }
+    }
+}
+
+enum ApplicationsTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
+    case inventory
+    case homebrew
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .inventory: return "Applications"
+        case .homebrew: return "Homebrew"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .inventory: return "square.grid.2x2"
+        case .homebrew: return "shippingbox"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .inventory: return Color(red: 0.20, green: 0.70, blue: 0.62)
+        case .homebrew: return Color(red: 0.94, green: 0.56, blue: 0.18)
+        }
+    }
+
+    static func fromCommandLine() -> ApplicationsTab? {
+        let arguments = CommandLine.arguments
+        guard let flag = arguments.firstIndex(of: "--applications-tab"),
+              flag + 1 < arguments.count else {
+            return nil
+        }
+        let value = arguments[flag + 1].lowercased()
+        if let tab = ApplicationsTab(rawValue: value) { return tab }
+        switch value {
+        case "0": return .inventory
+        case "1": return .homebrew
         default: return nil
         }
     }

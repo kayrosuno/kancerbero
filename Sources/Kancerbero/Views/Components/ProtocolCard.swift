@@ -42,27 +42,12 @@ struct ProtocolCard: View {
         .padding(7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: Self.cardHeight)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [KBTheme.netDownloadTint.opacity(0.28),
-                                 KBTheme.netUploadTint.opacity(0.28)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .cardHighlight(KBTheme.netDownloadTint, secondary: KBTheme.netUploadTint)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
-        .help("Connection breakdown by protocol from NStat. " +
-              "The Processes table also shows UNIX/RAW sockets from libproc.")
+        .hoverHelpPopover("TCP/UDP connections from NStat, plus UNIX sockets from "
+                          + "libproc. Connections and Active focus also scope the "
+                          + "UNIX count to the matching processes.")
     }
 
     private var header: some View {

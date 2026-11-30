@@ -86,6 +86,7 @@ public struct KBRequestMessage: Codable, Sendable {
         case daemonAction
         case trashItems
         case processSignal
+        case unlockVolume
     }
 
     public var kind: Kind
@@ -93,16 +94,19 @@ public struct KBRequestMessage: Codable, Sendable {
     public var daemonRequest: KBDaemonActionRequest?
     public var trashRequest: KBTrashRequest?
     public var signalRequest: KBProcessSignalRequest?
+    public var unlockRequest: KBUnlockVolumeRequest?
 
     public init(kind: Kind, pid: Int32? = nil,
                 daemonRequest: KBDaemonActionRequest? = nil,
                 trashRequest: KBTrashRequest? = nil,
-                signalRequest: KBProcessSignalRequest? = nil) {
+                signalRequest: KBProcessSignalRequest? = nil,
+                unlockRequest: KBUnlockVolumeRequest? = nil) {
         self.kind = kind
         self.pid = pid
         self.daemonRequest = daemonRequest
         self.trashRequest = trashRequest
         self.signalRequest = signalRequest
+        self.unlockRequest = unlockRequest
     }
 }
 
@@ -150,6 +154,49 @@ public struct KBProcessSignalResponsePayload: Codable, Sendable {
     public var result: KBProcessSignalResult
 
     public init(result: KBProcessSignalResult) {
+        self.result = result
+    }
+}
+
+/// Privileged retry for unlocking an encrypted APFS volume. The app only
+/// sends this after the in-process attempt failed for lack of privileges.
+public struct KBUnlockVolumeRequest: Codable, Sendable {
+    /// Volume BSD name only (`disk4s2`), never a path or a shell fragment.
+    public var deviceIdentifier: String
+    /// APFS volume UUID; the daemon compares it with its own inventory.
+    public var volumeUUID: String?
+    /// UTF-8 passphrase. Never logged and never placed in argv.
+    public var passphrase: Data
+
+    public init(deviceIdentifier: String, volumeUUID: String? = nil,
+                passphrase: Data) {
+        self.deviceIdentifier = deviceIdentifier
+        self.volumeUUID = volumeUUID
+        self.passphrase = passphrase
+    }
+}
+
+public struct KBUnlockVolumeResult: Codable, Sendable {
+    public var ok: Bool
+    public var code: String?
+    public var message: String?
+    public var deviceIdentifier: String
+    public var volumeUUID: String?
+
+    public init(ok: Bool, code: String? = nil, message: String? = nil,
+                deviceIdentifier: String, volumeUUID: String? = nil) {
+        self.ok = ok
+        self.code = code
+        self.message = message
+        self.deviceIdentifier = deviceIdentifier
+        self.volumeUUID = volumeUUID
+    }
+}
+
+public struct KBUnlockVolumeResponsePayload: Codable, Sendable {
+    public var result: KBUnlockVolumeResult
+
+    public init(result: KBUnlockVolumeResult) {
         self.result = result
     }
 }

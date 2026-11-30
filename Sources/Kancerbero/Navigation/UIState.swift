@@ -16,6 +16,8 @@ final class UIState {
     var memory = MemoryUIState()
     var energy = EnergyUIState()
     var filter = FilterUIState()
+    var dns = DNSUIState()
+    var homebrew = HomebrewUIState()
 
     /// Dashboard sections whose top cards are hidden. Session-only: the
     /// collapsed state is intentionally not persisted across launches.
@@ -101,6 +103,10 @@ final class UIState {
         networking.interfaceSearch = Self.value(for: "--networking-interface-search",
                                                 in: arguments) ?? ""
         networking.processSearch = Self.value(for: "--networking-search", in: arguments) ?? ""
+        dns.search = Self.value(for: "--networking-dns-search", in: arguments) ?? ""
+        if let raw = Self.value(for: "--networking-dns-selected", in: arguments) {
+            dns.pendingSelectionID = UUID(uuidString: raw)
+        }
         if let raw = Self.value(for: "--traffic-graph", in: arguments),
            let mode = TrafficGraphMode(rawValue: raw.lowercased()) {
             networking.trafficGraphMode = mode
@@ -172,6 +178,7 @@ final class UIState {
         if let raw = Self.value(for: "--volumes-maximized", in: arguments) {
             disk.maximizedVolumesPanel = DiskVolumesPanel(rawValue: raw.lowercased())
         }
+        disk.pendingVolumesDiskID = Self.value(for: "--volumes-disk", in: arguments)
         disk.analyzerFocus = Self.value(for: "--analyzer-focus", in: arguments)
             .flatMap { DiskAnalyzerFocus(rawValue: $0.lowercased()) } ?? .scanned
         disk.ioSearch = Self.value(for: "--disk-io-search", in: arguments) ?? ""
@@ -307,11 +314,16 @@ struct DiskUIState: Equatable {
     var volumesFocus: DiskVolumesFocus?
     var expanded: Set<String> = []
     var didExpandVolumesOnce = false
+    /// Root of `inventory.items` shown by the Volumes disk tab bar.
+    var volumesDiskID: String?
+    /// `--volumes-disk`, applied once when the first inventory arrives.
+    var pendingVolumesDiskID: String?
     /// Session-only column widths shared by every disk table.
     var volumeColumnWidths = DiskVolumeColumnWidths()
-    /// Session-only share of the two-panel Volumes area given to the tables.
-    /// 0.5 = half/half. Ignored while no item is selected or a panel is maximized.
-    var volumesSplitFraction: CGFloat = 0.5
+    /// Session-only share of the two-panel Volumes area given to the tree.
+    /// 0.55 = a little more room for the indented disclosure tree. Ignored
+    /// while no item is selected or a panel is maximized.
+    var volumesSplitFraction: CGFloat = DiskVolumesSplit.defaultFraction
     /// Detail card maximized over the Volumes area.
     var maximizedVolumesPanel: DiskVolumesPanel?
     var analyzerFocus: DiskAnalyzerFocus = .scanned
@@ -366,4 +378,21 @@ struct FilterUIState {
     var sortOrder: [KeyPathComparator<FlowRecord>] = [
         KeyPathComparator(\.startedAt, order: .reverse)
     ]
+}
+
+struct DNSUIState {
+    var search = ""
+    var selectedQuery: UUID?
+    var sortOrder: [KeyPathComparator<DNSQueryRecord>] = [
+        KeyPathComparator(\.startedAt, order: .reverse)
+    ]
+    /// `--networking-dns-selected`, applied once when the row appears.
+    var pendingSelectionID: UUID?
+}
+
+struct HomebrewUIState {
+    /// Session-only share of the tables' area given to the left table (Casks);
+    /// 0.5 = equal widths. The detail panel takes its own space outside this
+    /// split.
+    var splitFraction: CGFloat = 0.5
 }

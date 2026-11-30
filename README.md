@@ -41,9 +41,7 @@
 
 <p align="center"><sub>Live per-process traffic, sockets and interface counters, with a mirrored upload/download graph.</sub></p>
 
-**Kancerbero** is the system monitor your Mac deserves: the depth of Activity Monitor, the
-clarity of a modern dashboard, and a set of tools Apple never bundled — all in one native
-SwiftUI app. Watch which app is really using the network, map every folder on your disk, control
+**Kancerbero** is the system monitor your Mac deserves: Watch which app is really using the network, map every folder on your disk, control
 launchd services without opening Terminal, and decide which connections are allowed to leave
 your Mac.
 
@@ -78,7 +76,7 @@ there.
   <tr>
     <td width="50%" valign="top">
       <h3>🌐 Networking</h3>
-      <p>Per-process traffic from <code>NetworkStatistics</code>, connections and sockets, protocol breakdown, interface counters and a 120-sample mirrored graph. Sort, filter and inspect any process.</p>
+      <p>Per-process traffic from <code>NetworkStatistics</code>, connections and sockets, protocol breakdown, interface counters and a 120-sample mirrored graph. Sort, filter and inspect any process. A DNS tab and card show the queries the network extension relays, with process, answer, latency and rcode.</p>
     </td>
     <td width="50%" valign="top">
       <h3>💽 Disk &amp; Analyzer</h3>
@@ -170,7 +168,7 @@ there.
 
 ## What makes it different
 
-- **Same foundations as Activity Monitor.** Network accounting comes from
+- **Networking activity.** Network accounting comes from
   `NetworkStatistics.framework`, disk data from IOKit and DiskArbitration, process data from
   `libproc`, temperatures from IOHID and GPU usage from IOAccelerator. The main views read those
   sources directly instead of shelling out; the process inspector keeps an `lsof` fallback.
@@ -181,8 +179,10 @@ there.
   background helper to see every user, every socket and every system service.
 - **Native, not a web view.** SwiftUI, Liquid Glass, Canvas graphs and `NSDockTile` — small,
   fast and at home on macOS.
-- **Private by design.** Everything is computed on your Mac. Outside of optional reverse-DNS
-  lookups, the only network request is the signed Sparkle update feed.
+- **Private by design.** Everything is computed on your Mac. DNS capture keeps query names in
+  memory only, never writes them to disk or logs, and relays each query to the resolver you
+  already use. Outside of optional reverse-DNS lookups, the only network request is the signed
+  Sparkle update feed.
 - **Open source.** Apache-2.0, with the reverse-engineering evidence and the architecture
   documented in [`docs/`](docs).
 
@@ -195,6 +195,7 @@ requires; the direct download from [kayros.uno](https://kayros.uno) is the full 
 |---|:---:|:---:|
 | Networking, CPU & GPU, memory, energy, daemons and applications dashboards | ✅ | ✅ |
 | Network filter with per-app approvals and remembered rules | ✅ | ✅ |
+| DNS query capture with process, answer and latency | ✅ | ✅ |
 | Disk analyzer | Folders you choose | Any folder or volume |
 | Root background helper for all users, privileged cleanup and system services | — | ✅ |
 | Mount, unmount and eject volumes | — | ✅ |
@@ -213,6 +214,17 @@ requires; the direct download from [kayros.uno](https://kayros.uno) is the full 
 **Download** the signed and notarized DMG or ZIP from [kayros.uno](https://kayros.uno), drag
 **Kancerbero** to `/Applications`, and launch it. Updates are delivered by Sparkle and verified
 with EdDSA signatures.
+
+On the first launch, **Set up Kancerbero** opens once: it tries to register the background helper
+and activate the network extension, then guides you through the macOS approval in **System
+Settings → General → Login Items & Extensions** (Allow in the Background and Network Extensions).
+Full Disk Access and DNS capture are optional steps. The assistant can be reopened from **Setup →
+Set Up Kancerbero…** or **System status → Setup guide…**.
+
+The app keeps launch/runtime logs in **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotated, about
+3 MB maximum) and an installation/permission record in
+**`~/Library/Application Support/Kancerbero/install-state.json`**. Both stay local; logs never
+include endpoints, IP addresses or DNS queries. **Setup → Reveal Logs in Finder** opens them.
 
 **Build from source:**
 
@@ -239,7 +251,7 @@ The complete technical reference is in Spanish:
 | [`docs/kancerbero.md`](docs/kancerbero.md) | Build, run, features, daemon, disk, verification and known limitations |
 | [`docs/architecture.md`](docs/architecture.md) | Targets, XPC, collectors, UI structure and data flow |
 | [`docs/daemons-and-libraries.md`](docs/daemons-and-libraries.md) | Binaries, permissions, installation and the libraries used |
-| [`docs/private-apis.md`](docs/private-apis.md) | Reverse engineering of Activity Monitor and the evidence behind each data source |
+| [`docs/private-apis.md`](docs/private-apis.md) | evidence behind each data source |
 | [`docs/security.md`](docs/security.md) | Security model, XPC authorization, entitlements and sandboxing |
 | [`docs/verification.md`](docs/verification.md) | Reproducible checks and comparisons with system tools |
 | [`docs/updates.md`](docs/updates.md) | Sparkle feed, keys, releases and diagnostics |

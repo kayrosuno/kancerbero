@@ -58,15 +58,13 @@ Kancerbero.app ──────> KancerberoFilterContract <────── 
 | Etiqueta o servicio | Artefacto | Dónde vive | Quién lo registra |
 |---|---|---|---|
 | `uno.kayros.kancerbero.daemon.service` (Mach service) | `KancerberoDaemon` | proceso del daemon | `NSXPCListener` del daemon |
-| `uno.kayros.kancerbero.daemon.service` (LaunchDaemon) | `KancerberoDaemon` + `uno.kayros.kancerbero.daemon.service.plist` | `Kancerbero.app/Contents/Library/LaunchDaemons/` | `SMAppService.daemon(plistName:)` |
+| `uno.kayros.kancerbero.daemon.service` (LaunchDaemon) | `KancerberoDaemon` + `uno.kayros.kancerbero.daemon.service.plist` | binario en `Kancerbero.app/Contents/MacOS/` y plist en `Contents/Library/LaunchDaemons/` | `SMAppService.daemon(plistName:)` |
 | `group.uno.kayros.kancerbero.filter` (Mach service) | `KancerberoFilter` | system extension | `NEMachServiceName` del Info.plist |
 
-El daemon de `SMAppService` usa la identidad `uno.kayros.kancerbero.daemon.service`, un label
-nuevo que no arrastra registros de ServiceManagement/BTM de versiones anteriores. macOS guarda un
-*launch constraint* por label y, si ya no coincide, volver a registrar el mismo label no lo
-refresca (`Launch Constraint Violation` al arrancar); por eso no se reutiliza el label histórico
-`uno.kayros.kancerbero.daemon`. La system extension usa un Mach service distinto y es
-independiente del daemon.
+El daemon de `SMAppService` usa la identidad `uno.kayros.kancerbero.daemon.service`. macOS guarda
+un *launch constraint* por label y, si el bundle cambia de layout, la app re-registra una vez para
+que launchd resuelva el nuevo `BundleProgram`. La system extension usa un Mach service distinto y
+es independiente del daemon.
 
 ## KancerberoDaemon
 
@@ -101,10 +99,15 @@ Hay un único modo de distribución:
 
 | Modo | Binario | Plist y dominio | Permisos | Logs |
 |---|---|---|---|---|
-| `SMAppService` | `Kancerbero.app/Contents/Library/LaunchDaemons/KancerberoDaemon` | `uno.kayros.kancerbero.daemon.service.plist` embebido en la app; lo registra `SMAppService.daemon(plistName:)` | root | `os.Logger` (subsystem `uno.kayros.kancerbero`) |
+| `SMAppService` | `Kancerbero.app/Contents/MacOS/KancerberoDaemon` | `uno.kayros.kancerbero.daemon.service.plist` embebido en la app; lo registra `SMAppService.daemon(plistName:)` | root | `os.Logger` (subsystem `uno.kayros.kancerbero`) |
 
-En el modo de distribución la app embebe el binario y el plist con la fase `Embed Daemon`
-(destino `Contents/Library/LaunchDaemons`), y macOS ejecuta el helper desde dentro del bundle.
+El daemon no escribe ficheros de log propios: sus eventos siguen en el log unificado. La app
+registra además en `~/Library/Logs/Kancerbero/kancerbero.log` lo que observa desde fuera
+(intentos de registro, aprobación, conexión/desconexión XPC, build del daemon) junto con su propio
+arranque y cierre. Ver `security.md` para permisos y contenido.
+
+En el modo de distribución la app embebe el binario en `Contents/MacOS` y el plist en
+`Contents/Library/LaunchDaemons`, y macOS ejecuta el helper desde dentro del bundle.
 La aprobación se hace en **Ajustes → General → Login Items & Extensions → Allow in the
 Background**; el plist declara `AssociatedBundleIdentifiers` para que el ítem muestre el nombre y
 el icono de Kancerbero.
@@ -118,24 +121,13 @@ El plist de `SMAppService` contiene:
 | Clave | Valor | Efecto |
 |---|---|---|
 | `Label` | `uno.kayros.kancerbero.daemon.service` | Identidad launchd |
-| `BundleProgram` | `Contents/Library/LaunchDaemons/KancerberoDaemon` | Binario dentro del bundle |
+| `BundleProgram` | `Contents/MacOS/KancerberoDaemon` | Binario dentro del bundle |
 | `ProgramArguments` | `KancerberoDaemon --daemon` | Arranque del modo XPC |
 | `MachServices` | `uno.kayros.kancerbero.daemon.service` | Endpoint XPC |
 | `RunAtLoad` | `true` | Arranca al registrarse |
 | `KeepAlive.SuccessfulExit` | `false` | Relanza si termina con error |
 | `ThrottleInterval` | `5` | Espera mínima entre relanzamientos |
 | `ProcessType` | `Interactive` | Clase de scheduling |
-
-### Migración desde `.v2`
-
-La app embebe temporalmente `uno.kayros.kancerbero.daemon.plist` (label `...daemon.v2`) además del
-plist nuevo. Al arrancar, si el plist legado existe, desregistra una vez el servicio antiguo
-(`SMAppService.daemon(plistName:)`; `kSMErrorJobNotFound` cuenta como éxito) antes de registrar
-`...daemon.service`, y guarda `daemon.legacyV2CleanupDone` en `UserDefaults`. El cambio de label
-crea un background item nuevo, así que hay que aprobarlo otra vez en **Login Items**. El plist
-legado, sus entradas del proyecto y este código se eliminan tras un ciclo de release. El antiguo
-LaunchDaemon manual con label `uno.kayros.kancerbero.daemon` ya no se detecta; no colisiona con
-`.service`.
 
 ### Permisos y firma
 
@@ -203,13 +195,15 @@ Tipos de `request`:
 | `daemonServices` | `KBDaemonSnapshotPayload` del dominio `system` | Ninguna adicional |
 | `daemonAction` | `KBDaemonActionResultPayload` con el resultado y el snapshot posterior | Solo dominio `system`, `canControl` y límite de 10 acciones/minuto |
 | `processSignal` | `KBProcessSignalResponsePayload` con `KBProcessSignalResult` (ok, código, mensaje) | `canSignal`; identidad `pid + startTimeUS + uid`; `SIGTERM`/`SIGKILL` solo; otro uid/root exige external form de `system.privilege.admin`; política y límites de «Terminar procesos (kill)» |
+| `unlockVolume` | `KBUnlockVolumeResponsePayload` con `KBUnlockVolumeResult` (ok, código, mensaje) | `canUnlock` (misma firma que `trashItems`/`processSignal`), `geteuid() == 0`; dispositivo APFS bloqueado revalidado contra el inventario del daemon; contraseña por stdin; 1 en vuelo y 5/minuto globales |
 
 La colección la hace `CollectionActor.refresh()`: procesos (libproc), sockets y ficheros por PID,
 interfaces (IFMIB), tráfico por proceso (NetworkStatistics), CPU/memoria (`host_processor_info`,
 `host_statistics64`, `getloadavg`), inventario launchd y disco. El daemon no lee contenido de
-ficheros ni ejecuta comandos arbitrarios; las acciones son operaciones concretas de
-`/bin/launchctl` con dominio explícito y sin shell, y las señales solo llegan a un `pid`
-revalidado con `proc_pidinfo` (nunca a grupos ni PIDs negativos).
+ficheros ni ejecuta comandos arbitrarios; solo lanza una allowlist fija de binarios con argumentos
+validados y sin shell: `/bin/launchctl` (con dominio explícito), `/bin/launchctl bootout` en el
+desinstalador y `/usr/sbin/diskutil apfs unlockVolume` con la contraseña por stdin. Las señales
+solo llegan a un `pid` revalidado con `proc_pidinfo` (nunca a grupos ni PIDs negativos).
 
 Uso desde la app:
 
@@ -229,8 +223,8 @@ Si el ítem aparece habilitado en Login Items pero no hay proceso, comprobar que
 está matando por firma:
 
 ```bash
-codesign -dvvv /Applications/Kancerbero.app/Contents/Library/LaunchDaemons/KancerberoDaemon
-codesign -d --entitlements - --xml /Applications/Kancerbero.app/Contents/Library/LaunchDaemons/KancerberoDaemon
+codesign -dvvv /Applications/Kancerbero.app/Contents/MacOS/KancerberoDaemon
+codesign -d --entitlements - --xml /Applications/Kancerbero.app/Contents/MacOS/KancerberoDaemon
 log show --last 10m --predicate 'process == "kernel" AND (eventMessage CONTAINS "AMFI" OR eventMessage CONTAINS "Launch Constraint")'
 ```
 
@@ -246,8 +240,10 @@ registrar desde la app (afecta a todos los ítems de Login Items del sistema).
   `elapsed <= max(5 s, 2,5 × cadencia)`. Así 5 s (selector) y hasta 10 s (suscripción) producen
   tasas reales; solo un hueco mayor (pausa, desconexión) se descarta y reporta 0 en esa muestra.
 - Las acciones y las señales están limitadas a **10 por minuto y cliente**; `processSignal`
-  además permite una sola petición en vuelo. No hay todavía límite de 4 clientes ni payload
-  máximo de 32 MB (figuran como pendientes en `docs/security.md`).
+  además permite una sola petición en vuelo. `unlockVolume` permite una en vuelo y **5 por
+  minuto globales** (no por cliente), porque cada conexión nueva tendría su propio cupo. No hay
+  todavía límite de 4 clientes ni payload máximo de 32 MB (figuran como pendientes en
+  `docs/security.md`).
 - Las acciones de `gui`/`user` no pasan por el daemon: las ejecuta la app en local. Sin daemon,
   el dominio `system` es de solo lectura. El kill del mismo uid también funciona sin daemon; si
   falta `KBCapabilities.kill`, la app deshabilita solo la ruta privilegiada.

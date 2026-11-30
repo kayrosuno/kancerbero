@@ -12,7 +12,10 @@ struct DiskVolumesView: View {
     private var selection: Binding<String?> {
         Binding(
             get: { disk.selectedItemID },
-            set: { disk.select($0) }
+            set: { newValue in
+                disk.select(newValue)
+                syncDeviceTab(with: newValue)
+            }
         )
     }
 
@@ -31,35 +34,44 @@ struct DiskVolumesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Group {
-                if let maximized = effectiveMaximized {
-                    maximizedCard(maximized)
-                        .transition(.opacity)
-                } else {
-                    GeometryReader { proxy in
-                        columns(width: proxy.size.width, height: proxy.size.height)
+        VStack(spacing: 10) {
+            deviceTabBar
+
+            // The header sits flush against the two panels, like a table
+            // header; only the tab bar keeps its 10 pt gap.
+            VStack(spacing: 0) {
+                if let active = disk.inventory.flatMap({ activeDisk(in: $0) }) {
+                    DiskVolumesHeader(
+                        disk: active,
+                        capacityText: treeCapacityText(active),
+                        usedText: treeUsedText(active),
+                        freeText: treeFreeText(active))
+                }
+
+                Group {
+                    if let maximized = effectiveMaximized {
+                        maximizedCard(maximized)
+                            .transition(.opacity)
+                    } else {
+                        GeometryReader { proxy in
+                            columns(width: proxy.size.width, height: proxy.size.height)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(layoutAnimation, value: disk.selectedItemID)
         .animation(layoutAnimation, value: effectiveMaximized)
         .task {
             await disk.refreshInventory()
-            pruneExpanded()
-            expandVolumesIfNeeded()
-            reconcileSelection()
-            reconcileMaximize()
+            reconcileTree()
         }
         .onChange(of: disk.inventory?.generatedAt) { _, _ in
-            pruneExpanded()
-            expandVolumesIfNeeded()
-            reconcileSelection()
-            reconcileMaximize()
+            reconcileTree()
         }
         .onChange(of: ui.disk.volumesFocus) { _, _ in
+            reconcileDevices()
             reconcileSelection()
         }
         .onChange(of: disk.selectedItemID) { _, _ in
@@ -67,6 +79,19 @@ struct DiskVolumesView: View {
         }
         .onDisappear {
             ui.disk.maximizedVolumesPanel = nil
+        }
+    }
+
+    /// One tab per physical disk, above both panels so it survives maximize.
+    @ViewBuilder
+    private var deviceTabBar: some View {
+        if let inventory = disk.inventory, !inventory.items.isEmpty {
+            let devices = visibleDisks(inventory)
+            if !devices.isEmpty {
+                DiskDeviceTabBar(disks: devices,
+                                 selection: deviceSelection(devices),
+                                 selectionAnimation: layoutAnimation)
+            }
         }
     }
 
@@ -91,10 +116,14 @@ struct DiskVolumesView: View {
                 .frame(width: treeWidth, height: height)
 
             if let item = disk.selectedItem {
-                VolumePanelDivider(
+                PanelResizeDivider(
                     height: height,
+                    width: DiskVolumesSplit.dividerWidth,
                     fraction: fraction,
                     availableWidth: available,
+                    accessibilityLabel: "Resize disk panels",
+                    help: "Drag to resize the panels",
+                    clamp: { DiskVolumesSplit.clampedFraction($0, availableWidth: available) },
                     onResize: { ui.disk.volumesSplitFraction = $0 }
                 )
                 detailCard(item: item, isMaximized: false)
@@ -133,27 +162,31 @@ struct DiskVolumesView: View {
 
     private func treeCard(isMaximized: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Text("Disks")
-                    .font(.system(size: 11, weight: .semibold))
-                if let inventory = disk.inventory {
-                    Text("\(inventory.items.count)")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.tertiary)
-                        .monospacedDigit()
-                }
-                Spacer(minLength: 4)
-                DiskExpandButton(isMaximized: isMaximized, subject: "Disks panel") {
-                    toggleMaximize(.tree)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            treeControlStrip(isMaximized: isMaximized)
 
             Divider().opacity(0.5)
 
-            if let inventory = disk.inventory, !inventory.items.isEmpty {
-                diskTables(inventory: inventory)
+            if let inventory = disk.inventory {
+                if let active = activeDisk(in: inventory) {
+                    volumeTree(disk: active)
+                } else if !inventory.items.isEmpty {
+                    ContentUnavailableView(
+                        "No matching items",
+                        systemImage: "line.3.horizontal.decrease.circle",
+                        description: Text("No disks match this filter.")
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if disk.isLoadingInventory {
+                    ProgressView("Reading disks…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentUnavailableView(
+                        "No disks",
+                        systemImage: "internaldrive",
+                        description: Text(disk.inventoryError ?? "No mounted volumes were found.")
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else if disk.isLoadingInventory {
                 ProgressView("Reading disks…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -178,150 +211,45 @@ struct DiskVolumesView: View {
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
-    // MARK: - Tables
+    /// Thin strip with the tree panel's controls; the disk name and the
+    /// informational chips live in the shared header above both cards.
+    private func treeControlStrip(isMaximized: Bool) -> some View {
+        HStack(spacing: 6) {
+            Spacer(minLength: 0)
+            DiskExpandButton(isMaximized: isMaximized, subject: "Volumes panel") {
+                toggleMaximize(.tree)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
 
-    private func diskTables(inventory: KBDiskInventorySnapshot) -> some View {
+    // MARK: - Tree
+
+    /// Single disclosure tree for the active disk.
+    private func volumeTree(disk diskItem: KBDiskItem) -> some View {
         GeometryReader { proxy in
             let visibleWidth = max(0, proxy.size.width - 12)
             let layout = columnLayout(availableWidth: visibleWidth)
+            let rows = treeRows(for: diskItem)
 
             ScrollView(.vertical) {
-                LazyVStack(spacing: 10) {
-                    ForEach(visibleDisks(inventory)) { diskItem in
-                        diskSection(diskItem,
-                                    layout: layout,
-                                    visibleWidth: visibleWidth)
-                    }
-                }
-                .padding(6)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func diskSection(_ diskItem: KBDiskItem,
-                             layout: VolumeColumnLayout,
-                             visibleWidth: CGFloat) -> some View {
-        let expanded = ui.disk.expanded.contains(diskItem.deviceIdentifier)
-        let rows = sectionRows(for: diskItem, expanded: expanded)
-        let showsTable = expanded && !rows.isEmpty
-
-        return VStack(spacing: 0) {
-            diskSectionHeader(diskItem, expanded: expanded,
-                              width: visibleWidth)
-
-            if showsTable {
-                Divider().opacity(0.4)
-                ScrollView(.horizontal, showsIndicators: true) {
+                ScrollView(.horizontal) {
                     VStack(spacing: 0) {
                         tableHeader(layout: layout)
                         Divider().opacity(0.5)
-                        VStack(spacing: 0) {
-                            ForEach(Array(rows.enumerated()),
-                                    id: \.element.item.deviceIdentifier) { pair in
-                                tableRow(pair.element, index: pair.offset,
-                                         layout: layout)
-                            }
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { pair in
+                            tableRow(pair.element, index: pair.offset,
+                                     layout: layout)
                         }
                     }
                     .frame(width: layout.tableWidth, alignment: .topLeading)
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             }
+            .padding(6)
         }
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.03))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(.quaternary.opacity(0.25), lineWidth: 0.5)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private func diskSectionHeader(_ diskItem: KBDiskItem,
-                                   expanded: Bool,
-                                   width: CGFloat) -> some View {
-        let selected = disk.selectedItemID == diskItem.deviceIdentifier
-        let content = HStack(spacing: 6) {
-            Color.clear
-                .frame(width: 14, height: 14)
-
-            Image(systemName: "internaldrive")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(kindTint(.physicalDisk))
-                .frame(width: 14)
-
-            Text("\(treeName(diskItem)) — \(diskItem.deviceIdentifier)")
-                .font(.system(size: 13.5, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            Text("· \(diskMediaDescription(diskItem))")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Color.primary.opacity(0.62))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-
-            Spacer(minLength: 4)
-
-            Text("\(treeCapacityText(diskItem)) · \(treeUsedText(diskItem)) used · \(treeFreeText(diskItem)) free")
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.82))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .layoutPriority(1)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .frame(width: width)
-        .background {
-            if selected {
-                Color.accentColor.opacity(0.14)
-            } else {
-                Color.primary.opacity(0.035)
-            }
-        }
-        .contentShape(Rectangle())
-
-        return Button {
-            selection.wrappedValue = diskItem.deviceIdentifier
-        } label: {
-            content
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            DiskItemContextMenu(item: diskItem, onAnalyze: onAnalyze)
-        }
-        .overlay(alignment: .leading) {
-            if !diskItem.children.isEmpty
-                && ui.disk.volumesFocus != .disks {
-                Button {
-                    toggle(diskItem.deviceIdentifier)
-                } label: {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .frame(width: 14, height: 14)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 8)
-                .accessibilityLabel(
-                    expanded
-                        ? "Collapse \(treeName(diskItem)) table"
-                        : "Expand \(treeName(diskItem)) table")
-            }
-        }
-        .accessibilityLabel(
-            "\(treeName(diskItem)) — \(diskItem.deviceIdentifier), "
-                + "\(diskMediaDescription(diskItem)), "
-                + "capacity \(treeCapacityText(diskItem)), "
-                + "used \(treeUsedText(diskItem)), free \(treeFreeText(diskItem))")
-        .accessibilityHint("Shows details")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func columnLayout(availableWidth: CGFloat) -> VolumeColumnLayout {
@@ -449,15 +377,19 @@ struct DiskVolumesView: View {
     private func tableRow(_ row: VisibleRow, index: Int,
                           layout: VolumeColumnLayout) -> some View {
         let item = row.item
+        let depth = min(row.depth, DiskVolumeTreeMetrics.maxDepth)
+        let isRoot = item.kind == .physicalDisk
         let selected = disk.selectedItemID == item.deviceIdentifier
         let focused = ui.disk.volumesFocus != nil
         let expanded = ui.disk.expanded.contains(item.deviceIdentifier)
+        let indent = CGFloat(depth) * DiskVolumeTreeMetrics.indentWidth
 
         let content = HStack(alignment: .center,
                              spacing: VolumeColumnMetrics.spacing) {
             HStack(alignment: .center, spacing: 4) {
                 Color.clear
-                    .frame(width: 14, height: 14)
+                    .frame(width: indent + DiskVolumeTreeMetrics.disclosureSize,
+                           height: DiskVolumeTreeMetrics.disclosureSize)
 
                 Image(systemName: kindIcon(item.kind))
                     .font(.system(size: 13, weight: .medium))
@@ -465,7 +397,8 @@ struct DiskVolumesView: View {
                     .frame(width: 14)
 
                 Text(treeName(item))
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: isRoot ? 13 : 12.5,
+                                  weight: isRoot ? .semibold : .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(treeName(item))
@@ -541,9 +474,14 @@ struct DiskVolumesView: View {
         .padding(.horizontal, VolumeColumnMetrics.horizontalPadding)
         .padding(.vertical, 4)
         .frame(width: layout.tableWidth)
+        .background(alignment: .leading) {
+            VolumeTreeGuides(depth: depth)
+        }
         .background {
             if selected {
                 Color.accentColor.opacity(0.14)
+            } else if isRoot {
+                Color.primary.opacity(0.05)
             } else if index.isMultiple(of: 2) {
                 Color.secondary.opacity(0.04)
             }
@@ -564,17 +502,24 @@ struct DiskVolumesView: View {
                 Button {
                     toggle(item.deviceIdentifier)
                 } label: {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .frame(width: 14, height: 14)
+                    Text(expanded ? "−" : "+")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .frame(width: DiskVolumeTreeMetrics.disclosureSize,
+                               height: DiskVolumeTreeMetrics.disclosureSize)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .padding(.leading, 8)
+                .padding(.leading,
+                         VolumeColumnMetrics.horizontalPadding + indent)
+                .help(expanded
+                      ? "Collapse \(treeName(item))"
+                      : "Expand \(treeName(item))")
                 .accessibilityLabel(
                     expanded
                         ? "Collapse \(treeName(item))"
                         : "Expand \(treeName(item))")
+                .accessibilityHint("Shows nested items")
             }
         }
         .accessibilityLabel(rowAccessibilityLabel(item))
@@ -594,29 +539,6 @@ struct DiskVolumesView: View {
     private func treeCapacityText(_ item: KBDiskItem) -> String {
         guard item.sizeBytes > 0 else { return "—" }
         return KBFormat.bytes(item.sizeBytes, units: byteUnitSystem)
-    }
-
-    private func diskMediaDescription(_ item: KBDiskItem) -> String {
-        if item.isInternal == true { return "Internal" }
-
-        let model = item.deviceModel?.lowercased() ?? ""
-        let name = item.name.lowercased()
-        let protocolName = item.deviceProtocol?.lowercased() ?? ""
-        if model.contains("disk image")
-            || name.contains("disk image")
-            || protocolName.contains("virtual interface") {
-            return "Disk Image"
-        }
-
-        let bus = item.busName?.lowercased() ?? ""
-        if protocolName.contains("usb") || bus.contains("usb") {
-            return "USB"
-        }
-        if item.isRemovable == true { return "Removable" }
-        if let protocolName = item.deviceProtocol, !protocolName.isEmpty {
-            return protocolName
-        }
-        return item.isInternal == false ? "External" : "Disk"
     }
 
     private func treeFreeText(_ item: KBDiskItem) -> String {
@@ -782,6 +704,7 @@ struct DiskVolumesView: View {
             ui.disk.volumesFocus = nil
         }
         revealInTree(item)
+        syncDeviceTab(with: id)
         withAnimation(layoutAnimation) {
             disk.select(id)
         }
@@ -822,7 +745,8 @@ struct DiskVolumesView: View {
 
     // MARK: - Tree helpers
 
-    private struct VisibleRow {
+    private struct VisibleRow: Identifiable {
+        var id: String { item.deviceIdentifier }
         let item: KBDiskItem
         let depth: Int
     }
@@ -850,14 +774,15 @@ struct DiskVolumesView: View {
         }
     }
 
-    private func sectionRows(for diskItem: KBDiskItem,
-                             expanded: Bool) -> [VisibleRow] {
-        guard expanded else { return [] }
+    /// Rows for the active tab: the physical disk is the tree root, and the
+    /// focus filters add their flat rows underneath it.
+    private func treeRows(for diskItem: KBDiskItem) -> [VisibleRow] {
+        let root = VisibleRow(item: diskItem, depth: 0)
         guard let focus = ui.disk.volumesFocus else {
-            return visibleRows(diskItem.children)
+            return visibleRows([diskItem])
         }
-        if focus == .disks { return [] }
-        return focusedRows(for: diskItem, focus: focus)
+        if focus == .disks { return [root] }
+        return [root] + focusedRows(for: diskItem, focus: focus)
     }
 
     private func focusedRows(for diskItem: KBDiskItem,
@@ -899,32 +824,136 @@ struct DiskVolumesView: View {
         ui.disk.didExpandVolumesOnce = true
     }
 
-    private func pruneExpanded() {        guard let inventory = disk.inventory else { return }
+    private func pruneExpanded() {
+        guard let inventory = disk.inventory else { return }
         let ids = Set(inventory.allItems.map(\.deviceIdentifier))
         ui.disk.expanded.formIntersection(ids)
+    }
+
+    private func reconcileTree() {
+        pruneExpanded()
+        expandVolumesIfNeeded()
+        reconcileDevices()
+        reconcileSelection()
+        reconcileMaximize()
+    }
+
+    // MARK: - Disk tabs
+
+    private func deviceSelection(_ devices: [KBDiskItem]) -> Binding<String?> {
+        Binding(
+            get: { ui.disk.volumesDiskID ?? devices.first?.deviceIdentifier },
+            set: { newValue in
+                guard let newValue else { return }
+                selectDisk(newValue)
+            })
+    }
+
+    /// Switches tabs. Keeps the selection when it already belongs to that
+    /// disk; otherwise selects the disk root so both panels stay meaningful.
+    private func selectDisk(_ identifier: String) {
+        guard let inventory = disk.inventory,
+              let device = inventory.rootDisk(containing: identifier) else {
+            return
+        }
+        let rootID = device.deviceIdentifier
+        ui.disk.volumesDiskID = rootID
+
+        let selectionInside = disk.selectedItem.map { item in
+            inventory.rootDisk(containing: item.deviceIdentifier)?.deviceIdentifier
+                == rootID
+        } ?? false
+        if !selectionInside {
+            disk.select(rootID)
+        }
+    }
+
+    private func syncDeviceTab(with identifier: String?) {
+        guard let identifier, let inventory = disk.inventory,
+              let root = inventory.rootDisk(containing: identifier) else { return }
+        if ui.disk.volumesDiskID != root.deviceIdentifier {
+            ui.disk.volumesDiskID = root.deviceIdentifier
+        }
+    }
+
+    private func activeDisk(in inventory: KBDiskInventorySnapshot) -> KBDiskItem? {
+        let devices = visibleDisks(inventory)
+        if let identifier = ui.disk.volumesDiskID,
+           let match = devices.first(where: {
+               $0.deviceIdentifier == identifier
+           }) {
+            return match
+        }
+        return devices.first
+    }
+
+    private func reconcileDevices() {
+        guard let inventory = disk.inventory, !inventory.items.isEmpty else {
+            ui.disk.volumesDiskID = nil
+            return
+        }
+        let devices = visibleDisks(inventory)
+        guard !devices.isEmpty else {
+            ui.disk.volumesDiskID = nil
+            return
+        }
+        let ids = Set(devices.map(\.deviceIdentifier))
+
+        // `--volumes-disk` wins once, over the initial selection.
+        if let pending = ui.disk.pendingVolumesDiskID {
+            ui.disk.pendingVolumesDiskID = nil
+            if let root = inventory.rootDisk(containing: pending),
+               ids.contains(root.deviceIdentifier) {
+                ui.disk.volumesDiskID = root.deviceIdentifier
+                let selectionInside = disk.selectedItem.map { item in
+                    inventory.rootDisk(containing: item.deviceIdentifier)?
+                        .deviceIdentifier == root.deviceIdentifier
+                } ?? false
+                if !selectionInside {
+                    disk.select(root.deviceIdentifier)
+                }
+                return
+            }
+        }
+
+        if let identifier = ui.disk.volumesDiskID, ids.contains(identifier) {
+            return
+        }
+
+        if let selected = disk.selectedItemID,
+           let root = inventory.rootDisk(containing: selected),
+           ids.contains(root.deviceIdentifier) {
+            ui.disk.volumesDiskID = root.deviceIdentifier
+            return
+        }
+        if let boot = inventory.bootDisk,
+           ids.contains(boot.deviceIdentifier) {
+            ui.disk.volumesDiskID = boot.deviceIdentifier
+            return
+        }
+        ui.disk.volumesDiskID = devices.first?.deviceIdentifier
     }
 
     private func reconcileSelection() {
         guard let inventory = disk.inventory,
               let selected = disk.selectedItemID else { return }
+        guard let active = activeDisk(in: inventory) else {
+            disk.select(nil)
+            return
+        }
 
         let visible: Bool
         if let focus = ui.disk.volumesFocus {
             if focus == .disks {
-                visible = inventory.items.contains {
-                    $0.deviceIdentifier == selected
-                }
+                visible = selected == active.deviceIdentifier
             } else {
-                visible = inventory.items.contains { diskItem in
-                    focusedRows(for: diskItem, focus: focus).contains {
+                visible = selected == active.deviceIdentifier
+                    || focusedRows(for: active, focus: focus).contains {
                         $0.item.deviceIdentifier == selected
                     }
-                }
             }
         } else {
-            visible = inventory.allItems.contains {
-                $0.deviceIdentifier == selected
-            }
+            visible = active.item(withID: selected) != nil
         }
         if !visible {
             disk.select(nil)
@@ -985,6 +1014,27 @@ private enum VolumeColumnMetrics {
     static let spacing: CGFloat = 5
     static let horizontalPadding: CGFloat = 6
     static let handleWidth: CGFloat = 9
+}
+
+/// Faint vertical rules, one per ancestor level, that make the dependency
+/// between a row and its parents readable.
+private struct VolumeTreeGuides: View {
+    let depth: Int
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<max(0, depth), id: \.self) { _ in
+                Rectangle()
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 1)
+                    .frame(width: DiskVolumeTreeMetrics.indentWidth,
+                           alignment: .center)
+            }
+        }
+        .padding(.leading, VolumeColumnMetrics.horizontalPadding)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
 
 private struct VolumeColumnLayout {
@@ -1057,61 +1107,4 @@ private struct VolumeColumnResizeHandle: View {
     }
 }
 
-private struct VolumePanelDivider: View {
-    let height: CGFloat
-    let fraction: CGFloat
-    let availableWidth: CGFloat
-    let onResize: (CGFloat) -> Void
 
-    @State private var startFraction: CGFloat?
-    @State private var hovering = false
-
-    var body: some View {
-        ZStack {
-            Color.clear
-            Rectangle()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.8)
-                      : Color.primary.opacity(0.18))
-                .frame(width: 1)
-            Capsule()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.9)
-                      : Color.primary.opacity(0.22))
-                .frame(width: 3, height: 36)
-        }
-        .frame(width: DiskVolumesSplit.dividerWidth, height: height)
-        .contentShape(Rectangle())
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { value in
-                    let base = startFraction ?? fraction
-                    if startFraction == nil {
-                        startFraction = fraction
-                    }
-                    guard availableWidth > 0 else { return }
-                    let candidate = base
-                        + value.translation.width / availableWidth
-                    let next = DiskVolumesSplit.clampedFraction(
-                        candidate, availableWidth: availableWidth)
-                    if next != fraction {
-                        onResize(next)
-                    }
-                }
-                .onEnded { _ in
-                    startFraction = nil
-                }
-        )
-        .onHover { inside in
-            hovering = inside
-            (inside ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
-        }
-        .onDisappear {
-            NSCursor.arrow.set()
-        }
-        .help("Drag to resize the panels")
-        .accessibilityLabel("Resize disk panels")
-        .accessibilityHint("Drag left or right")
-        .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
-    }
-}

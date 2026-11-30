@@ -7,6 +7,7 @@ struct StatusBar: View {
     @Environment(AppModel.self) private var model
     @Environment(DiskModel.self) private var disk
     @Environment(ApplicationsModel.self) private var applications
+    @Environment(HomebrewModel.self) private var homebrew
     @Environment(FilterModel.self) private var filter
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,6 +15,14 @@ struct StatusBar: View {
     private var statusBarTextAnimations = KBPreferences.statusBarTextAnimationsDefault
     @AppStorage(KBPreferences.diskUnitSystemKey)
     private var storedDiskUnits = KBPreferences.diskUnitSystemDefault
+    @AppStorage("applicationsTab")
+    private var applicationsTabRaw = ApplicationsTab.inventory.rawValue
+
+    private var applicationsTab: ApplicationsTab {
+        ApplicationsTab.fromCommandLine()
+            ?? ApplicationsTab(rawValue: applicationsTabRaw)
+            ?? .inventory
+    }
 
     private var diskUnits: KBByteUnitSystem {
         KBByteUnitSystem.fromCommandLine()
@@ -150,14 +159,25 @@ struct StatusBar: View {
             slot(String(format: "Wakeups %.0f/s", wakeupsPerSecond), width: 105)
 
         case .applications:
-            slot("\(applications.applicationCount) apps", width: 80)
-            slot("\(applications.extensionCount) widgets/plugins", width: 145)
-            if applications.selectedBundle != nil {
-                slot("Selected \(KBFormat.bytes(applications.selectedBytes))", width: 130)
-            }
-            if applications.isScanning || applications.isTrashing ||
-                applications.isScanningLeftovers {
-                ProgressView().controlSize(.mini)
+            if applicationsTab == .homebrew {
+                slot("\(homebrew.formulaCount) formulae", width: 110)
+                slot("\(homebrew.caskCount) casks", width: 80)
+                if let selected = homebrew.selectedPackage {
+                    slot(selected.displayName, width: 160)
+                }
+                if homebrew.isRefreshing || homebrew.isEstimatingSizes {
+                    ProgressView().controlSize(.mini)
+                }
+            } else {
+                slot("\(applications.applicationCount) apps", width: 80)
+                slot("\(applications.extensionCount) widgets/plugins", width: 145)
+                if applications.selectedBundle != nil {
+                    slot("Selected \(KBFormat.bytes(applications.selectedBytes))", width: 130)
+                }
+                if applications.isScanning || applications.isTrashing ||
+                    applications.isScanningLeftovers {
+                    ProgressView().controlSize(.mini)
+                }
             }
         }
     }
@@ -299,6 +319,12 @@ struct StatusBar: View {
         case .energy:
             return model.lastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
         case .applications:
+            if applicationsTab == .homebrew {
+                if let lastRefresh = homebrew.lastRefresh {
+                    return "Updated \(KBFormat.time(lastRefresh))"
+                }
+                return homebrew.isRefreshing ? "Reading Homebrew…" : "Waiting…"
+            }
             return applications.generatedAt.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
         }
     }

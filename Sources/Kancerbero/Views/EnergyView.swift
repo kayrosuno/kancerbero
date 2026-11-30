@@ -1,7 +1,7 @@
 import SwiftUI
 import KancerberoCore
 
-/// Energy dashboard mirroring Activity Monitor's Energy tab: battery state,
+/// Energy dashboard: battery state,
 /// per-process energy and idle wake-ups, sleep assertions, and the process
 /// list ordered by energy.
 struct EnergyView: View {
@@ -46,30 +46,41 @@ struct EnergyView: View {
     private var topGroups: some View {
         HStack(alignment: .top, spacing: 14) {
             batteryCard
-                .frame(width: 260)
+                .frame(maxWidth: .infinity)
 
             energyCard
                 .frame(maxWidth: .infinity)
 
             wakeupsCard
-                .frame(width: 240)
+                .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: Self.cardMaxWidth * 3 + 28, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// Three equal cards, capped at the Battery card's natural width.
+    private static let cardMaxWidth: CGFloat = 260
 
     private var batteryCard: some View {
         Button {
-            showBatteryDetails = true
-            model.refreshBatteryChargeGraph(force: true)
+            openBatteryDetails()
         } label: {
             batteryCardContent
+                .hoverHelpPopover("Battery charge and power source. Click to see more details.",
+                                  isEnabled: !showBatteryDetails,
+                                  onActivate: openBatteryDetails)
         }
         .buttonStyle(.plain)
-        .help("Battery charge and power source")
-        .popover(isPresented: $showBatteryDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showBatteryDetails, arrowEdge: .bottom) {
             batteryDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openBatteryDetails() {
+        showBatteryDetails = true
+        model.refreshBatteryChargeGraph(force: true)
     }
 
     private var batteryCardContent: some View {
@@ -132,30 +143,28 @@ struct EnergyView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(energyTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(batteryTint)
     }
 
     private var energyCard: some View {
         Button {
-            showEnergyDetails = true
+            openEnergyDetails()
         } label: {
             energyCardContent
+                .hoverHelpPopover("Energy history and top processes. Click to see more details.",
+                                  isEnabled: !showEnergyDetails,
+                                  onActivate: openEnergyDetails)
         }
         .buttonStyle(.plain)
-        .help("Energy history and top processes")
-        .popover(isPresented: $showEnergyDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showEnergyDetails, arrowEdge: .bottom) {
             energyDetails
                 .padding(16)
                 .frame(width: 560)
         }
+    }
+
+    private func openEnergyDetails() {
+        showEnergyDetails = true
     }
 
     private var energyCardContent: some View {
@@ -199,30 +208,28 @@ struct EnergyView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(energyTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(energyTint)
     }
 
     private var wakeupsCard: some View {
         Button {
-            showWakeupsDetails = true
+            openWakeupsDetails()
         } label: {
             wakeupsCardContent
+                .hoverHelpPopover("Idle wake-ups and top processes. Click to see more details.",
+                                  isEnabled: !showWakeupsDetails,
+                                  onActivate: openWakeupsDetails)
         }
         .buttonStyle(.plain)
-        .help("Idle wake-ups and top processes")
-        .popover(isPresented: $showWakeupsDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showWakeupsDetails, arrowEdge: .bottom) {
             wakeupsDetails
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openWakeupsDetails() {
+        showWakeupsDetails = true
     }
 
     private var wakeupsCardContent: some View {
@@ -266,15 +273,7 @@ struct EnergyView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(energyTint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(wakeupTint)
     }
 
     private func metric(_ label: String, _ value: String) -> some View {
@@ -384,8 +383,7 @@ struct EnergyView: View {
         return "\(minutes / 60)h \(minutes % 60)m left"
     }
 
-    /// How long the Mac has been on its current power source, as Activity
-    /// Monitor reports it from the same charge graph.
+    /// How long the Mac has been on its current power source
     private var timeOnPower: (label: String, value: String)? {
         guard let graph = model.batteryChargeGraph,
               !graph.onAC.isEmpty,

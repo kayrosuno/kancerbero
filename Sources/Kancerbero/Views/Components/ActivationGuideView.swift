@@ -198,6 +198,9 @@ struct ActivationGuideView: View {
     private var statePresentation: (text: String, tint: Color) {
         switch guide {
         case .networkExtension:
+            if filter.controller.requiresReboot {
+                return ("Pending restart", .orange)
+            }
             let health = filter.filterHealth
             return (health.systemValue, health.tint)
         case .backgroundService:

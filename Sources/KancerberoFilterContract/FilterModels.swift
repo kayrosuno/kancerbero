@@ -244,6 +244,11 @@ public struct FilterStatus: Codable, Sendable, Equatable {
     public var pausedFlows: Int
     public var observedFlows: Int
     public var lastError: String?
+    /// Generic error from the DNS proxy engine (never contains query names).
+    public var dnsLastError: String?
+    /// True while a `NEDNSProxyProvider` is attached to the shared extension
+    /// process. Nil from an older extension build.
+    public var dnsProxyRunning: Bool?
 
     public init(version: String = FilterVersion.current,
                 startedAt: Date? = nil,
@@ -251,7 +256,9 @@ public struct FilterStatus: Codable, Sendable, Equatable {
                 clientCount: Int = 0,
                 pausedFlows: Int = 0,
                 observedFlows: Int = 0,
-                lastError: String? = nil) {
+                lastError: String? = nil,
+                dnsLastError: String? = nil,
+                dnsProxyRunning: Bool? = nil) {
         self.version = version
         self.startedAt = startedAt
         self.ruleCount = ruleCount
@@ -259,6 +266,8 @@ public struct FilterStatus: Codable, Sendable, Equatable {
         self.pausedFlows = pausedFlows
         self.observedFlows = observedFlows
         self.lastError = lastError
+        self.dnsLastError = dnsLastError
+        self.dnsProxyRunning = dnsProxyRunning
     }
 }
 
@@ -299,19 +308,24 @@ public struct FilterSnapshot: Codable, Sendable, Equatable {
     public var flows: [FlowRecord]
     public var pending: [FilterRequest]
     public var history: [FlowRecord]
+    /// Recent DNS queries captured by the DNS proxy. Optional so an app can
+    /// talk to an extension that predates the DNS feature.
+    public var dnsQueries: [DNSQueryRecord]?
 
     public init(status: FilterStatus,
                 rules: [FilterRule],
                 remembered: [RememberedDecision],
                 flows: [FlowRecord],
                 pending: [FilterRequest],
-                history: [FlowRecord]) {
+                history: [FlowRecord],
+                dnsQueries: [DNSQueryRecord]? = nil) {
         self.status = status
         self.rules = rules
         self.remembered = remembered
         self.flows = flows
         self.pending = pending
         self.history = history
+        self.dnsQueries = dnsQueries
     }
 }
 

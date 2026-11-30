@@ -1,15 +1,22 @@
 import Foundation
 import NetworkExtension
 import os
+import Darwin
 import KancerberoFilterContract
 
 /// All provider state lives behind this serial queue. `NEFilterDataProvider`
 /// callbacks arrive on framework queues, so every mutation is funnelled here.
 final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
+    /// Both providers of this system extension run in the same process and
+    /// share one Mach service, so they must also share this object.
+    static let shared = FilterCore()
+
     private let queue = DispatchQueue(label: "uno.kayros.kancerbero.filter.core")
     private let log = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "core")
 
-    private weak var provider: FilterDataProvider?
+    private weak var filterProvider: FilterDataProvider?
+    private weak var dnsProvider: DNSProxyProvider?
+    private let dns = DNSProxyEngine()
     private var rules: [FilterRule] = []
     private var remembered: [RememberedDecision] = []
     private var blockAllNewConnections = false
@@ -37,29 +44,87 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     // MARK: - Lifecycle
 
-    func start(provider: FilterDataProvider) {
+    private override init() {
+        super.init()
+    }
+
+    func startFilter(provider: FilterDataProvider) {
         queue.sync {
-            self.provider = provider
-            self.startedAt = Date()
-            self.loadCacheLocked()
-            self.startListenerLocked()
-            self.startFlushTimerLocked()
-            self.log.info("filter started with \(self.rules.count, privacy: .public) rules")
+            self.filterProvider = provider
+            self.activateLockedIfNeeded()
+            self.log.info("filter provider attached (\(self.rules.count, privacy: .public) rules)")
         }
     }
 
-    func stop() {
+    func stopFilter() {
         queue.sync {
             self.dropAllPausedLocked(reason: "filter stopped")
-            self.flushTimer?.cancel()
-            self.flushTimer = nil
-            self.listener?.invalidate()
-            self.listener = nil
-            self.listenerDelegate = nil
-            self.clients.removeAll()
-            self.startedAt = nil
-            self.log.info("filter stopped")
+            self.filterProvider = nil
+            self.deactivateLockedIfIdle()
+            self.log.info("filter provider detached")
         }
+    }
+
+    func startDNS(provider: DNSProxyProvider) {
+        queue.sync {
+            self.dnsProvider = provider
+            self.dns.start()
+            self.activateLockedIfNeeded()
+            if !self.clients.isEmpty {
+                self.deliverLocked(FilterPush(status: self.statusLocked()))
+            }
+            self.log.info("DNS proxy provider attached")
+        }
+    }
+
+    func stopDNS() {
+        queue.sync {
+            self.dnsProvider = nil
+            self.dns.stop()
+            self.flushLocked()
+            if !self.clients.isEmpty {
+                self.deliverLocked(FilterPush(status: self.statusLocked()))
+            }
+            self.deactivateLockedIfIdle()
+            self.log.info("DNS proxy provider detached")
+        }
+    }
+
+    /// Entry point for `DNSProxyProvider`. Returns false when no DNS provider
+    /// is attached or the session limit was reached.
+    func acceptDNSFlow(_ flow: NEAppProxyFlow,
+                       initialRemoteEndpoint: Network.NWEndpoint?,
+                       resolvers: [DNSResolver]) -> Bool {
+        let attached = queue.sync { self.dnsProvider != nil }
+        guard attached else { return false }
+        return dns.accept(flow: flow,
+                          initialRemoteEndpoint: initialRemoteEndpoint,
+                          resolvers: resolvers)
+    }
+
+    /// Starts the shared XPC listener, cache and flush timer on the first
+    /// provider attach. Must be called on `queue`.
+    private func activateLockedIfNeeded() {
+        guard listener == nil else { return }
+        startedAt = Date()
+        loadCacheLocked()
+        startListenerLocked()
+        startFlushTimerLocked()
+    }
+
+    /// Tears the shared infrastructure down only when no provider remains.
+    /// Must be called on `queue`.
+    private func deactivateLockedIfIdle() {
+        guard filterProvider == nil && dnsProvider == nil else { return }
+        flushTimer?.cancel()
+        flushTimer = nil
+        listener?.invalidate()
+        listener = nil
+        listenerDelegate = nil
+        clients.removeAll()
+        dns.reset()
+        startedAt = nil
+        log.info("network extension idle")
     }
 
     // MARK: - Provider callbacks
@@ -69,7 +134,11 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             let flowID = flow.identifier
             let identity = FilterProcessIdentity.resolve(flow)
             let endpoints = FilterFlowEndpoints.describe(flow)
-            let rule = identity.path.isEmpty
+            // The DNS proxy relays upstream DNS from this same process. Do not
+            // filter or record our own relay, even with "block all" armed, or
+            // enabling the block would also break name resolution.
+            let isOwnRelay = identity.pid == getpid()
+            let rule = isOwnRelay || identity.path.isEmpty
                 ? nil
                 : rules.first(where: { $0.executablePath == identity.path })
 
@@ -87,7 +156,10 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                 }
             }
 
-            if blockAllNewConnections {
+            if isOwnRelay {
+                state = .allowed
+                verdict = .allow()
+            } else if blockAllNewConnections {
                 // Global override: deny every new flow before rules and
                 // remembered decisions get a chance to allow it.
                 state = .denied
@@ -143,18 +215,20 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                 verdict = .allow()
             }
 
-            verdict.shouldReport = true
-            verdict.statisticsReportFrequency = .medium
-            var record = FlowRecord(id: flowID,
-                                    pid: identity.pid,
-                                    executablePath: identity.path,
-                                    processName: identity.name,
-                                    local: endpoints.local,
-                                    remote: endpoints.remote,
-                                    transport: endpoints.transport,
-                                    state: state,
-                                    delegated: identity.delegated)
-            remember(&record)
+            if !isOwnRelay {
+                verdict.shouldReport = true
+                verdict.statisticsReportFrequency = .medium
+                var record = FlowRecord(id: flowID,
+                                        pid: identity.pid,
+                                        executablePath: identity.path,
+                                        processName: identity.name,
+                                        local: endpoints.local,
+                                        remote: endpoints.remote,
+                                        transport: endpoints.transport,
+                                        state: state,
+                                        delegated: identity.delegated)
+                remember(&record)
+            }
 
             if state == .pending {
                 flushLocked()
@@ -252,6 +326,13 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                 return FilterCodec.envelope(.decideAck, value: FilterAck(ok: true))
             case .snapshotRequest:
                 return FilterCodec.envelope(.snapshot, value: snapshotLocked())
+            case .clearDNS:
+                let removed = dns.clear()
+                if !clients.isEmpty {
+                    deliverLocked(FilterPush(status: statusLocked(),
+                                             removedDNS: removed))
+                }
+                return FilterCodec.envelope(.clearDNS, value: FilterAck(ok: true))
             default:
                 return FilterCodec.envelope(.helloAck,
                                             value: FilterAck(ok: false, message: "unsupported"))
@@ -270,7 +351,8 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                        remembered: remembered,
                        flows: Array(flows.values),
                        pending: pending.values.sorted { $0.startedAt < $1.startedAt },
-                       history: history)
+                       history: history,
+                       dnsQueries: dns.snapshot(limit: 500))
     }
 
     // MARK: - Decisions
@@ -288,7 +370,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         let verdict: NEFilterNewFlowVerdict = allow ? .allow() : .drop()
         verdict.shouldReport = true
         verdict.statisticsReportFrequency = .medium
-        provider?.resumeFlow(flow, with: verdict)
+        filterProvider?.resumeFlow(flow, with: verdict)
 
         if var record = flows[message.flowID] {
             record.state = allow ? .allowed : .denied
@@ -350,7 +432,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         let verdict: NEFilterNewFlowVerdict = .drop()
         verdict.shouldReport = true
         verdict.statisticsReportFrequency = .medium
-        provider?.resumeFlow(flow, with: verdict)
+        filterProvider?.resumeFlow(flow, with: verdict)
         if var record = flows[id] {
             record.state = .denied
             record.deniedReason = "timeout"
@@ -366,7 +448,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             let verdict: NEFilterNewFlowVerdict = .drop()
             verdict.shouldReport = true
             verdict.statisticsReportFrequency = .medium
-            provider?.resumeFlow(flow, with: verdict)
+            filterProvider?.resumeFlow(flow, with: verdict)
             if var record = flows[id] {
                 record.state = .denied
                 record.deniedReason = reason
@@ -398,6 +480,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     // MARK: - Push
 
     private func startFlushTimerLocked() {
+        guard flushTimer == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
         timer.setEventHandler { [weak self] in
@@ -412,20 +495,26 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             dirtyFlows.removeAll()
             removedFlows.removeAll()
             newHistory.removeAll()
+            dns.discardDeltas()
             return
         }
+        let delta = dns.drain(limit: 64)
         let push = FilterPush(status: statusLocked(),
                               pending: pending.values.sorted { $0.startedAt < $1.startedAt },
                               resolved: resolved,
                               flows: dirtyFlows.compactMap { flows[$0] },
                               removedFlows: Array(removedFlows),
-                              history: newHistory)
+                              history: newHistory,
+                              dns: delta.upserts.isEmpty ? nil : delta.upserts,
+                              removedDNS: delta.removed.isEmpty ? nil : delta.removed)
         dirtyFlows.removeAll()
         removedFlows.removeAll()
         newHistory.removeAll()
         if push.resolved.isEmpty && push.flows.isEmpty
             && push.removedFlows.isEmpty && push.history.isEmpty
-            && push.pending.isEmpty {
+            && push.pending.isEmpty
+            && (push.dns?.isEmpty ?? true)
+            && (push.removedDNS?.isEmpty ?? true) {
             return
         }
         deliverLocked(push)
@@ -448,7 +537,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                      clientCount: clients.count,
                      pausedFlows: paused.count,
                      observedFlows: flows.count,
-                     lastError: lastError)
+                     lastError: lastError,
+                     dnsLastError: dns.errorDescription,
+                     dnsProxyRunning: dnsProvider != nil)
     }
 
     private var cacheURL: URL? {

@@ -36,12 +36,34 @@
 - `SidebarView`: selección propia con `matchedGeometryEffect` para Networking / Disk / Daemons /
   CPU / Memory / Energy / Applications; cabecera con marca y estado live, engranaje de Settings
   sobre el separador de estado y pie con fuente (daemon/local), privcheck y hora.
+- Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica el mismo
+  resalte que Network statistics —material, lavado y borde degradados con el color de la tarjeta,
+  y sombra/borde más intensos en hover— a las franjas de Networking (incluida Traffic), CPU,
+  Memory, Energy y Disk I/O, a `PhysicalMemoryCard` y a las `SummaryCard` (Daemons y
+  Disk → Analyzer), que además usan `isEmphasized` para conservar el borde y el relleno de
+  selección. Activity y Traffic usan la variante sin borde para mantener su borde de foco. Las
+  tarjetas sin acción desactivan la animación de hover (`animatesHover: false`). Las tablas y
+  paneles mantienen `cardRadius` (16) y su superficie neutra.
+- Tooltips y popovers: `KancerberoApp.init()` fija `NSInitialToolTipDelay` a 400 ms para los
+  `.help` nativos. La ayuda de las cards usa `HoverHelpPopover` (aparece tras 400 ms de hover y se
+  cierra al salir), igual que Daemons; `DelayedPopover` queda para el detalle al
+  hacer clic. Ambos comparten `KBPreferences.helpDelayMilliseconds` (400). En las cards con
+  detalle, el popover de ayuda se ancla al contenido del botón y se desactiva
+  (`isEnabled: false`) mientras el detalle está abierto, de modo que solo hay un popover a la vez.
+  Con la ayuda visible, un monitor local de `NSEvent.leftMouseDown` intercepta el clic sobre la
+  card (un `NSPopover` transitorio se come ese primer clic), cierra el popover y ejecuta su acción
+  (`onActivate`): alternar el filtro, fijar el foco o abrir el detalle con un solo clic. El clic se
+  consume para que la acción ocurra exactamente una vez.
+  `MirroredBarChart` y `RadialDiskMap` retrasan solo el texto del tooltip manteniendo inmediatos
+  la línea y el resaltado del sector.
 - `NetworkingView`: franja superior como un único `HStack` sin `ViewThatFits`: primero
   `NetworkStatisticsCard` fijo de 220 pt (tasas Upload arriba y Download debajo, en bits/s con
   pkt/s como subtítulo y, bajo un separador, totales acumulados de bytes y paquetes In/Out),
   después la
   columna `ActivityCard` (procesos con sockets, conexiones totales y conexiones activas dentro
-  de la ventana configurada —10 s por defecto—, las dos últimas como filtro todas/activas) +
+  de la ventana configurada —10 s por defecto—, las dos últimas como filtro todas/activas; sus
+  tres `MetricTile` usan `highlighted: true`, con lavado y borde degradados por color y hover, y
+  mantienen check/borde reforzado al fijar el foco) +
   `ProtocolCard`, y por último `TrafficCard` con mínimo 260. Network siempre queda en la
   franja. `TrafficCard` recibe las tasas y usa
   `TrafficModeSelector` (glass en macOS 26+, `Picker` segmentado nativo en versiones anteriores)
@@ -103,9 +125,13 @@
   `TCP`/`UDP` (`ProcessInventoryBuilder.otherLabel`). Sin detalle (daemon antiguo, sockets
   restringidos) se mantienen RAW4/RAW6 y OTHER. El inspector de proceso aplica la misma
   clasificación por socket vía `KBSocketInfo.protocolLabel`. `ActivityCard` recibe flags separados por pestaña: Connections refleja sus
-  filtros de protocolo/estado/búsqueda y Processes sus facetas (IP, protocolo, socket) y búsqueda;
-  `ProtocolCard` sigue siendo global y recibe el conjunto `ipVersions` de Connections (solo
-  etiqueta una familia cuando queda aislada). `SocketSummaryCollector`
+  filtros de protocolo/estado/búsqueda y Processes sus facetas (IP, protocolo, socket) y búsqueda.
+  `ProtocolCard` sigue el foco con `filteredSources(focus, matching: ipOnly)` para los TCP/UDP y
+  recibe el conjunto `ipVersions` de Connections (solo etiqueta una familia cuando queda aislada);
+  a esos conteos añade los sockets UNIX del inventario libproc (`AppModel.unixSocketCount(for:)`,
+  suma de `buckets.unix`), que NStat no reporta. Connections y Active acotan los UNIX con
+  `filteredProcessRows(focus)`, el mismo conjunto que la tabla; Download/Upload, Processes y sin
+  foco usan el total global de `processInventory`. `SocketSummaryCollector`
   enumera sockets por PID (TCP4/6, UDP4/6, UNIX, RAW4/6, OTHER y tipos stream/dgram/raw),
   deduplica FDs por `soi_so` dentro de cada PID y corre en `CollectionActor` cada ~10 s en
   background, sin bloquear NStat. El resultado viaja como campo **opcional**
@@ -118,29 +144,43 @@
   Decimal (por defecto) usa base 1000 con KB/MB/GB; Binary usa base 1024 con KiB/MiB/GiB. El
   valor vive en `UserDefaults` (`diskByteUnitSystem`) y `DiskView` lo propaga con
   `EnvironmentValues.byteUnitSystem`; fuera de Disk el valor por defecto es binario para no
-  alterar CPU/Memory/Network. Volumes reparte tablas y detalle a la mitad (sin selección, las
-  tablas ocupan todo); el divisor central es arrastrable y la proporción
-  (`volumesSplitFraction`) se conserva durante la sesión. Al seleccionar un ítem no se abre
-  ninguna tercera tarjeta ni se desplaza la tabla. Cada tarjeta
-  tiene un botón maximizar/restaurar que la lleva al área de Volumes (oculta la otra columna;
-  cabecera y pestañas siguen visibles). El estado vive en `DiskUIState`
-  (`maximizedVolumesPanel`). El panel izquierdo es una pila de tablas, una por disco, con cabecera
-  colapsable en una línea (chevron + `Nombre — disk0` + tipo de medio más tenue y
-  capacidad/usado/libre a la derecha, con textos
-  de tinta contrastada), todas abiertas por defecto; cada tabla repite las
-  columnas `Name / Disk / Type / Size / Used / Free / Mounted / Mount`, con filas de una línea,
-  chevron, sin indentación (la jerarquía se lee por el chevron y la cabecera de la sección), cebra
-  y selección por botón de fila. Los títulos de Used, Free y Mounted van centrados, y los valores
-  de Mounted también; la celda Mount usa el mismo color de tinta que el resto, sin gris
-  secundario. La cabecera dibuja separadores arrastrables para redimensionar cada columna
-  (Name 90–400, Disk 62–150, Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por
-  defecto Name 132, Disk 70, Type 72, Size/Used/Free 46, Mounted 50 y Mount mínimo 40, con
-  spacing 5 y padding horizontal 6 (mínimo ≈549 pt). Los anchos viven en
-  `DiskUIState.volumeColumnWidths` para compartirse entre tablas y conservarse durante la sesión,
-  y Mount absorbe el espacio sobrante; el scroll vertical es único. En el panel a 1/2 de una
-  ventana de 1440 (≈559 pt) las ocho
-  columnas caben sin scroll horizontal; en ventanas más estrechas aparece scroll por tabla. Disk
-  muestra el `deviceIdentifier` de cada fila
+  alterar CPU/Memory/Network. **Volumes** muestra una barra de pestañas,
+  `DiskDeviceTabBar`, con una píldora por disco físico (raíz de `inventory.items`: icono,
+  `disk0` en monoespaciado y el nombre del medio truncado; al pasar el ratón, un popover
+  (`hoverHelpPopover`, 400 ms) muestra el nombre completo, el identificador, el medio y la
+  capacidad, y un clic con el popover abierto selecciona la pestaña). La pestaña activa vive en
+  `DiskUIState.volumesDiskID` y se conserva durante la sesión; al cambiarla se selecciona el disco
+  si la selección actual está fuera de él, así los dos paneles siguen visibles. La barra va encima
+  de todo, de modo que sobrevive a maximizar el árbol o el detalle, y se desplaza en horizontal
+  (`scrollTo` a la pestaña activa) cuando hay muchos discos. Bajo la barra, una **cabecera común**
+  (`DiskVolumesHeader`) ocupa todo el ancho del contenido, como la cabecera de la tabla: una banda
+  rectangular con lavado cálido del tinte de Disk (`AppSection.disk.tint`, de más a menos hacia la
+  derecha) y una línea inferior tenue. Muestra el nombre del disco activo seguido de los chips
+  informativos, alineados a la izquierda, una sola vez: `Capacity` (resaltado), `Used`, `Free`,
+  `Partitions`, `Containers` y `Volumes` (`DiskHeaderChip`); también queda fuera de los paneles,
+  así que se ve al maximizar. Bajo la
+  cabecera, el panel izquierdo es **un único árbol de disclosure** del disco activo: el disco
+  físico es la fila raíz (nivel 0) y debajo, indentados 14 pt por nivel (máximo 5), van
+  particiones, contenedores APFS, volúmenes y snapshots. El despliegue es un `+` / `−` de 14 pt
+  superpuesto a la fila (no cambia la selección) y unas guías verticales tenues (1 pt al 8 % de
+  tinta) marcan cada nivel para leer la dependencia. La fila raíz usa nombre 13 pt semibold y
+  fondo propio; el resto, 12.5 pt. Sin selección el árbol ocupa todo el ancho; con selección, el
+  divisor central es arrastrable y la proporción (`volumesSplitFraction`, por defecto 0.55) se
+  conserva durante la sesión. Al seleccionar un ítem no se abre ninguna tercera tarjeta ni se
+  desplaza la tabla. Cada tarjeta conserva una **tira fina de control** (solo iconos): maximizar
+  y restaurar en el árbol, y maximizar/restaurar y cerrar el inspector en el detalle; al
+  maximizar, la cabecera común y la tira del panel maximizado siguen visibles, y el estado vive en
+  `DiskUIState` (`maximizedVolumesPanel`). Las columnas son `Name / Disk / Type / Size / Used / Free / Mounted /
+  Mount`, con filas de una línea, cebra y selección por botón de fila; los títulos de Used, Free
+  y Mounted van centrados y la celda Mount usa el mismo color de tinta que el resto. La cabecera
+  dibuja separadores arrastrables para redimensionar cada columna (Name 110–400, Disk 62–150,
+  Type 58–180, Size 44–100, Used/Free 44–110, Mounted 50–90 pt); por defecto Name 183, Disk 62,
+  Type 90, Size/Used/Free 46, Mounted 50 y Mount mínimo 46, con spacing 5 y padding horizontal 6
+  (tabla mínima ≈616 pt; por debajo aparece scroll horizontal). Los anchos viven en
+  `DiskUIState.volumeColumnWidths` y Mount absorbe el espacio sobrante; el scroll vertical es
+  único y la cabecera de columnas se desplaza con el contenido. `--volumes-focus` filtra las
+  pestañas y muestra filas planas bajo la fila raíz, sin `+`/`−`.
+  Disk muestra el `deviceIdentifier` de cada fila
   (`disk0`, `disk0s2`, `disk3s1`…); Type
   combina la etiqueta corta del tipo (Disk/Partition/Container/Volume/Snapshot) con el sistema de
   ficheros (`Volume APFS`, `Partition MS-DOS`) en vez de `DiskPalette.kindLabel`, cuyas etiquetas
@@ -152,19 +192,25 @@
   fijas de 170 pt alineadas a la izquierda (no crecen al ampliar la ventana), y debajo los
   controles de escaneo, el progreso, `RadialDiskMap` y las tablas de contenidos y mayores
   archivos; I/O muestra el gráfico Data/Operations y la tabla de procesos por actividad de disco.
-  En Analyzer las tarjetas filtran el contenido; en Volumes la cabecera de la tarjeta muestra el
-  disco que se está viendo con los chips de capacidad y de
-  particiones/contenedores/volúmenes (con nombre y número, en una sola línea; el título se
-  reduce/trunca antes)
-  y no cambia con la selección; el gráfico no tiene bloque de resumen y el flag `--volumes-focus`
-  permite filtrar la lista para capturas.
+  En Analyzer las tarjetas filtran el contenido; en Volumes el detalle ya no repite el nombre ni
+  los chips del disco (viven en la cabecera común): la tarjeta solo lleva la tira de control
+  (maximizar y cerrar) y el gráfico, que mantiene el bloque Capacity/Free/Used del elemento
+  seleccionado; el flag `--volumes-focus` permite filtrar la lista para capturas. Mount sobre un volumen APFS cifrado y bloqueado abre
+  `VolumeUnlockSheet` (contraseña y «Remember this password in my keychain») en vez de montar, y
+  `--unlock-item <device>` abre la hoja para capturas. Mount, Unmount y Eject muestran una hoja
+  modal (`DiskOperationSheet`) que reúne progreso y resultado en el mismo sitio, sea cual sea la
+  superficie o pestaña desde la que se lancen: mientras corre, spinner y el paso actual; al
+  terminar bien, un check se cierra solo a los 1,5 s; si falla, el mensaje seleccionable espera a
+  **Close**. Esta hoja sustituye la antigua franja inline de `DiskView`.
 - `DaemonsView`: inventario launchd deduplicado por label (`DaemonDeduplicator`). Las tarjetas
   **Agents** y **Daemons** alternan el tipo dentro del conjunto, y **Running / Stopped / Disabled /
   Not loaded** alternan ese estado, con la misma semántica: se muestran las filas de los valores
   pulsados y apagar todos los de un grupo no coincide con ninguna fila. Las seis tarjetas usan una
-  rejilla fija de seis columnas para caber en una fila y se quedan en su ancho mínimo (máximo
-  170 pt, el de `KBTheme.summaryCardMinWidth`), alineadas a la izquierda: al ampliar la ventana el
-  espacio libre queda a la derecha. **Scope** y **Origin** son
+  rejilla fija de seis columnas para caber en una fila y se quedan en su ancho máximo local
+  (140 pt, `DaemonsView.cardMaxWidth`), alineadas a la izquierda: al ampliar la ventana el
+  espacio libre queda a la derecha. Su ayuda usa `hoverHelpPopover` (el mismo modificador que el
+  aviso DoH/DoT de DNS): el popover aparece tras 400 ms de hover y se mantiene mientras el
+  ratón sigue encima. **Scope** y **Origin** son
   `CheckboxFilterGroup` (cápsulas con checkboxes, como NetworkingFilterBar). La búsqueda vive en
   la cabecera de la tarjeta sobre la tabla (patrón de `CPUProcessTable`), con el
   contador “N of M services” justo al lado del campo. La tabla es
@@ -249,16 +295,54 @@
   application groups de los entitlements—, Saved State, launch items, Logs, WebKit/HTTPStorages)
   con la coincidencia de AppCleaner (bundle id case-insensitive por `contains`/prefijo,
   nombres sensibles a mayúsculas) y un recorrido profundo de `~/Library` y `/Library`; los bundles
-  se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por tipo y
-  origen. `ApplicationsModel` cachea leftovers y
+  se clasifican en User/System según las rutas de `BundlePaths.plist` y la tabla filtra por
+  origen (**Scope**), búsqueda y **Kind** mediante `Components/CheckboxFilterGroup`, todo en una
+  sola línea de cabecera. `kindFilter` puede quedar vacío y oculta todas las filas;
+  `scopeFilter` no puede vaciarse. `visibleBundles` aplica Scope, búsqueda y Kind.
+  `ApplicationsView` muestra junto a los selectores de sub-pestaña una franja
+  `SectionStatsStrip` con cifras grandes: Apps, Widgets y Plugins (`applicationCount`,
+  `widgetCount`, `pluginCount`) en el inventario, y Packages, Formulae, Casks y Outdated en
+  Homebrew; el contenedor adopta el acento de la sub-pestaña activa. La cabecera de la sección es un
+  `SectionHeader` plano: Applications no tiene cards en ninguna sub-pestaña. Los checkboxes, el
+  aviso compacto de Full Disk Access, el buscador y **Rescan** comparten esa cabecera.
+  `ApplicationsModel` expone `widgetCount`/`pluginCount` (y
+  `extensionCount` como suma) y cachea leftovers y
   tamaños; `TrashCoordinator` mueve a la papelera las rutas escribibles del usuario y envía las de
   `/Library` y `/Applications` al daemon root mediante `trashItems`, validado con
-  `KBPathPolicy`.
+  `KBPathPolicy`. Si el borrado deja fallos, `TrashFailureReport` reúne todas las rutas con su
+  mensaje y código y `TrashFailureSheet` las muestra en una hoja de 760×580 con texto
+  monoespaciado seleccionable, guía de FDA y **Copy Report**; el éxito y el fallo del helper usan
+  el alert «Removal finished». La hoja se presenta con `pendingOutcome` una vez cerrada la
+  confirmación. Al confirmar se reproduce el crujido de Finder (`finder/move to trash.aif`) con
+  `SystemSoundPlayer` (AudioToolbox); como todo UI sound, respeta «Play user interface sound
+  effects» y el volumen de efectos, sin preferencia propia.
+- `ApplicationsTab`/`HomebrewModel`/`HomebrewRunner`: la sub-pestaña **Homebrew** ejecuta el brew
+  detectado en `/opt/homebrew/bin/brew` o `/usr/local/bin/brew` con `info --installed --json=v2`
+  —el mismo método que Homebrew.app, cuya cadena aparece en REA en su binario v0.6.0— y decodifica
+  `formulae` y `casks`, incluidos `homepage`, `license`, `caveats`, `dependencies`,
+  `runtime_dependencies`, `artifacts`, `depends_on` e `installed_time`. La UI no tiene cards: un
+  filtro dentro de un contenedor con el material de las tablas reúne el buscador y el checkbox
+  **Outdated** (`onlyOutdated`, incluido en `isFiltering` y aplicado en `filtered(_:)`); los
+  totales se muestran en la franja de la cabecera. Debajo, dos tablas
+  —**Casks** (izquierda) y **Formulae** (derecha)— con split 50/50 arrastrable mediante
+  `Components/PanelResizeDivider`
+  (compartido con Disk → Volumes); la fracción (ancho de Casks) vive en
+  `UIState.homebrew.splitFraction`. Cada tabla
+  muestra bajo su título «N installed · N outdated» y, solo al filtrar, «N of M» en la cabecera.
+  Dentro de cada cask se distingue Application/CLI.
+  `HomebrewRunner` deriva `brewPrefix` del binario y `HomebrewModel` construye
+  `installPaths` (kegs, `opt`, Caskroom y targets de artifacts). `HomebrewSizer` estima los tamaños
+  con un único `du -sk` sobre esos `sizePaths` (no el disco) y los reparte por paquete.
+  `HomebrewModel` refresca bajo demanda en background, conserva los datos si falla un refresco y
+  nunca ejecuta `uninstall`: los comandos solo se muestran y se copian al portapapeles, con
+  timeout y sin shell (`CommandRunner`).
 - `DockIconController`/`DockIconView`: `NSDockTile.contentView` con una vista AppKit que dibuja
   CPU usage/history, red, disco (`IOBlockStorageDriver`), memoria, presión, GPU y energía; el
   controlador vive en `KancerberoApp`, refresca cada 0,5 s y no depende de ninguna vista. La
   preferencia es `@AppStorage("dockIconStyle")` y “Show Application Icon” pone el contentView a
-  `nil` para recuperar el icono de la app.
+  `nil` para recuperar el icono de la app. `AppDelegate.applicationDockMenu` construye el submenú
+  **Dock Icon** del clic derecho en el Dock: solo lee y escribe esa misma clave, y el controlador
+  aplica el cambio en el siguiente refresco.
 - `StatusBar`: barra inferior contextual; muestra métricas de la sección activa y el estado global
   del daemon/actualización de la fuente correspondiente.
 - `SystemStatusView`: ventana “System status” (escena `Window` con id `system-status`, abierta con
@@ -271,33 +355,66 @@
   `retryDaemonConnection`, `repairDaemonService` (unregister + register para re-lanzar la
   aprobación), `revealAppInFinder` y `openApplicationsFolder`. La
   ventana abre Settings/Finder y usa SMAppService; no ejecuta sudo ni scripts.
+- `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
+  Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
+  (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta
+  `registerDaemonService(openApprovalSettings: false)` y `filter.enableFilter()`; después hace
+  polling cada 2 s con `AppModel.refreshDaemonSetupState()` y
+  `FilterModel.refreshActivationState(recheckPending:)`. `RootView` lo abre una sola vez
+  (`InstallStateStore.shouldAutoPresentOnboarding`), y también desde el menú Setup, System status o
+  `--show-setup`. `FilterController.refresh(preservingPendingApproval:)` evita que el polling borre
+  el estado de aprobación; `refreshActivationState(recheckPending:)` reenvía la activación con
+  throttle al volver de Ajustes.
+- `KBInstallState`/`InstallStateStore`: registro en
+  `~/Library/Application Support/Kancerbero/install-state.json` (directorio `0700`, fichero `0600`,
+  escritura atómica). Guarda `firstLaunchAt`, `lastLaunchAt`, `launchCount`, versión/build, macOS,
+  ruta, `inApplications`, `onboarding` (`shownAt`/`completedAt`/`skippedAt`) y el snapshot de
+  permisos (daemon, XPC, filtro, DNS, FDA). Migra instalaciones existentes mediante claves de
+  `UserDefaults` o estado vivo y conserva el fichero corrupto como
+  `install-state.corrupt-<fecha>.json`.
+- `KBLog`/`KBFileLogRotator`/`ApplicationLog`: logs de la app en
+  `~/Library/Logs/Kancerbero/kancerbero.log` (rotación ~1 MiB, 3 ficheros, `0600`; directorio
+  `0700`), con línea ISO8601 + nivel + categoría y espejo a `os.Logger`. `ApplicationLog` registra
+  el arranque, un snapshot cada 15 s (solo cambios) y el cierre; el daemon y la extensión siguen
+  usando solo el log unificado. No se registran endpoints, IPs, dominios DNS ni rutas de usuario.
 - Persistencia: `@AppStorage("selectedSection")`, `@AppStorage("networkingTab")`,
-  `@AppStorage("diskTab")` y `@AppStorage("dockIconStyle")`. El estado de UI de cada sección (filtros, tarjeta activa, selección,
-  panel de detalle y tablas expandidas) vive en `UIState`, un `@Observable` inyectado desde
+  `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")` y `@AppStorage("dockIconStyle")`. El
+  estado de UI de cada sección (filtros, tarjeta activa, selección,
+  panel de detalle, tablas expandidas y la fracción del split de Homebrew) vive en `UIState`, un
+  `@Observable` inyectado desde
   `KancerberoApp`. Es **solo de sesión**: sobrevive a la destrucción de las vistas al cambiar de
-  sección/subpestaña, pero no se guarda en disco. Los overrides `--networking-focus`,
+  sección/subpestaña, pero no se guarda en disco. Sí persisten el registro de instalación
+  (`install-state.json`) y los logs de la app (`kancerbero.log`). Los overrides `--show-setup`,
+  `--setup-step` y `--reset-onboarding` controlan la captura y el reinicio del asistente. Los
+  overrides `--networking-focus`,
   `--networking-transport`, `--networking-ip` y `--networking-state` (listas separadas por comas;
   `all` o un valor desconocido no filtran), `--networking-connection-search`,
   `--networking-interface-search`,
   `--networking-process-domain`, `--networking-process-ip` (alias ipv4/ipv6),
   `--networking-process-protocol`, `--networking-process-socket`,
-  `--networking-search`, `--networking-resolve-names`, `--sidebar-collapsed`, `--daemon-*`,
-  `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
+  `--networking-search`, `--networking-resolve-names`, `--networking-dns-search`,
+  `--networking-dns-selected`, `--sidebar-collapsed`, `--daemon-*`,
+  `--volumes-focus`, `--volumes-maximized`, `--volumes-disk`, `--analyzer-focus`, `--unlock-item`,
   `--disk-io-search`, `--disk-io-selected`, `--disk-io-graph`, `--disk-units`, `--cpu-search`,
   `--cpu-selected`, `--memory-search`, `--memory-selected`, `--energy-search` y
-  `--energy-selected` se aplican una sola vez al crear `UIState`.
+  `--energy-selected` se aplican una sola vez al crear `UIState`. Los overrides
+  `--applications-kind` (`none` vacía el filtro) y `--applications-scope` se aplican al crear
+  `ApplicationsModel`, y `--applications-homebrew-outdated` al crear `HomebrewModel`; como esos
+  modelos viven en `KancerberoApp`, los filtros sobreviven al cambio de sub-pestaña.
   En Networking, `resolveNames` (apagado por defecto) también es de sesión: `AppModel` mantiene
   `hostNames` más una caché negativa y `HostNameResolver` ejecuta `getnameinfo(...,
   NI_NAMEREQD)` en una cola GCD privada con concurrencia limitada, aplicando cada nombre en el
   main actor para que las celdas pasen de IP a hostname de forma incremental.
 - Tarjetas colapsables: `UIState.collapsedCardSections` guarda las secciones cuyo dashboard está
   oculto (solo sesión). El botón global del toolbar, delante del selector de intervalo, aplica
-  “todo o nada” a las 7 secciones y `CollapsibleSectionHeader` añade un control `Hide/Show cards`
-  a cada cabecera para cambiar solo esa pestaña; `Cmd+Shift+H` alterna el global. Cada vista
-  envuelve su bloque de tarjetas en `if !ui.cardsCollapsed(for:)` con `.transition(.opacity)`; la
-  tabla permanece fuera del condicional y absorbe el espacio. Al colapsar se resetean los filtros
-  que solo viven en las tarjetas: `networking.focus`, `disk.volumesFocus` y
-  `disk.analyzerFocus` a `.scanned`. Los overrides `--cards-collapsed`, `--cards-expanded` y
+  “todo o nada” a todas las secciones y `CollapsibleSectionHeader` añade un control `Hide/Show
+  cards` a cada cabecera para cambiar solo esa pestaña; `Cmd+Shift+H` alterna el global. Cada vista
+  con cards envuelve su bloque en `if !ui.cardsCollapsed(for:)` con `.transition(.opacity)`; la
+  tabla permanece fuera del condicional y absorbe el espacio. Applications no tiene cards: usa
+  `SectionHeader` y no muestra el control local, aunque `.applications` siga en el conjunto global
+  (el toggle global no produce cambio visible allí). Al colapsar se resetean los filtros que solo
+  viven en las tarjetas: `networking.focus`, `disk.volumesFocus` y `disk.analyzerFocus` a
+  `.scanned`. Los overrides `--cards-collapsed`, `--cards-expanded` y
   `--cards-collapsed-sections` permiten capturar los estados sin tocar `UserDefaults`.
 - Settings: `KancerberoApp` añade una escena nativa `Settings` con `SettingsView`, con tamaño por
   defecto 940×680, mínimo 880×620 y redimensionable. La vista es una ventana propia con barra
@@ -342,16 +459,20 @@
   ejecución como insignia en la banda del título y el panel lateral lista las versiones del
   ejecutable/app bundle (Kancerbero, daemon y filtro). La UI no repite el build. Runbook:
   `docs/updates.md`.
-- Disk → Volumes mantiene `expanded`, `volumesFocus`, `volumeColumnWidths` y
-  `volumesSplitFraction` en `UIState`. La
+- Disk → Volumes mantiene `expanded`, `volumesFocus`, `volumesDiskID`, `volumeColumnWidths` y
+  `volumesSplitFraction` en `UIState`. La pestaña activa se resuelve con `volumesDiskID` y
+  `pendingVolumesDiskID` (`--volumes-disk`): la selección de una fila mantiene la pestaña, la
+  selección de otra raíz la cambia, y un disco desconectado deja la pestaña de respaldo (raíz de
+  `/`, o la primera) sin seleccionar fila. La
   expansión inicial se hace una sola vez (`didExpandVolumesOnce`); los refrescos de inventario solo
   podan ids obsoletos, así que el colapso manual se conserva. Los anchos de columna se comparten
-  entre todas las tablas y sobreviven a cambiar de disco o de sección (solo se conservan en la
-  sesión, no en `UserDefaults`). El reparto de los dos paneles (por defecto 0.5) también es de
-  sesión. La tarjeta All limpia el filtro y re-expande las tablas completas.
-  Pulsar un rectángulo del treemap limpia el foco, expande los ancestros y selecciona el ítem
-  (`DiskModel.select`), de modo que las tablas y el detalle siempre apuntan al mismo elemento; la
-  tabla no hace scroll-to-selection, así que su posición vertical no cambia.
+  entre discos y sobreviven a cambiar de pestaña o de sección (solo se conservan en la
+  sesión, no en `UserDefaults`). El reparto de los dos paneles (por defecto 0.55) también es de
+  sesión.
+  Pulsar un rectángulo del treemap limpia el foco, cambia a la pestaña del disco del ítem,
+  expande los ancestros y lo selecciona
+  (`DiskModel.select`), de modo que el árbol y el detalle siempre apuntan al mismo elemento; el
+  árbol no hace scroll-to-selection, así que su posición vertical no cambia.
 - Apariencia: el primer botón del toolbar alterna claro/oscuro con un icono `moon`/`sun.max` según
   el modo efectivo. `appearanceMode` persiste en `@AppStorage` (`system` por defecto; valores
   `light`/`dark`); `KBAppearance.apply` asigna `NSApp.appearance`, por lo que el cambio alcanza
@@ -363,7 +484,8 @@
   `--networking-connection-search`, `--networking-process-domain`,
   `--networking-process-ip` (alias ipv4/ipv6), `--networking-process-protocol`,
   `--networking-process-socket`, `--networking-search`, `--networking-resolve-names`,
-  `--volumes-focus`, `--volumes-maximized`, `--analyzer-focus`,
+  `--networking-dns-search`, `--networking-dns-selected`,
+  `--volumes-focus`, `--volumes-maximized`, `--volumes-disk`, `--analyzer-focus`, `--unlock-item`,
   `--disk-io-search`, `--disk-io-selected`,
   `--disk-io-graph`, `--cpu-search`, `--cpu-selected`, `--memory-search`,
   `--memory-selected`, `--energy-search`, `--energy-selected`, `--screenshot-dock`,
@@ -406,7 +528,9 @@
    - `PROC_PIDFDVNODEPATHINFO` para rutas y tamaño de ficheros.
    - `proc_pidfdinfo` exige mismo uid salvo root: el daemon root es necesario para otros usuarios.
    - La pestaña **Open Files and Ports** fusiona por `fd` los descriptores de `PROC_PIDLISTFDS` con
-     la información de socket (`protocolLabel`, endpoints y estado). `Ports` en Statistics es el
+     la información de socket (`protocolLabel`, endpoints y estado). La tabla ordena las columnas
+     FD, Type, State y Size con anchos estrechos y máximos acotados, y deja **Name** al final para
+     que absorba el ancho restante. `Ports` en Statistics es el
      número de sockets abiertos, el equivalente público más cercano al contador de AM.
 
 ## Daemons
@@ -464,8 +588,10 @@
     visible. Los tiles grandes muestran nombre + usado + porcentaje (o `Not mounted`). Cada
     etiqueta incluye el identificador del dispositivo y el tipo (`disk3s5 · Macintosh HD - Data
     · APFS volume`, `disk0s2 · Container · Partition`) y los padres dejan un inset visible
-    (12/9/7 pt normal) alrededor de los hijos para leer la contención. Cada partición muestra
-    además su usado y porcentaje alineado a la derecha en la cabecera. Cada partición reserva
+    (12/9/7 pt normal) alrededor de los hijos para leer la contención. El libre de un contenedor
+    con más de un volumen se rotula `Shared free space` (lo comparten sus volúmenes); con un
+    único volumen, o en discos/particiones sin APFS, sigue siendo `Free space`. Cada partición
+    muestra además su usado y porcentaje alineado a la derecha en la cabecera. Cada partición reserva
     altura suficiente para los volúmenes que contiene (altura recursiva con tope 520/600 pt), de
     modo que las particiones pequeñas muestran su contenido y no hay leyenda debajo del treemap.
     La altura del treemap y de la barra se ajusta al alto disponible de la tarjeta: se mide el
@@ -534,7 +660,10 @@
     representa su parte del usado del contenedor (el resto usa usado/capacidad). Para contenedores
     y volúmenes APFS se añade una fila “Shared with” con el contenedor y los volúmenes implicados.
     El chrome de la tarjeta conserva sus acentos.
-  - No se ejecuta ningún proceso externo.
+  - El inventario no ejecuta ningún proceso externo. `Encrypted` y `Locked` se leen de las
+    propiedades del `IOMedia` (DiskArbitration no siempre las expone en un volumen bloqueado).
+    Un volumen APFS cifrado y bloqueado se desbloquea con `diskutil apfs unlockVolume` al pulsar
+    Mount: primero en la app, y solo si faltan privilegios en el daemon root.
 - **Escaneo (`DiskScanner`)**
   - Una llamada C a `kb_disk_list_directory` por directorio; la capa C usa `open(O_RDONLY |
     O_DIRECTORY)` y `getattrlistbulk` con `ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME |
@@ -671,7 +800,10 @@
 - Mach service: `uno.kayros.kancerbero.daemon.service` (label del job y plist: el mismo nombre).
 - Protocolo: `handshake`, `subscribe`, `request`, `unsubscribe`; callback `push`.
 - `request` transporta un `KBRequestMessage` con `kind`: `trashItems`, `daemonAction`,
-  `daemonServices` y `processSignal`. `processSignal` lleva `pid`, `startTimeUS`, `expectedUID`,
+  `daemonServices`, `processSignal` y `unlockVolume`. `unlockVolume` es el reintento privilegiado
+  del desbloqueo APFS: lleva `deviceIdentifier`, `volumeUUID?` y la contraseña como `Data`, y
+  responde in-band con `KBUnlockVolumeResult` (`ok`, `code`, `message`). Es aditivo y no sube
+  `schema`; `hello.capabilities.unlock` (opcional, nil en daemons antiguos) anuncia el soporte. `processSignal` lleva `pid`, `startTimeUS`, `expectedUID`,
   `expectedPath` opcional, la señal enumerada y, solo para otro uid/root, el external form de
   Authorization Services; la respuesta es in-band (`KBProcessSignalResult`). La UI deshabilita la
   ruta privilegiada si `hello.capabilities.kill` no está presente (daemon anterior).
@@ -728,7 +860,9 @@
   persiste en `UserDefaults` (`filterBlockAll.v1`) y lo reenvía al conectar; la extensión lo
   guarda en su `rules.plist`, así que sigue bloqueando aunque la app esté cerrada. En
   `handleNewFlow` se evalúa antes que reglas y decisiones recordadas: deniega todo con
-  `"block all"`. Al activarlo, la extensión resuelve y deniega los flujos ya pausados para
+  `"block all"`, excepto los flujos del propio proceso de la extensión (el reenvío del DNS proxy),
+  que quedan siempre permitidos para no romper la resolución. Al activarlo, la extensión resuelve
+  y deniega los flujos ya pausados para
   aprobación (con `resolved` para cerrar la hoja) y `applyDecisionLocked` fuerza deny mientras
   siga activo. Los flujos ya establecidos no se tocan.
 - La extensión responde a `setRules` con `FilterAck.message = FilterVersion.build` (su propio
@@ -749,7 +883,9 @@
   filter» corre en segundo plano sin bloquear el resto. Las operaciones de `NEFilterManager`
   (`loadFromPreferences`/`saveToPreferences`/`removeFromPreferences`) tienen un timeout de 5 s
   con una continuación one-shot, para que un daemon de NetworkExtension que no responde deje el
-  estado en `.failed` en vez de colgar la UI. Ventana **Filter rules**
+  estado en `.failed` en vez de colgar la UI. La barra del Filter muestra junto a **Filter flows**
+  un resumen de las reglas (total y desglose Allow/Deny/Ask con los colores de `PolicyBadge`) que
+  se actualiza con `filter.rules`. Ventana **Filter rules**
   (`FilterRulesView`, abierta con **Filter Rules…** desde el Filter) con estado, reglas y decisiones
   recordadas. La columna **Policy** es un badge pulsable que abre un popover con Ask/Allow/Deny,
   checkmark en la actual y la descripción de cada opción (el `Menu` nativo perdía el color y la
@@ -768,6 +904,48 @@
   Developer ID + provisioning profile. En Debug se usan los archivos `-Development.entitlements`
   con el valor sin sufijo (`content-filter-provider`), que es lo que conceden los perfiles Mac
   Team (ver `docs/verification.md`).
+
+## DNS (DNS proxy)
+
+- La **misma system extension** declara un segundo provider con el extension point
+  `com.apple.networkextension.dns-proxy` (`KancerberoFilter.DNSProxyProvider`) en
+  `Resources/Filter/Info.plist`. Apple ejecuta todos los providers de una sysex en **un único
+  proceso** y solo permite **un endpoint XPC con nombre**, así que `FilterDataProvider` y
+  `DNSProxyProvider` comparten `FilterCore.shared`, el listener `NEMachServiceName` y el timer de
+  flush. `FilterCore` activa el listener al primer provider y lo destruye cuando no queda ninguno.
+- El DNS proxy se configura con `NEDNSProxyManager` (independiente de `NEFilterManager`): puede
+  capturar con el filtro apagado y viceversa. La app escucha
+  `NEDNSProxyConfigurationDidChange` porque solo puede haber un DNS proxy del sistema activo:
+  activar el de otra app apaga el nuestro. `DNSProxyController` modela los estados
+  unsupported/notInstalled/requiresApproval/activating/disabled/enabled/failed; la activación de
+  la sysex se comparte con `FilterController.ensureExtensionInstalled()`.
+- `DNSFlowSession` recibe los flujos UDP y TCP del puerto 53, los abre y los **reenvía al resolver
+  original** con `NWConnection` (`setMetadata(on:)` propaga la identidad). El reenvío ocurre antes
+  de parsear: un paquete malformado o un fallo del parser nunca rompe la resolución. Sin resolver
+  numérico el flujo se cierra con error, nunca se bloquea el DNS en silencio.
+- UDP usa `readDatagrams`/`writeDatagrams` con el endpoint de cada datagrama; TCP usa `readData`,
+  `write` y `DNSTCPFramer` (prefijo de longitud de 2 bytes, reensamblado acotado a 128 KiB). La
+  consulta crea un `DNSQueryRecord`; la respuesta actualiza el mismo UUID con `rcode`, respuestas
+  (A/AAAA/CNAME/PTR/NS/SRV/TXT, máximo 8) y latencia. El timeout de 5 s marca `unanswered`.
+- Atribución: `NEFlowMetaData.sourceAppAuditToken` permite resolver PID y ruta reales. Las
+  consultas que hace el resolvedor del sistema aparecen como `mDNSResponder`; las que abre la app
+  directamente, como la app. DoH/DoT no son visibles y mDNS (5353) no pasa por este proxy.
+- `DNSMessage.swift` es un parser puro (Foundation + Darwin, sin `libresolv`) con límites de
+  tamaño, labels, punteros de compresión (detección de bucles) y `rdlength`; se prueba standalone
+  con `Tests/KancerberoTests/DNSMessageTests.swift`.
+- Estado y transporte: la extensión guarda hasta 500 registros en memoria (sin disco) y los
+  empuja en `FilterPush.dns` (máximo 64 por flush) con `removedDNS`; el snapshot inicial incluye
+  `dnsQueries`. `FilterStatus` añade `dnsProxyRunning` y `dnsLastError`. Los campos son opcionales
+  y no se sube el schema, así que app y extensión de versiones distintas siguen conectando.
+- UI: sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla Time/Process/Domain/Type/Answer/
+  Latency/RCode/Resolver, búsqueda, selección y orden, estados de captura y aviso de build
+  antiguo; en la barra de búsqueda, junto al filtro, el estado y los cuatro contadores
+  (consultas, q/min, dominios y fallos), y el aviso **DoH/DoT not captured** con un popover que
+  aparece tras 400 ms de hover y se mantiene mientras el ratón siga encima. La pestaña
+  muestra la última captura aunque el proxy esté apagado.
+- Entitlements: `dns-proxy-systemextension` (Release) o `dns-proxy` (Debug/App Store) en app y
+  extensión, más `com.apple.security.network.client` en la extensión para el reenvío. Los perfiles
+  Developer ID deben habilitar **DNS Proxy** en ambos App IDs.
 
 ## Variante Mac App Store
 

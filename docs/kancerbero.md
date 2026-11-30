@@ -2,12 +2,11 @@
 
 [← Volver al README en inglés](../README.md)
 
-Monitor de red para macOS inspirado en Activity Monitor. Muestra tráfico por proceso,
+Monitor de red para macOS. Muestra tráfico por proceso,
 conexiones por proceso, contadores por interfaz y una ventana de inspección por proceso con
-estadísticas, memoria, ficheros abiertos y puertos, al estilo de Activity Monitor.
+estadísticas, memoria, ficheros abiertos y puertos.
 
-El diseño se basa en ingeniería inversa de `Activity Monitor.app` con REA (ver
-`private-apis.md`), no en suposiciones: Activity Monitor obtiene el tráfico por proceso de
+El diseño se basa en apis (ver`private-apis.md`) y obtiene el tráfico por proceso de
 `NetworkStatistics.framework`, los totales de interfaz de `sysctl(NET_RT_IFLIST2)` y los ficheros
 abiertos de `lsof`. kancerbero usa la misma fuente para el tráfico y mejora el inspector usando
 `libproc` estructurado (con `lsof` solo como fallback).
@@ -38,11 +37,19 @@ El detalle de binarios, permisos, instalación y librerías está en
 
 - **Networking** — a la izquierda, una tarjeta **Activity** con tres métricas —procesos con
   sockets, conexiones totales y conexiones activas (con tráfico en los últimos 10 s)— donde las
-  dos de conexiones actúan como filtro (todas / solo activas), y una tarjeta **Protocols** con el
-  desglose TCP4/TCP6/UDP4/UDP6/UNIX/OTHER; primero, la tarjeta **Network statistics**, fija a la
-  izquierda, con las tasas actuales **Upload** arriba y **Download** debajo, en bits/s (pkt/s
-  como subtítulo) y, bajo un separador, los totales acumulados **Bytes** y **Packets** In/Out
-  desde el arranque. A la derecha, la tarjeta **Traffic** se adapta hasta un mínimo y lleva en la
+  dos de conexiones actúan como filtro (todas / solo activas); los tres tiles internos usan el
+  resaltado de su color (lavado y borde degradados, con hover) y el foco se marca con check y
+  borde reforzado. A continuación, una tarjeta **Protocols** con el
+  desglose TCP4/TCP6/UDP4/UDP6/UNIX/OTHER: los TCP/UDP siguen el foco
+  Processes/Active y los UNIX se cuentan desde el inventario de sockets de libproc. Connections y
+  Active acotan también los UNIX al mismo conjunto de procesos que la tabla (procesos con
+  conexiones y procesos con flujos activos, respectivamente); Download, Upload, Processes y la
+  ausencia de foco muestran el total global (los procesos que solo tienen sockets UNIX dejan de
+  aportar en Connections/Active). Primero, la tarjeta
+  **Network statistics**, fija a la izquierda, con las tasas actuales **Upload** arriba y
+  **Download** debajo, en bits/s (pkt/s como subtítulo) y, bajo un separador, los totales
+  acumulados **Bytes** y **Packets** In/Out desde el arranque. A la derecha, la tarjeta **Traffic**
+  se adapta hasta un mínimo y lleva en la
   cabecera, en una sola línea, el título, la leyenda con **Upload** y **Download** (punto de
   color, etiqueta y tasa en las unidades del modo activo) y el selector **Bits/Packets** glass a
   la derecha; cada entrada de la leyenda alterna el foco de su dirección al pulsarla. El gráfico
@@ -87,6 +94,16 @@ El detalle de binarios, permisos, instalación y librerías está en
   `GB`). El selector de **Interval** ajusta la cadencia real de Networking y CPU; con el daemon
   conectado reenvía la suscripción y en local despierta el bucle de polling. Al cambiarlo, los
   historiales se reinician para que el eje temporal del gráfico coincida con la nueva cadencia.
+- **DNS** — sub-pestaña **DNS**; la barra del filtro reúne, junto a la búsqueda, el estado de
+  captura y cuatro contadores (consultas totales, q/min, dominios únicos y fallos), y termina con
+  el aviso **DoH/DoT not captured**, cuyo popover, tras 400 ms con el ratón encima, explica
+  que DoH y DoT van cifrados dentro de HTTPS/TLS y no pasan por el proxy; se mantiene mientras el
+  ratón siga sobre el aviso. La captura se activa con
+  `NEDNSProxyManager` de forma independiente
+  del filtro de contenido: la extensión reenvía cada consulta a su resolver original y observa la
+  respuesta. La tabla muestra Time, Process, Domain, Type, Answer, Latency, RCode y Resolver, con
+  búsqueda, selección, orden y **Clear**. Si la captura está apagada se conserva la última sesión
+  con un aviso; DoH/DoT y mDNS no son visibles. Solo puede haber un DNS proxy del sistema activo.
 - **Disk** — cuatro subpestañas:
   - **Filesystems** — tarjeta con todos los sistemas de ficheros montados, al estilo de
     `df`: Filesystem, Type, Size, Used, Available, Capacity, iused, ifree, %iused y Mounted on.
@@ -100,30 +117,34 @@ El detalle de binarios, permisos, instalación y librerías está en
     Diagnóstico: `KancerberoProbe disk filesystems` (bytes exactos).
   - **Volumes** — jerarquía nativa de discos físicos, particiones, contenedores APFS y volúmenes
     (IOKit + DiskArbitration + `getmntinfo`/`getattrlist`), con capacidad, usado, libre, punto de
-    montaje, UUID, roles APFS, modelo/protocolo y cifrado. No ejecuta procesos externos. La
-    cabecera de la tarjeta muestra el disco que se está viendo con el chip de capacidad resaltado y
-    los chips de Capacity/Partitions/Containers/Volumes (icono + nombre + número), más pequeños y
-    siempre en una sola línea: el nombre del disco se reduce o trunca antes; las tablas por disco
-    muestran la jerarquía
-    completa. El flag `--volumes-focus` sigue permitiendo filtrar las tablas para capturas. El
-    panel izquierdo es una pila de tablas, una por disco, con cabecera colapsable en una línea
-    (chevron, `Nombre — disk0`, tipo de medio más tenue y, a la derecha, capacidad · usado ·
-    libre), con textos en tinta contrastada; por defecto están todas abiertas. Cada tabla repite las columnas
-    **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y sin
-    indentación (la jerarquía se sigue por los chevrons y la cabecera de cada disco). Los títulos
+    montaje, UUID, roles APFS, modelo/protocolo y cifrado. No ejecuta procesos externos. Una
+    cabecera común (`DiskVolumesHeader`) sobre las dos tablas ocupa todo el ancho como una
+    cabecera de tabla: banda con lavado cálido del tinte de Disk y línea inferior, con el nombre
+    del disco seguido (a la izquierda) de los chips `Capacity` (resaltado), `Used`, `Free`,
+    `Partitions`, `Containers` y `Volumes`, una sola vez; el árbol y el detalle no repiten esa
+    información. El flag `--volumes-focus` sigue
+    permitiendo filtrar las filas para capturas. Una barra de pestañas (`DiskDeviceTabBar`) elige
+    el disco activo, con una píldora por disco físico (`disk0` y el nombre del medio truncado); al
+    pasar el ratón, un popover muestra el nombre completo, el identificador, el medio y la
+    capacidad. Debajo, el panel izquierdo es un único árbol con el disco como fila raíz, hijos
+    indentados 14 pt por nivel y `+` / `−` para desplegar, con guías verticales tenues por nivel;
+    cada tarjeta conserva solo una tira fina de control (maximizar y, en el detalle, cerrar). El
+    árbol repite las columnas
+    **Name / Disk / Type / Size / Used / Free / Mounted / Mount**, con filas de una línea y
+    selección por botón de fila. Los títulos
     de Used, Free y Mounted van centrados, y los valores de Mounted también. La cabecera
     separa las columnas con líneas arrastrables para redimensionarlas; los anchos se comparten
-    entre tablas y se conservan durante la sesión, y Mount absorbe el espacio sobrante. Con los
-    anchos por defecto las ocho columnas caben en el panel a 1/2 en una ventana de 1440, sin barra
-    horizontal; si no caben, cada tabla se desplaza horizontalmente.
+    entre pestañas y se conservan durante la sesión, y Mount absorbe el espacio sobrante. Por
+    defecto Name mide 183 pt; con el reparto por defecto las ocho columnas caben en una ventana de
+    1440, y si no caben el árbol se desplaza horizontalmente.
     Disk muestra el identificador del dispositivo de cada fila (`disk0`, `disk0s2`, `disk3s1`…);
     Type combina el tipo y el sistema de ficheros
     (`Volume APFS`, `Partition MS-DOS`, `Container APFS`; nombre completo en el tooltip) y Mounted
     Yes/No en volúmenes y snapshots, `—` en el resto. Mount usa el mismo color de tinta que el
     resto de celdas, no un gris más claro. Used incluye una mini barra (volúmenes: parte del usado
     del contenedor; resto: usado/capacidad) y Free muestra `—` en volúmenes (espacio compartido).
-    El panel de tablas y el de detalle se reparten el ancho a la mitad
-    (sin selección, las tablas ocupan todo); el divisor central se puede arrastrar para cambiar el
+    El panel del árbol y el de detalle se reparten el ancho (0.55 por defecto)
+    (sin selección, el árbol ocupa todo); el divisor central se puede arrastrar para cambiar el
     reparto y la proporción se conserva durante la sesión. La tabla conserva su posición de scroll
     al seleccionar un elemento. El detalle muestra una tarjeta hero con Capacity/Free/Used a la
     izquierda, una barra vertical de volúmenes en medio y un treemap rectangular anidado con la
@@ -139,15 +160,17 @@ El detalle de binarios, permisos, instalación y librerías está en
     filas compactas); los tiles suficientemente grandes
     muestran nombre, usado y porcentaje (los volúmenes vacíos, `Not mounted`). Cada etiqueta
     incluye el identificador y el tipo (`disk3s5 · Macintosh HD - Data · APFS volume`), y las
-    particiones/contenedores dejan un marco visible (inset 12/9/7 pt) alrededor de sus hijos. Las
+    particiones/contenedores dejan un marco visible (inset 12/9/7 pt) alrededor de sus hijos. El
+    libre de un contenedor con más de un volumen se rotula `Shared free space`; con un solo
+    volumen, o en discos/particiones sin APFS, sigue siendo `Free space`. Las
     particiones comparten un hueso claro, los contenedores un hueso medio y los volúmenes, por
     defecto, la paleta azul grisácea de tres tonos (`#c9cbd0 #b9bcc2 #a9adb4`; free `#f7f3ea`,
     residual `#d2c9ba`). Si hay un volumen seleccionado, ese pasa al azul de la app (`#4f93cc`) y
     los demás conservan los grises; cada partición muestra su usado y porcentaje alineado a la
     derecha en la cabecera. El texto de los tiles tiene un mínimo legible de 11.5 pt (12.5
-    maximizado): si no cabe se trunca con elipsis, nunca se reduce por debajo. La cabecera de la
-    tarjeta muestra el nombre del disco con el chip de capacidad resaltado y los chips de
-    componentes con sus nombres (icono + nombre + número); el disco aparece como contenedor raíz
+    maximizado): si no cabe se trunca con elipsis, nunca se reduce por debajo. El detalle no
+    repite el nombre ni los chips del disco (están en la cabecera común): la tarjeta solo lleva la
+    tira de control con maximizar y cerrar; el disco aparece como contenedor raíz
     dentro del treemap, con su banda de cabecera (`disk0`, capacidad, usado y libre) y las
     particiones dentro; el gráfico no lleva fondo ni recuadro exterior, se apoya directamente en
     la tarjeta de detalle. La tarjeta de detalle vuelve al material claro de la app, con un lavado
@@ -222,7 +245,9 @@ El detalle de binarios, permisos, instalación y librerías está en
   arrancar; solo se muestran las filas de los valores pulsados y un grupo sin nada pulsado no
   muestra filas. La búsqueda vive en la cabecera de la tarjeta Services y las tarjetas Running /
   Stopped / Disabled alternan ese estado en el filtro. Las seis tarjetas caben en una fila y
-  conservan su ancho mínimo (alineadas a la izquierda) al ampliar la ventana. La tabla es
+  conservan su ancho máximo (140 pt, alineadas a la izquierda) al ampliar la ventana; al mantener el ratón
+  sobre una tarjeta, su explicación aparece en un popover tras 400 ms y se mantiene mientras
+  el ratón siga encima. La tabla es
   ordenable por cualquiera de sus
   columnas. Los agentes duplicados entre los dominios
   GUI y User se deduplican por label, conservando ambos dominios en el detalle. Inspector con
@@ -230,7 +255,12 @@ El detalle de binarios, permisos, instalación y librerías está en
   Las acciones de sistema requieren el daemon root y confirmación; GUI/User funcionan en local.
   Los login items quedan para una iteración posterior.
 - **CPU** — dashboard tipo `htop`: tarjetas de CPU, load average, tareas/hilos y memoria con
-  sparklines; card de núcleos tipo muro ecualizador (`C1..CN`) con barritas rectangulares del
+  sparklines; la tarjeta **Load & tasks** muestra el load de 1 minuto con 5m/15m al pie y, al hacer
+  clic, abre un popover con los valores 1/5/15 min, el número de cores, tareas e hilos, un sparkline
+  del load con escala fija 0–N cores y una explicación de cómo macOS calcula el load average (hilos
+  runnable de la cola del scheduler, muestreo cada ~5 s, suavizado exponencial con constantes de
+  1/5/15 min y `getloadavg(3)`/`sysctl vm.loadavg`); card de núcleos tipo muro ecualizador
+  (`C1..CN`) con barritas rectangulares del
   histórico reciente de cada core, color por carga, grupos Performance/Efficiency, uso y
   temperatura por core, y temperatura de paquete vía IOHID (como btop); uptime; memoria y swap
   con desglose Active/Wired/Compressed/Cached/Free; y tabla de procesos ordenable con búsqueda
@@ -251,11 +281,46 @@ El detalle de binarios, permisos, instalación y librerías está en
   conector) con el gráfico de 12 h de carga, bandas verdes del tiempo en AC y «Time on AC/Battery»,
   consumo por proceso en vatios y wake-ups inactivos con histórico, procesos que impiden dormir, y
   tabla ordenada por energía (Command, PID, USER, Energy, Impact, Wake-ups, CPU%, Preventing Sleep).
+- **Applications** — desinstalador tipo AppCleaner. La cabecera de la tabla reúne en una sola línea
+  el buscador por nombre, bundle id o ruta, los checkboxes **Scope** (System/User) y **Kind**
+  (Apps/Widgets/Plugins), el aviso compacto de **Full Disk Access** (candado + «FDA off»; al
+  pulsarlo abre Ajustes, con el detalle en el tooltip), el contador y **Rescan**. Kind sustituye a
+  las antiguas tarjetas de tipo: se puede apagar uno, dos o los tres y, si se apagan los tres, no
+  se muestra ninguna fila. Scope no puede quedarse vacío. Junto a los selectores
+  Applications/Homebrew, alineada a la derecha, una franja con cifras grandes resume lo instalado:
+  **Apps**, **Widgets** y **Plugins** en el inventario, y **Packages**, **Formulae**, **Casks** y
+  **Outdated** en Homebrew. Cada cifra lleva su icono y color, y el contenedor adopta el acento de
+  la sub-pestaña activa.
+  Seleccionar una app abre el panel de ficheros relacionados; **Move to Trash** pide confirmación
+  y mueve la app y los elementos marcados a la papelera. Si el borrado falla, una hoja grande
+  lista todas las rutas no eliminadas con su error y código, permite seleccionar el texto y
+  ofrece **Copy Report** para llevarlo a otra aplicación; el éxito se avisa con un alert breve.
+  Al confirmar el borrado suena una vez el efecto de papelera de Finder, que sigue el ajuste
+  «Play user interface sound effects» del sistema.
+  La sección tiene dos sub-pestañas: **Applications** (lo anterior) y **Homebrew**. Homebrew ejecuta
+  `brew info --installed --json=v2` y muestra un filtro dentro de un contenedor con el mismo material
+  que las tablas, con el buscador y el checkbox **Outdated**, que filtra ambas tablas y se combina
+  con la búsqueda.
+  Las dos
+  tablas, **Casks** (izquierda) y **Formulae** (derecha), arrancan con el mismo ancho y un separador
+  arrastrable; cada una
+  añade bajo el título «N installed · N outdated». Cada fila muestra la versión instalada, el tamaño
+  estimado y badges (Application/CLI en casks, Outdated, Pinned, Deprecated, Disabled). El detalle
+  añade homepage, licencia, dependencias (directas, build, opcionales, recomendadas y runtime),
+  artifacts del cask, rutas de instalación (Cellar/opt o Caskroom y `.app`/binarios) y caveats. Los
+  tamaños son estimados con un único `du -sk` sobre las carpetas de los paquetes (Cellar/Caskroom y
+  bundles `.app`), no sobre el disco. Kancerbero **no desinstala** nada: el detalle explica cómo
+  hacerlo en Terminal y ofrece botones **Copy** para `brew uninstall --cask <token>` y
+  `brew uninstall --cask <token> --zap` (solo casks; `--zap`
+  borra además preferencias, cachés y datos). En la versión App Store el sandbox no puede ejecutar
+  brew y la sub-pestaña muestra un aviso.
 
 **Dock icon** — el menú `Dock Icon` (y Ajustes → Dock) cambia el icono del Dock por gráficos en
 vivo, igual que Activity Monitor: aplicación, uso e histórico de CPU, uso de red, actividad de
-disco, uso y presión de memoria, GPU y energía. La elección se guarda en `dockIconStyle`;
-`Clear History` vacía los históricos y “Show Application Icon” restaura el icono normal. Se dibuja
+disco, uso y presión de memoria, GPU y energía. El clic derecho sobre el icono del Dock abre
+también un submenú **Dock Icon** con esos mismos nueve estilos y una marca en el activo. La
+elección se guarda en `dockIconStyle` y se aplica en ≤0,5 s; `Clear History` vacía los históricos y
+“Show Application Icon” restaura el icono normal. Se dibuja
 con `NSDockTile.contentView` y sigue actualizándose aunque la ventana esté cerrada.
 
 La barra inferior es contextual: muestra métricas de la sección activa (tráfico, capacidad de
@@ -270,6 +335,22 @@ para activar, abrir Login Items, reintentar, reparar/re-registrar, refrescar o r
 falta Acceso Total al Disco, la fila correspondiente abre una guía paso a paso y la pestaña
 Applications muestra un aviso para desbloquear los contenedores de otras apps.
 
+**Primer arranque.** En la primera ejecución de la build Developer ID, Kancerbero abre una sola vez
+la ventana **Set up Kancerbero**: intenta registrar el daemon y activar la network extension, y guía
+la aprobación en **Ajustes → General → Login Items & Extensions** (Allow in the Background y Network
+Extensions). Incluye pasos opcionales para **Full Disk Access** y la captura DNS, se puede terminar
+con advertencias y no bloquea la app. Después queda accesible en el menú **Setup → Set Up
+Kancerbero…** y en la acción **Setup guide…** de System status; no vuelve a aparecer sola. Al
+reabrirla manualmente no se registra ni activa nada automáticamente: solo se muestran estados y
+botones.
+
+Los logs de la app se escriben en **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotación a ~1 MiB,
+3 ficheros) con el arranque, el cierre y los cambios de registro/aprobación/conexión del daemon y de
+la extensión. El registro de instalación y el último estado de permisos viven en
+**`~/Library/Application Support/Kancerbero/install-state.json`**; ambos se pueden abrir desde
+**Setup → Reveal Logs in Finder** y desde System status. No se registran endpoints, IPs ni dominios
+DNS. En la variante App Store el asistente no existe y las rutas caen dentro del contenedor sandbox.
+
 La pestaña **Filter** muestra los flujos que ve la Network Extension (proceso, endpoints,
 protocolo, RX/TX por flujo y estado). En **Processes**, el escudo de cada fila marca un proceso
 como vigilado y, cuando lo está, muestra junto a él un badge con su política (Ask/Allow/Deny):
@@ -283,7 +364,10 @@ barra del Filter incluye **Resolve names** (comparte estado con la tabla de Conn
 **Filter Rules…**, que abre una ventana
 con el estado del filtro y la lista de reglas (cambiar la política pulsando su badge, y borrar
 seleccionando la fila y usando **Delete** en la cabecera, la papelera de la fila o el menú
-contextual) y de decisiones recordadas (borrar). La pestaña incluye además un interruptor global
+contextual) y de decisiones recordadas (borrar). Junto al campo **Filter flows**, un resumen
+compacto muestra el total de reglas y su desglose por política (Allow en verde, Deny en rojo y
+Ask en naranja), con los mismos colores que los badges de la ventana de reglas; sin reglas
+muestra «No rules». La pestaña incluye además un interruptor global
 **Block all new connections**: mientras está activo deniega todo flujo nuevo (también los de
 procesos con Allow o decisión recordada) sin crear ninguna regla, se conserva al reiniciar y la
 tarjeta se vuelve roja con un pulso; la barra de estado muestra **Blocking** (o **Block armed**
@@ -314,12 +398,32 @@ centra en el hueco entre el título y los controles de la derecha y se mantiene 
 redimensionar; al mostrar la sidebar, el selector y su reborde desaparecen. Los controles de la
 derecha conservan su posición.
 
+Las cards de las franjas de **Networking** (incluida **Traffic**), **CPU & GPU**, **Memory**,
+**Energy** y **Disk → I/O**, además de **Physical Memory** y las tarjetas de resumen de **Daemons**
+y **Disk → Analyzer**, comparten el resaltado de **Network statistics**: material
+con un lavado degradado del color de la tarjeta, borde degradado y sombra que se intensifican al
+pasar el ratón; **Activity** y **Traffic** conservan además su borde de foco. En las tarjetas de
+resumen, la selección mantiene el check, un relleno tenue y el borde reforzado. Las tablas y
+paneles mantienen su superficie neutra.
+
+Los tooltips y popovers aparecen siempre tras **400 ms**: los `.help` nativos (retardo global de
+la app), los popovers de ayuda al pasar el ratón, los popovers de detalle al hacer clic y los
+tooltips de las gráficas de Traffic, Disk I/O y el mapa radial. La ayuda de las cards usa el mismo
+popover al pasar el ratón que **Daemons**: se mantiene mientras el ratón siga encima y se cierra al
+salir; un clic sobre la card mientras la ayuda está visible cierra el popover y ejecuta la acción
+en ese mismo clic (alternar el filtro, fijar el foco o abrir el detalle). Si la card tiene detalle,
+el clic abre su popover y desactiva el de ayuda mientras está abierto; es el caso de **CPU**,
+**Cores**, **GPU**, **Load & tasks**, **Memory**, **Physical Memory** y **Energy**. En las gráficas,
+la línea o el sector resaltado puede aparecer de inmediato; el texto espera el mismo retardo.
+
 Las tarjetas de dashboard se pueden colapsar para dejar solo la cabecera, los filtros y la tabla.
 El botón de la toolbar (delante del selector de intervalo) colapsa o expande **todas** las
 secciones; el botón `Hide cards`/`Show cards` de cada cabecera cambia solo esa pestaña;
 `Cmd+Shift+H` alterna el estado global. El estado es solo de la sesión. Al colapsar se resetean los
 filtros que solo existen dentro de las tarjetas (foco de descarga/subida en Networking y foco de
-volumen/analizador en Disk) para no dejar tablas filtradas sin control visible.
+volumen/analizador en Disk) para no dejar tablas filtradas sin control visible. **Applications** ya
+no tiene cards en ninguna de sus sub-pestañas: su cabecera es plana, sin botón local, y el toggle
+global no produce ningún cambio visible en esa sección.
 
 ## Compilar
 
@@ -398,8 +502,15 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--cpu-search <texto>] [--cpu-selected <pid>] \
   [--memory-search <texto>] [--memory-selected <pid>] \
   [--energy-search <texto>] [--energy-selected <pid>] \
+  [--applications-tab inventory|homebrew] \
   [--applications-search <texto>] [--applications-selected <bundle-id>] \
+  [--applications-kind application|widget|plugin[,..]|none] \
   [--applications-scope user|system] \
+  [--applications-homebrew-search <texto>] \
+  [--applications-homebrew-selected <token>] \
+  [--applications-homebrew-outdated] \
+  [--setup-step welcome|daemon|network-extension|optional|finish] \
+  [--show-setup] [--reset-onboarding] \
   [--show-status] \
   [--screenshot-dock <ruta>] [--dock-style <estilo|all>] \
   [--networking-focus download|upload|connections|active|processes] \
@@ -429,10 +540,10 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
 `--cards-collapsed-sections` un estado mixto (lista de secciones); `--screenshot-size 1340x700`
 fija el tamaño de la ventana (mínimo 1340×700 con la sidebar; al ocultarla baja a 1088×700,
 porque el contenido aprovecha sus 252 pt). Los flags **sin valor** (`--cards-collapsed`, `--cards-expanded`,
-`--sidebar-collapsed`, `--disk-scan`, `--show-status`, `--networking-resolve-names`) deben ir al
-final de la línea de
-argumentos; si quedan en medio, macOS puede abrir la app sin ventana principal y la captura no se
-genera.
+`--sidebar-collapsed`, `--disk-scan`, `--show-status`, `--networking-resolve-names`,
+`--applications-homebrew-outdated`, `--show-setup`, `--reset-onboarding`)
+deben ir al final de la línea de argumentos; si quedan en medio, macOS puede abrir la app sin
+ventana principal y la captura no se genera.
 
 Guía paso a paso, comandos reproducibles y errores frecuentes:
 [`verification.md` → Captura visual de la UI sin TCC](verification.md#captura-visual-de-la-ui-sin-tcc).
@@ -444,7 +555,8 @@ Detalle de binarios, permisos, instalación y desinstalación en `daemons-and-li
 ### Servicio en background (SMAppService)
 
 La app embebe el helper y su plist en
-`Kancerbero.app/Contents/Library/LaunchDaemons/` y los registra con
+`Kancerbero.app/Contents/MacOS/KancerberoDaemon`, con el plist en
+`Kancerbero.app/Contents/Library/LaunchDaemons/`, y los registra con
 `SMAppService.daemon(plistName:)` al arrancar (una sola vez, salvo que el usuario lo haya
 desactivado) o desde la ventana **System status** / el menú **Daemon**. macOS lo muestra en
 **Ajustes → General → Login Items & Extensions → Allow in the Background** con el icono de
@@ -452,11 +564,9 @@ Kancerbero (vía `AssociatedBundleIdentifiers`); el usuario debe aprobarlo. La a
 `NSXPCConnection` privilegiado para el daemon de sistema.
 
 El servicio usa la identidad `uno.kayros.kancerbero.daemon.service` (label y Mach service) y el
-plist `uno.kayros.kancerbero.daemon.service.plist`. Es un identificador nuevo que evita los
-registros de ServiceManagement/BTM de versiones anteriores: macOS guarda un *launch constraint*
-por label y, si ya no coincide, volver a registrar el mismo label no lo refresca (`Launch
-Constraint Violation`). La actualización desregistra una vez el servicio anterior `.v2`; al cambiar
-la identidad, macOS pide aprobar de nuevo el background item en Login Items.
+plist `uno.kayros.kancerbero.daemon.service.plist`. macOS guarda un *launch constraint* por label;
+si el layout del bundle cambia, la app re-registra una vez para que launchd resuelva el nuevo
+`BundleProgram` y macOS puede pedir aprobar de nuevo el background item en Login Items.
 
 El daemon se firma con el **mismo identificador de code signing que la app**
 (`-i uno.kayros.kancerbero`) y sin ningún entitlement. ServiceManagement construye el launch
@@ -532,7 +642,14 @@ La build Debug ad-hoc puede mostrar la UI y el estado, pero no se espera que `re
 
 - Inventario nativo, sin `diskutil`: IOKit (`IOMedia`, `AppleAPFSMedia`, `AppleAPFSVolume`) para la
   jerarquía y los metadatos APFS; DiskArbitration para nombres, puntos de montaje, UUIDs, modelo y
-  cifrado; `getmntinfo` + `getattrlist(ATTR_VOL_*)` para capacidad y usado por volumen.
+  cifrado; `getmntinfo` + `getattrlist(ATTR_VOL_*)` para capacidad y usado por volumen. El estado
+  bloqueado de un volumen cifrado sale de las propiedades `Encrypted`/`Locked` del `IOMedia`.
+- Mount / Unmount / Eject usan DiskArbitration. Cada operación muestra una hoja modal
+  (`DiskOperationSheet`) con el progreso y el resultado en el mismo sitio: el éxito se cierra
+  solo a los 1,5 s y el fallo queda hasta **Close**. Un volumen APFS cifrado y bloqueado abre un
+  diálogo de contraseña (`VolumeUnlockSheet`) con opción de guardarla en el llavero; el
+  desbloqueo ejecuta `diskutil apfs unlockVolume -stdinpassphrase` primero en la app y, si faltan
+  privilegios, en el daemon root.
 - Análisis con `getattrlistbulk` por directorio (`ATTR_CMN_RETURNED_ATTRS`, `NAME`, `OBJTYPE`,
   `ATTR_FILE_TOTALSIZE/ALLOCSIZE`, `ATTR_DIR_ALLOCSIZE/MOUNTSTATUS`), sin seguir symlinks y sin
   cruzar puntos de montaje por defecto.
@@ -580,4 +697,5 @@ Compara con `netstat -ibI`, `lsof -nP -i`, `nettop` y Activity Monitor. Detalle 
   independiente por proceso con Statistics organizada en tres grupos visuales: Process (CPU, hilos,
   grupo, padre, usuario y ruta), Memory (footprint, real, virtual, private, shared y puertos) y
   System (llamadas Mach y Unix, mensajes Mach in/out, cambios de contexto, fallos y page ins),
-  además de Open Files and Ports (descriptores y sockets fusionados por fd).
+  además de Open Files and Ports (descriptores y sockets fusionados por fd), con las columnas
+  FD, Type, State, Size y Name, que ocupa el ancho restante y se expande al ensanchar la ventana.

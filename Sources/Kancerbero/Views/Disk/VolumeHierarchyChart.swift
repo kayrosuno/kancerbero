@@ -1569,17 +1569,29 @@ struct VolumeHierarchyChart: View {
         return ["\(bytes) used · \(percent)", "\(bytes) used", percent]
     }
 
-    private func treemapTypeLabel(_ node: HierarchyNode) -> String {
+    private func treemapTypeLabel(_ node: HierarchyNode,
+                                  sharedFree: Bool = false) -> String {
         switch node.role {
         case .partition: return "Partition"
         case .container: return "APFS container"
         case .volume: return "APFS volume"
-        case .free: return "Free space"
+        case .free: return sharedFree ? "Shared free space" : "Free space"
         case .residual: return "Snapshots & metadata"
         case .unallocated: return "Not allocated"
         case .used: return "Used"
         case .unknown: return "Usage unknown"
         }
+    }
+
+    /// A container's free space is shared by its volumes; the tile says so
+    /// when more than one volume can claim it.
+    private func isSharedFreeSpace(_ node: HierarchyNode,
+                                   ownerID: String?) -> Bool {
+        guard node.role == .free, let ownerID,
+              let owner = inventory.allItems.first(where: {
+                  $0.deviceIdentifier == ownerID
+              }) else { return false }
+        return owner.hasSharedFreeSpace
     }
 
     /// Avoids repeating the type when the node name already carries it.
@@ -1632,7 +1644,8 @@ struct VolumeHierarchyChart: View {
                                        ownerID: String?) -> [String] {
         let id = node.itemID ?? ownerID
         let name = node.label
-        let type = treemapTypeLabel(node)
+        let type = treemapTypeLabel(
+            node, sharedFree: isSharedFreeSpace(node, ownerID: ownerID))
         let suffix = typeSuffix(for: node)
 
         var idPart: [String] = []

@@ -9,8 +9,6 @@ struct DiskIOView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.byteUnitSystem) private var byteUnitSystem
 
-    @State private var statsHovering = false
-
     private let readTint = Color(red: 0.94, green: 0.56, blue: 0.18)
     private let writeTint = KBTheme.uploadTint
 
@@ -56,14 +54,7 @@ struct DiskIOView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
-        }
+        .cardHighlight(readTint, secondary: writeTint)
     }
 
     private func header(isData: Bool) -> some View {
@@ -161,35 +152,9 @@ struct DiskIOView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(LinearGradient(
-                    colors: [readTint.opacity(0.09), writeTint.opacity(0.05), .clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [readTint.opacity(statsHovering ? 0.55 : 0.30),
-                                 writeTint.opacity(statsHovering ? 0.55 : 0.30)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing),
-                    lineWidth: statsHovering ? 1.5 : 1)
-        }
-        .shadow(color: .black.opacity(statsHovering ? 0.16 : 0.06),
-                radius: statsHovering ? 12 : 10,
-                y: statsHovering ? 5 : 4)
-        .contentShape(RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous))
-        .onHover { hovering in
-            guard !reduceMotion else { return }
-            withAnimation(.snappy(duration: 0.2)) { statsHovering = hovering }
-        }
+        .cardHighlight(readTint, secondary: writeTint)
         .accessibilityElement(children: .contain)
-        .help("Read/write throughput over the last 60 samples; cumulative totals since boot.")
+        .hoverHelpPopover("Read/write throughput over the last 60 samples; cumulative totals since boot.")
     }
 
     private var statsHeader: some View {

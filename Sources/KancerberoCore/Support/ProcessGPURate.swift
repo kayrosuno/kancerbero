@@ -1,7 +1,7 @@
 import Foundation
 
 /// Turns the cumulative per-process GPU counter into the percentage of the
-/// sample window spent on the GPU. Activity Monitor reports 100% when the GPU
+/// sample window spent on the GPU. reports 100% when the GPU
 /// is busy for the whole window, so the value is capped.
 public enum ProcessGPURate {
     public static func percent(current: UInt64, previous: UInt64,

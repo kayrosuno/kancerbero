@@ -3,18 +3,31 @@ import KancerberoCore
 
 @main
 struct KancerberoApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var disk = DiskModel()
     @State private var applications = ApplicationsModel()
     @State private var ui = UIState()
     @State private var filter = FilterModel()
     @State private var dockIcon = DockIconController()
+    @State private var homebrew = HomebrewModel()
     @State private var updater = UpdaterModel()
     @AppStorage(KBPreferences.dockIconStyleKey)
     private var dockIconStyle = KBPreferences.dockIconStyleDefault
+    @AppStorage("applicationsTab")
+    private var applicationsTabRaw = ApplicationsTab.inventory.rawValue
+
+    private var currentApplicationsTab: ApplicationsTab {
+        ApplicationsTab.fromCommandLine()
+            ?? ApplicationsTab(rawValue: applicationsTabRaw)
+            ?? .inventory
+    }
 
     init() {
+        UserDefaults.standard.set(KBPreferences.helpDelayMilliseconds,
+                                  forKey: KBPreferences.initialToolTipDelayKey)
         KBAppearance.applyStored()
+        _ = InstallStateStore.shared
     }
 
     var body: some Scene {
@@ -25,11 +38,12 @@ struct KancerberoApp: App {
                 .environment(applications)
                 .environment(ui)
                 .environment(filter)
+                .environment(homebrew)
                 .environment(updater)
                 .task {
 #if !APP_STORE
                     if CommandLine.arguments.contains("--register-service") {
-                        await model.registerDaemonService()
+                        await model.registerDaemonService(openApprovalSettings: false)
                         print("service status: \(model.serviceStatus)")
                     } else if CommandLine.arguments.contains("--unregister-service") {
                         await model.unregisterDaemonService()
@@ -37,8 +51,20 @@ struct KancerberoApp: App {
                     }
 #endif
                     model.start()
+                    // Privileged fallback for unlocking encrypted volumes; the
+                    // app tries in-process first and only escalates on a
+                    // privilege failure.
+                    disk.unlockEscalation = { request in
+                        await model.unlockVolume(request)
+                    }
                     filter.start()
                     dockIcon.start(model: model)
+                    ApplicationLog.shared.launch(model: model, filter: filter,
+                                                  store: .shared)
+                    Task {
+                        await filter.refreshActivationState()
+                        ApplicationLog.shared.recordStateChange("startup")
+                    }
                     await ScreenshotMode.runIfRequested(model: model)
                 }
         }
@@ -47,6 +73,10 @@ struct KancerberoApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             SidebarCommands()
+
+#if !APP_STORE
+            SetupCommands()
+#endif
 
             CommandGroup(replacing: .appInfo) {
                 Button("About Kancerbero") {
@@ -78,13 +108,15 @@ struct KancerberoApp: App {
                 Button("Enable Background Daemon") {
                     Task { await model.registerDaemonService() }
                 }
-                .disabled(model.serviceStatus == .enabled
+                .disabled(!model.canManageDaemonService
+                          || model.serviceStatus == .enabled
                           || model.serviceActionInFlight)
 
                 Button("Disable Background Daemon") {
                     Task { await model.unregisterDaemonService() }
                 }
-                .disabled(model.serviceStatus == .notRegistered
+                .disabled(!model.canManageDaemonService
+                          || model.serviceStatus == .notRegistered
                           || model.serviceActionInFlight)
 
                 Divider()
@@ -121,7 +153,13 @@ struct KancerberoApp: App {
                 Button("Refresh Now") {
                     model.refreshNow()
                     Task { await disk.refreshInventory(force: true) }
-                    Task { await applications.refresh(force: true) }
+                    Task {
+                        if currentApplicationsTab == .homebrew {
+                            await homebrew.refresh(force: true)
+                        } else {
+                            await applications.refresh(force: true)
+                        }
+                    }
                 }
                 .keyboardShortcut("r")
                 Button(model.isPaused ? "Resume" : "Pause") {
@@ -138,6 +176,16 @@ struct KancerberoApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .windowResizability(.contentMinSize)
+
+#if !APP_STORE
+        Window("Set up Kancerbero", id: SetupWindow.id) {
+            SetupView()
+                .environment(model)
+                .environment(filter)
+        }
+        .defaultSize(width: 900, height: 660)
+        .windowResizability(.contentMinSize)
+#endif
 
         Window("Filter rules", id: FilterRulesWindow.id) {
             FilterRulesView()

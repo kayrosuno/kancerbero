@@ -199,9 +199,17 @@ struct DiskItemInfoView: View {
             row("Internal", yesNo(item.isInternal))
             row("Removable", yesNo(item.isRemovable))
             row("Writable", yesNo(item.isWritable))
-            row("Encrypted", yesNo(item.isEncrypted))
+            row("Encrypted", encryptedText)
+            if item.isLocked != nil {
+                row("Locked", yesNo(item.isLocked))
+            }
             row("SMART", "Unavailable via public APIs")
         }
+    }
+
+    private var encryptedText: String {
+        guard item.isEncrypted == true else { return yesNo(item.isEncrypted) }
+        return item.isLocked == true ? "Yes (Locked)" : "Yes"
     }
 
     private func row(_ title: String, _ value: String,

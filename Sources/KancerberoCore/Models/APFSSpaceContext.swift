@@ -138,6 +138,20 @@ public extension KBDiskInventorySnapshot {
         return nil
     }
 
+    /// Physical-disk root (a root of `items`) that contains `id`, or nil when
+    /// the identifier is not part of this snapshot.
+    func rootDisk(containing id: String) -> KBDiskItem? {
+        items.first { $0.item(withID: id) != nil }
+    }
+
+    /// Root of the disk that backs the running system (`/`), when mounted.
+    var bootDisk: KBDiskItem? {
+        guard let system = allItems.first(where: { $0.mountPoint == "/" }) else {
+            return nil
+        }
+        return rootDisk(containing: system.deviceIdentifier)
+    }
+
     /// Chart context for the selected item; nil for non-APFS media.
     func apfsSpaceContext(for item: KBDiskItem) -> APFSSpaceContext? {
         switch item.kind {

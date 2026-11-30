@@ -73,6 +73,8 @@ enum KBTheme {
     static let summaryCardMinWidth: CGFloat = 170
     static let summaryGridSpacing: CGFloat = 10
     static let summaryColumns = [GridItem(.adaptive(minimum: 170), spacing: 10)]
+    /// Fixed width of the narrow single-line summary cards.
+    static let compactSummaryCardWidth: CGFloat = 230
 
     static let downloadTint = Color(red: 0.16, green: 0.62, blue: 0.94)
     static let uploadTint = Color(red: 0.62, green: 0.42, blue: 0.95)
@@ -94,6 +96,7 @@ enum KBTheme {
     static let connectionsTint = Color(red: 0.20, green: 0.70, blue: 0.62)
     static let activeTint = Color(red: 0.16, green: 0.62, blue: 0.94)
     static let processesTint = Color(red: 0.94, green: 0.56, blue: 0.18)
+    static let dnsTint = Color(red: 0.20, green: 0.62, blue: 0.72)
     static let approvalAllowTint = Color(red: 0.20, green: 0.72, blue: 0.52)
     static let approvalDenyTint = Color(red: 0.92, green: 0.30, blue: 0.26)
 

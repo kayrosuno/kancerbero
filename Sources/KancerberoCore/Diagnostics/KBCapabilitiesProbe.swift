@@ -14,7 +14,8 @@ public enum KBCapabilitiesProbe {
             libprocAllUsers: root,
             interfaceSplits: true,
             trash: true,
-            kill: true
+            kill: true,
+            unlock: root
         )
     }
 }

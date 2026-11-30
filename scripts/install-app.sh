@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/Build/Products/Release/Kancerbero.app"
-DEST="${1:-/Applications/Kancerbero.app}"
+DEST="/Applications/Kancerbero.app"
 
 if [[ ! -d "$APP" ]]; then
     echo "missing Release app: $APP" >&2
@@ -11,6 +11,66 @@ if [[ ! -d "$APP" ]]; then
     exit 1
 fi
 
-rm -rf "$DEST"
-ditto "$APP" "$DEST"
-echo "installed: $DEST"
+version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+    "$APP/Contents/Info.plist" 2>/dev/null || true)"
+build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
+    "$APP/Contents/Info.plist" 2>/dev/null || true)"
+
+echo "release app: $APP"
+echo "version: ${version:-unknown} (${build:-unknown})"
+
+echo "checking signature"
+if codesign --verify --deep --strict "$APP" >/dev/null 2>&1; then
+    echo "codesign: valid"
+else
+    echo "warning: the app does not pass codesign --verify --deep --strict" >&2
+fi
+
+if spctl_out="$(spctl -a -vvv "$APP" 2>&1)"; then
+    source="$(printf '%s\n' "$spctl_out" | sed -n 's/^source=//p' | head -1)"
+    echo "gatekeeper: ${source:-accepted}"
+else
+    echo "warning: Gatekeeper rejected the app:" >&2
+    printf '%s\n' "$spctl_out" >&2
+fi
+
+if xcrun stapler validate "$APP" >/dev/null 2>&1; then
+    echo "notarization: stapled"
+else
+    echo "warning: no stapled notarization ticket" >&2
+fi
+
+# Finder cannot replace the bundle while the app is running.
+if pgrep -x Kancerbero >/dev/null 2>&1; then
+    echo "closing Kancerbero"
+    pkill -x Kancerbero >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -x Kancerbero >/dev/null 2>&1 || break
+        sleep 0.3
+    done
+fi
+
+cat <<EOF
+
+Install Kancerbero with Finder (no terminal copy needed):
+
+  1. Finder opens with Kancerbero.app selected and /Applications.
+  2. Drag Kancerbero.app to /Applications and confirm "Replace".
+     Authenticate if macOS asks; Finder keeps the app owned by you.
+  3. Open /Applications/Kancerbero.app. If macOS asks, approve Kancerbero in
+     System Settings > General > Login Items & Extensions.
+
+Verify after the drag:
+
+  defaults read "$DEST/Contents/Info" CFBundleVersion
+  find "$DEST/Contents" -maxdepth 3 \\( -name 'KancerberoDaemon' -o -name '*daemon*.plist' \\) | sort
+  codesign --verify --deep --strict --verbose=2 "$DEST"
+  spctl -a -vvv "$DEST"
+  xcrun stapler validate "$DEST"
+
+Expected daemon layout: Contents/MacOS/KancerberoDaemon and only
+Contents/Library/LaunchDaemons/uno.kayros.kancerbero.daemon.service.plist.
+
+EOF
+
+open -R "$APP"

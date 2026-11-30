@@ -125,17 +125,15 @@ xcodebuild -project Kancerbero.xcodeproj -scheme Kancerbero \
 
 APP="$ROOT/build/Build/Products/Release/Kancerbero.app"
 EXT="$APP/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension"
-DAEMON="$APP/Contents/Library/LaunchDaemons/KancerberoDaemon"
+DAEMON="$APP/Contents/MacOS/KancerberoDaemon"
 PRODUCT_DAEMON="$ROOT/build/Build/Products/Release/KancerberoDaemon"
 COMPONENTS="$ROOT/Config/ComponentVersions.xcconfig"
 
-# The launchd Label, the MachServices key and KancerberoXPCNames.machService
-# must stay in sync, or the app ships a daemon it cannot reach. The legacy
-# `.v2` plist is embedded only to unregister the previous service; remove this
-# block together with it after the migration release.
+# The launchd Label, the MachServices key, the BundleProgram path and
+# KancerberoXPCNames.machService must stay in sync, or the app ships a daemon it
+# cannot reach.
 DAEMON_PLIST_DIR="$APP/Contents/Library/LaunchDaemons"
 MAIN_DAEMON_PLIST="$DAEMON_PLIST_DIR/uno.kayros.kancerbero.daemon.service.plist"
-LEGACY_DAEMON_PLIST="$DAEMON_PLIST_DIR/uno.kayros.kancerbero.daemon.plist"
 
 require_daemon_plist() {
     if [[ ! -f "$1" ]]; then
@@ -174,13 +172,14 @@ if [[ "$main_label" != "$mach_matches" || "$main_machs" != "{\"$mach_matches\":t
     exit 1
 fi
 
-if [[ -f "$LEGACY_DAEMON_PLIST" ]]; then
-    require_daemon_plist "$LEGACY_DAEMON_PLIST"
-    legacy_label="$(/usr/libexec/PlistBuddy -c 'Print :Label' "$LEGACY_DAEMON_PLIST")"
-    if [[ "$legacy_label" != "uno.kayros.kancerbero.daemon.v2" ]]; then
-        echo "legacy daemon plist no longer describes uno.kayros.kancerbero.daemon.v2" >&2
-        exit 1
-    fi
+main_bundle_program="$(/usr/libexec/PlistBuddy -c 'Print :BundleProgram' "$MAIN_DAEMON_PLIST")"
+if [[ "$main_bundle_program" != "Contents/MacOS/KancerberoDaemon" ]]; then
+    echo "daemon BundleProgram is '${main_bundle_program:-<unset>}', expected Contents/MacOS/KancerberoDaemon" >&2
+    exit 1
+fi
+if [[ -e "$DAEMON_PLIST_DIR/KancerberoDaemon" ]]; then
+    echo "the daemon executable must not live in Contents/Library/LaunchDaemons; move it to Contents/MacOS" >&2
+    exit 1
 fi
 
 # The built app is authoritative: the generated xcconfig may already belong to
@@ -313,8 +312,16 @@ for key in com.apple.application-identifier \
     fi
 done
 
+if [[ "$(entitlements_of "$APP")" != *"dns-proxy-systemextension"* ]]; then
+    echo "release app is missing the dns-proxy-systemextension Network Extension value" >&2
+    echo "enable DNS Proxy on the app ID and regenerate its Developer ID profile" >&2
+    exit 1
+fi
+
 for key in content-filter-provider-systemextension \
+           dns-proxy-systemextension \
            com.apple.security.app-sandbox \
+           com.apple.security.network.client \
            com.apple.application-identifier; do
     if [[ "$(entitlements_of "$EXT")" != *"$key"* ]]; then
         echo "embedded filter extension is missing expected entitlement $key" >&2
@@ -322,6 +329,11 @@ for key in content-filter-provider-systemextension \
         exit 1
     fi
 done
+
+if [[ "$(entitlements_of "$EXT")" == *"network.server"* ]]; then
+    echo "the network extension must not carry network.server" >&2
+    exit 1
+fi
 
 if [[ "$(entitlements_of "$EXT")" == *"get-task-allow"* ]]; then
     echo "release extension still carries get-task-allow; it is a development build" >&2

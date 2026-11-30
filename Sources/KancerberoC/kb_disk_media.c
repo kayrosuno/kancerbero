@@ -431,6 +431,30 @@ int kb_disk_media_list(kb_disk_media **out, size_t *count)
             }
         }
 
+        /*
+         * DiskArbitration does not reliably report encryption for a locked
+         * APFS volume, because the volume metadata is only readable after
+         * unlocking. The IOMedia object does expose both flags.
+         */
+        CFTypeRef locked = IORegistryEntryCreateCFProperty(
+            service, CFSTR("Locked"), kCFAllocatorDefault, 0);
+        if (locked) {
+            item.is_locked = copy_bool(locked);
+            CFRelease(locked);
+        }
+
+        CFTypeRef iokit_encrypted = IORegistryEntryCreateCFProperty(
+            service, CFSTR("Encrypted"), kCFAllocatorDefault, 0);
+        if (iokit_encrypted) {
+            if (copy_bool(iokit_encrypted)) {
+                item.is_encrypted = 1;
+            }
+            CFRelease(iokit_encrypted);
+        }
+        if (item.is_locked) {
+            item.is_encrypted = 1;
+        }
+
         if (item.volume_name[0] == '\0') {
             strncpy(item.volume_name, item.media_name,
                     sizeof(item.volume_name) - 1);

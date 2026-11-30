@@ -36,6 +36,7 @@ struct DiskView: View {
     }
 
     var body: some View {
+        @Bindable var disk = disk
         VStack(spacing: 14) {
             CollapsibleSectionHeader(
                 section: .disk,
@@ -58,18 +59,6 @@ struct DiskView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
-                }
-            }
-
-            if let progress = disk.operationProgress {
-                HStack { ProgressView().controlSize(.small); Text(progress).font(.caption) }
-            }
-            if let error = disk.operationError {
-                HStack(alignment: .top) {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange).textSelection(.enabled)
-                    Spacer()
-                    Button("Dismiss") { disk.operationError = nil }
                 }
             }
 
@@ -111,13 +100,24 @@ struct DiskView: View {
                 await disk.startScan()
             }
         }
+        .sheet(item: $disk.unlockRequest) { request in
+            VolumeUnlockSheet(request: request)
+                .environment(disk)
+        }
+        .sheet(item: $disk.operationDialog) { _ in
+            // Reads the live dialog so progress and outcome share one sheet.
+            DiskOperationSheet()
+                .environment(disk)
+        }
     }
 
     private var contextLabel: String? {
         switch tab {
         case .volumes:
-            let count = disk.inventory?.mountedVolumes.count ?? 0
-            return "\(count) mounted volumes"
+            let disks = disk.inventory?.items.count ?? 0
+            let volumes = disk.inventory?.mountedVolumes.count ?? 0
+            return "\(disks) disk\(disks == 1 ? "" : "s") · "
+                + "\(volumes) mounted volume\(volumes == 1 ? "" : "s")"
         case .filesystems:
             let systemCount = disk.filesystemSnapshot?.filesystems.count ?? 0
             return "\(systemCount) filesystems"

@@ -2,6 +2,11 @@ import Foundation
 import SwiftUI
 
 enum KBPreferences {
+    /// Delay before help tooltips and hover/click popovers appear.
+    static let helpDelayMilliseconds = 400
+    /// AppKit user-default key (milliseconds) for native `.help` tooltips.
+    static let initialToolTipDelayKey = "NSInitialToolTipDelay"
+
     static let tabAnimationsKey = "tabAnimationsEnabled"
     static let tabAnimationsDefault = true
 

@@ -24,6 +24,8 @@ struct RadialDiskMap: View {
     @Environment(\.byteUnitSystem) private var byteUnitSystem
 
     @State private var hoveredID: String?
+    @State private var tooltipID: String?
+    @State private var tooltipTask: Task<Void, Never>?
 
     private let maxDepth = 3
     private let minimumLabelAngle = 0.28
@@ -43,8 +45,8 @@ struct RadialDiskMap: View {
                     .position(layout.center)
                     .allowsHitTesting(false)
 
-                if let hoveredID,
-                   let sector = layout.sectors.first(where: { $0.id == hoveredID }) {
+                if let tooltipID,
+                   let sector = layout.sectors.first(where: { $0.id == tooltipID }) {
                     tooltip(sector)
                         .padding(8)
                 }
@@ -56,6 +58,25 @@ struct RadialDiskMap: View {
                     hoveredID = sector(at: location, layout: layout)?.id
                 case .ended:
                     hoveredID = nil
+                }
+            }
+            .onChange(of: hoveredID) { _, newValue in
+                tooltipTask?.cancel()
+                guard let newValue else {
+                    tooltipID = nil
+                    return
+                }
+                // Once visible, follow the cursor without hiding; only the
+                // first appearance waits for the shared delay.
+                if tooltipID != nil {
+                    tooltipID = newValue
+                    return
+                }
+                tooltipTask = Task { @MainActor in
+                    try? await Task.sleep(
+                        for: .milliseconds(KBPreferences.helpDelayMilliseconds))
+                    guard !Task.isCancelled else { return }
+                    tooltipID = newValue
                 }
             }
             // A single click selects (or clears); a double click navigates.
@@ -81,6 +102,9 @@ struct RadialDiskMap: View {
             onCenterTap()
         }
         .animation(.snappy(duration: 0.25), value: focus.id)
+        .onDisappear {
+            tooltipTask?.cancel()
+        }
     }
 
     // MARK: - Layout

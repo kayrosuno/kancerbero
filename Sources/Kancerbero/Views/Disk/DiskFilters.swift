@@ -1,4 +1,5 @@
 import Foundation
+import KancerberoCore
 
 enum DiskVolumesFocus: String, CaseIterable, Identifiable, Sendable {
     case disks
@@ -23,24 +24,28 @@ enum DiskVolumesFocus: String, CaseIterable, Identifiable, Sendable {
 /// Session-only widths for the Disk → Volumes tables. Stored in `DiskUIState`
 /// so every disk table shares the same columns while the section is visible.
 struct DiskVolumeColumnWidths: Equatable {
-    var name: CGFloat = 132
-    var disk: CGFloat = 70
-    var type: CGFloat = 72
+    /// Wide enough to keep nested (indented) names readable.
+    var name: CGFloat = 183
+    /// Device identifiers only (`disk3s1s1`), so it can stay narrow.
+    var disk: CGFloat = 62
+    /// Fits "Container APFS", "Partition APFS" and "Partition MS-DOS".
+    var type: CGFloat = 90
     var size: CGFloat = 46
     var used: CGFloat = 46
     var free: CGFloat = 46
     var mounted: CGFloat = 50
     /// The Mount column absorbs any width left over by the other columns.
-    var mountMinimum: CGFloat = 40
+    /// Wide enough for the header even when the table has to scroll.
+    var mountMinimum: CGFloat = 46
 
-    static let nameRange: ClosedRange<CGFloat> = 90...400
+    static let nameRange: ClosedRange<CGFloat> = 110...400
     static let diskRange: ClosedRange<CGFloat> = 62...150
     static let typeRange: ClosedRange<CGFloat> = 58...180
     static let sizeRange: ClosedRange<CGFloat> = 44...100
     static let usedRange: ClosedRange<CGFloat> = 44...110
     static let freeRange: ClosedRange<CGFloat> = 44...110
     static let mountedRange: ClosedRange<CGFloat> = 50...90
-    static let mountMinimumRange: ClosedRange<CGFloat> = 40...400
+    static let mountMinimumRange: ClosedRange<CGFloat> = 46...400
 
     static func clamp(_ value: CGFloat,
                       to range: ClosedRange<CGFloat>) -> CGFloat {
@@ -53,7 +58,7 @@ enum DiskVolumesSplit {
     static let dividerWidth: CGFloat = 10
     static let treeMinimumWidth: CGFloat = 300
     static let detailsMinimumWidth: CGFloat = 360
-    static let defaultFraction: CGFloat = 0.5
+    static let defaultFraction: CGFloat = 0.55
 
     static func clampedFraction(_ fraction: CGFloat,
                                 availableWidth: CGFloat) -> CGFloat {
@@ -64,6 +69,43 @@ enum DiskVolumesSplit {
         let upper = 1 - detailsMinimumWidth / availableWidth
         guard lower < upper else { return defaultFraction }
         return min(max(fraction, lower), upper)
+    }
+}
+
+/// Layout constants for the Volumes disclosure tree.
+enum DiskVolumeTreeMetrics {
+    /// Horizontal step per hierarchy level.
+    static let indentWidth: CGFloat = 14
+    /// Width reserved for the + / − control.
+    static let disclosureSize: CGFloat = 14
+    /// Deeper rows reuse the last step so the Name column stays usable.
+    static let maxDepth = 5
+}
+
+extension KBDiskItem {
+    /// Short media description shared by the Volumes disk tabs and the card
+    /// header.
+    var volumesMediaLabel: String {
+        if isInternal == true { return "Internal" }
+
+        let model = deviceModel?.lowercased() ?? ""
+        let loweredName = name.lowercased()
+        let protocolName = deviceProtocol?.lowercased() ?? ""
+        if model.contains("disk image")
+            || loweredName.contains("disk image")
+            || protocolName.contains("virtual interface") {
+            return "Disk Image"
+        }
+
+        let bus = busName?.lowercased() ?? ""
+        if protocolName.contains("usb") || bus.contains("usb") {
+            return "USB"
+        }
+        if isRemovable == true { return "Removable" }
+        if let deviceProtocol, !deviceProtocol.isEmpty {
+            return deviceProtocol
+        }
+        return isInternal == false ? "External" : "Disk"
     }
 }
 

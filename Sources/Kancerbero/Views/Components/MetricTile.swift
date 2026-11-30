@@ -25,7 +25,13 @@ struct MetricTile: View {
     var valueScales = true
     var iconSize: CGFloat = 11
     var verticalPadding: CGFloat = 4
+    /// Tinted gradient wash and hover-emphasized border used by the Activity
+    /// card's three tiles.
+    var highlighted = false
     let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -34,15 +40,46 @@ struct MetricTile: View {
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(tint.opacity(isSelected ? 0.14 : 0.045))
+                    if highlighted {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: [tint.opacity(isSelected ? 0.18 : 0.10),
+                                         tint.opacity(isSelected ? 0.10 : 0.04)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing))
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(tint.opacity(isSelected ? 0.14 : 0.045))
+                    }
                 }
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(isSelected ? tint.opacity(0.9) : tint.opacity(0.18),
-                                      lineWidth: isSelected ? 1.5 : 1)
+                    if highlighted {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [tint.opacity(tileBorderOpacity),
+                                             tint.opacity(tileBorderOpacity * 0.65)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing),
+                                lineWidth: tileBorderWidth)
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(isSelected ? tint.opacity(0.9) : tint.opacity(0.18),
+                                          lineWidth: isSelected ? 1.5 : 1)
+                    }
                 }
+                .shadow(color: .black.opacity(highlighted && hovering ? 0.12 : 0),
+                        radius: 6,
+                        y: 2)
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .onHover { value in
+                    guard highlighted else { return }
+                    guard !reduceMotion else {
+                        hovering = value
+                        return
+                    }
+                    withAnimation(.snappy(duration: 0.2)) { hovering = value }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -50,7 +87,7 @@ struct MetricTile: View {
         .accessibilityHint(hint)
         .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .help(hint)
+        .hoverHelpPopover(hint, onActivate: action)
     }
 
     @ViewBuilder
@@ -131,6 +168,14 @@ struct MetricTile: View {
             .lineLimit(1)
             .frame(minWidth: valueMinWidth ?? 0, alignment: .leading)
             .minimumScaleFactor(valueScales ? 0.65 : 1)
+    }
+
+    private var tileBorderOpacity: Double {
+        isSelected ? 0.9 : (hovering ? 0.55 : 0.32)
+    }
+
+    private var tileBorderWidth: CGFloat {
+        isSelected || hovering ? 1.5 : 1
     }
 
     private var accessibilityText: String {

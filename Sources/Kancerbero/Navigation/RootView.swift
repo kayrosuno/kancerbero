@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import KancerberoFilterContract
 
@@ -5,12 +6,14 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(DiskModel.self) private var disk
     @Environment(ApplicationsModel.self) private var applications
+    @Environment(HomebrewModel.self) private var homebrew
     @Environment(FilterModel.self) private var filter
     @Environment(UIState.self) private var ui
     @Environment(\.openWindow) private var openWindow
     @AppStorage("selectedSection") private var sectionRaw = AppSection.networking.rawValue
     @AppStorage("networkingTab") private var tabRaw = NetworkingTab.interfaces.rawValue
     @AppStorage("diskTab") private var diskTabRaw = DiskTab.volumes.rawValue
+    @AppStorage("applicationsTab") private var applicationsTabRaw = ApplicationsTab.inventory.rawValue
     @AppStorage(KBPreferences.tabAnimationsKey)
     private var tabAnimations = KBPreferences.tabAnimationsDefault
     @AppStorage(KBPreferences.appearanceModeKey)
@@ -94,6 +97,17 @@ struct RootView: View {
         )
     }
 
+    private var applicationsTab: Binding<ApplicationsTab> {
+        Binding(
+            get: {
+                ApplicationsTab.fromCommandLine()
+                    ?? ApplicationsTab(rawValue: applicationsTabRaw)
+                    ?? .inventory
+            },
+            set: { applicationsTabRaw = $0.rawValue }
+        )
+    }
+
     private static let contentMinWidth: CGFloat = 1088
     private static let windowMinWidth = KBTheme.sidebarWidth + contentMinWidth
 
@@ -171,7 +185,7 @@ struct RootView: View {
                         case .energy:
                             EnergyView()
                         case .applications:
-                            ApplicationsView()
+                            ApplicationsView(tab: applicationsTab)
                         }
                     }
                     .id(currentSection)
@@ -262,7 +276,14 @@ struct RootView: View {
         }
         .task {
             syncApproval(filter.pending)
-            await autoOpenStatusWindowIfRequested()
+            await autoOpenWindowsIfRequested()
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshServiceStatus()
+            Task {
+                await filter.refreshActivationState(recheckPending: true)
+            }
         }
         .sheet(item: $approvalRequest) { request in
             FilterApprovalSheet(request: request)
@@ -314,7 +335,11 @@ struct RootView: View {
         case .networking, .cpu, .memory, .energy:
             model.refreshNow()
         case .applications:
-            Task { await applications.refresh(force: true) }
+            if applicationsTab.wrappedValue == .homebrew {
+                Task { await homebrew.refresh(force: true) }
+            } else {
+                Task { await applications.refresh(force: true) }
+            }
         }
     }
 
@@ -322,7 +347,10 @@ struct RootView: View {
         switch currentSection {
         case .disk: return "Refresh volumes"
         case .daemons: return "Refresh services"
-        case .applications: return "Rescan applications"
+        case .applications:
+            return applicationsTab.wrappedValue == .homebrew
+                ? "Refresh Homebrew packages"
+                : "Rescan applications"
         default: return "Refresh now"
         }
     }
@@ -339,10 +367,30 @@ struct RootView: View {
         approvalRequest = pending.first
     }
 
-    /// Screenshot hook: `--show-status` opens the System status window after
-    /// the first snapshot arrives.
-    private func autoOpenStatusWindowIfRequested() async {
-        guard CommandLine.arguments.contains("--show-status") else { return }
+    /// First-run assistant and the `--show-setup` / `--show-status` hooks.
+    @MainActor
+    private func autoOpenWindowsIfRequested() async {
+        let arguments = CommandLine.arguments
+
+#if !APP_STORE
+        if arguments.contains("--show-setup") {
+            try? await Task.sleep(for: .milliseconds(800))
+            SetupLaunch.pendingOrigin = .diagnostic
+            openWindow(id: SetupWindow.id)
+            return
+        }
+
+        InstallStateStore.shared.adoptExistingInstallIfNeeded(model: model,
+                                                              filter: filter)
+        if InstallStateStore.shared.shouldAutoPresentOnboarding() {
+            try? await Task.sleep(for: .milliseconds(800))
+            SetupLaunch.pendingOrigin = .auto
+            KBLog.notice("onboarding auto-presented", category: .onboarding)
+            openWindow(id: SetupWindow.id)
+        }
+#endif
+
+        guard arguments.contains("--show-status") else { return }
         try? await Task.sleep(for: .milliseconds(800))
         openWindow(id: SystemStatusWindow.id)
     }

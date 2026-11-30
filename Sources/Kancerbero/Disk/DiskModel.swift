@@ -4,6 +4,40 @@ import Darwin
 import Observation
 import KancerberoCore
 
+/// Pending passphrase prompt for an encrypted, locked APFS volume.
+struct VolumeUnlockRequest: Identifiable, Equatable {
+    let id = UUID()
+    let deviceIdentifier: String
+    let name: String
+    let volumeUUID: String?
+    let account: String?
+    var hadStoredPassphrase: Bool
+}
+
+/// Modal dialog for a disk operation (mount, unmount, eject). It lives from
+/// the start of the operation until the user closes it, so progress and
+/// outcome share one sheet instead of two consecutive presentations.
+struct DiskOperationDialog: Identifiable, Equatable {
+    enum Phase: Equatable {
+        case running(progress: String)
+        case succeeded
+        case failed(message: String)
+    }
+
+    let id: UUID
+    let action: KBDiskAction
+    let name: String
+    var phase: Phase
+
+    init(id: UUID = UUID(), action: KBDiskAction, name: String,
+         phase: Phase = .running(progress: "Preparing…")) {
+        self.id = id
+        self.action = action
+        self.name = name
+        self.phase = phase
+    }
+}
+
 @MainActor
 @Observable
 final class DiskModel {
@@ -23,10 +57,27 @@ final class DiskModel {
     var filesystemError: String?
     var isLoadingFilesystems = false
 
-    var operationProgress: String?
-    var operationError: String?
+    /// Dialog shown for mount, unmount and eject: progress and outcome.
+    var operationDialog: DiskOperationDialog?
+    /// Non-nil while an operation runs; keeps the operation menus disabled.
+    var operationProgress: String? {
+        if case .running(let progress)? = operationDialog?.phase { return progress }
+        return nil
+    }
+    @ObservationIgnored
+    private var operationDialogDismissTask: Task<Void, Never>?
     private var ejectDisks: [String: String] = [:]
     private let operationService = DiskOperationService()
+
+    var unlockRequest: VolumeUnlockRequest?
+    var isUnlocking = false
+    var unlockError: String?
+    /// `--unlock-item <device>` opens the passphrase sheet for screenshots.
+    private var launchUnlockItemID: String?
+    /// Privileged fallback supplied by the app (root daemon). Nil in the App
+    /// Store variant, where unlocking is unavailable.
+    @ObservationIgnored
+    var unlockEscalation: ((KBUnlockVolumeRequest) async -> KBUnlockVolumeResult?)?
 
     private static var homeFilesystemPath: String? {
         let path = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path
@@ -50,15 +101,25 @@ final class DiskModel {
     }
 
     func canPerform(_ action: KBDiskAction, on target: KBDiskOperationTarget) -> Bool {
-        operationProgress == nil && operationPolicy?.steps(for: action, target: target) != nil
+        if action == .mount, unlockableItem(for: target) != nil {
+            return operationProgress == nil && !isUnlocking
+        }
+        return operationProgress == nil && operationPolicy?.steps(for: action, target: target) != nil
     }
 
     func perform(_ action: KBDiskAction, on target: KBDiskOperationTarget, name: String) async {
-        guard operationProgress == nil else { return }
+        guard operationDialog == nil else { return }
+        if action == .mount, let item = unlockableItem(for: target) {
+            beginUnlock(item)
+            return
+        }
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = nil
+        let dialogID = UUID()
+        // Set synchronously, before the first suspension, so a second request
+        // cannot start while this one is in flight.
+        operationDialog = DiskOperationDialog(id: dialogID, action: action, name: name)
         let originalInventory = inventory
-        operationProgress = "\(action.rawValue) · \(name)…"
-        operationError = nil
-        defer { operationProgress = nil }
         // Collect independent fresh snapshots even if a UI refresh is already
         // in flight. Never authorize an operation from cached menu state.
         let collector = inventoryCollector
@@ -67,6 +128,7 @@ final class DiskModel {
             return (inventory, FilesystemCollector.snapshot(), DiskOperationService.ejectDisks(in: inventory))
         }.value
         inventory = fresh.0; filesystemSnapshot = fresh.1; ejectDisks = fresh.2
+        var failure: String?
         do {
             guard let originalInventory,
                   let steps = operationPolicy?.steps(for: action, target: target),
@@ -97,21 +159,62 @@ final class DiskModel {
                       Self.sameDevices(Array(steps[index...]), before: fresh.0, after: latest.0) else {
                     throw KBDiskOperationError(message: "The device state or its protections changed during the operation.")
                 }
-                operationProgress = "\(step.action.rawValue) · \(name) (\(step.device))…"
+                updateOperationDialog(id: dialogID,
+                    phase: .running(progress: "\(step.action.rawValue) · \(step.device)…"))
                 try await operationService.execute(step)
             }
         } catch {
-            operationError = "\(action.rawValue) · \(name): \(error.localizedDescription)"
-            if action == .mount {
-                operationError! += " If the volume is locked, unlock it in Disk Utility and try again."
+            var message = error.localizedDescription
+            if action == .mount, item(for: target)?.isLocked == true {
+                message += " This volume can only be unlocked in Disk Utility."
             }
+            failure = message
         }
-        // Wait out a UI refresh so the final refresh cannot be skipped.
+        // Wait out a UI refresh so the final refresh cannot be skipped. The
+        // dialog stays in `.running` until the lists reflect the new state.
         while isLoadingInventory || isLoadingFilesystems {
             try? await Task.sleep(for: .milliseconds(50))
         }
         await refreshInventory(force: true)
         await refreshFilesystems()
+        if let failure {
+            updateOperationDialog(id: dialogID, phase: .failed(message: failure))
+        } else if operationDialog?.id == dialogID {
+            updateOperationDialog(id: dialogID, phase: .succeeded)
+            scheduleOperationDialogDismiss(id: dialogID)
+        }
+    }
+
+    // MARK: - Operation dialog
+
+    /// The only way to change the dialog's phase. A dialog the user already
+    /// closed (`nil`) or a newer operation replaced is never resurrected by a
+    /// late tail from the previous one.
+    private func updateOperationDialog(id: UUID,
+                                       phase: DiskOperationDialog.Phase) {
+        guard var dialog = operationDialog, dialog.id == id else { return }
+        dialog.phase = phase
+        operationDialog = dialog
+    }
+
+    /// A successful operation confirms itself for a moment and closes; a
+    /// failure stays open until the user closes it.
+    private func scheduleOperationDialogDismiss(id: UUID) {
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self,
+                  self.operationDialog?.id == id,
+                  self.operationDialog?.phase == .succeeded else { return }
+            self.operationDialog = nil
+            self.operationDialogDismissTask = nil
+        }
+    }
+
+    func closeOperationDialog() {
+        operationDialogDismissTask?.cancel()
+        operationDialogDismissTask = nil
+        operationDialog = nil
     }
 
     private static func sameDevices(_ steps: [KBDiskOperationStep],
@@ -123,6 +226,152 @@ final class DiskModel {
             return old.kind == new.kind && old.volumeUUID == new.volumeUUID
                 && old.mediaUUID == new.mediaUUID && old.parentID == new.parentID
                 && old.sizeBytes == new.sizeBytes
+        }
+    }
+
+    // MARK: - Encrypted volume unlock
+
+    private func item(for target: KBDiskOperationTarget) -> KBDiskItem? {
+        guard case .disk(let id, let identity) = target,
+              let local = inventory?.allItems.first(where: { $0.id == id }),
+              identity == nil || identity == KBDiskOperationIdentity(local) else {
+            return nil
+        }
+        return local
+    }
+
+    /// The volume a Mount request should unlock instead of mounting.
+    func unlockableItem(for target: KBDiskOperationTarget) -> KBDiskItem? {
+#if APP_STORE
+        // The sandbox cannot spawn diskutil and there is no root daemon.
+        _ = target
+        return nil
+#else
+        guard let item = item(for: target), item.isLockedEncryptedVolume,
+              let policy = operationPolicy else { return nil }
+        return VolumeUnlockPolicy.canUnlock(item,
+                                            isProtected: policy.isProtected(item.id))
+            ? item : nil
+#endif
+    }
+
+    /// Entry point for Mount on a locked encrypted volume. Tries a stored
+    /// Keychain passphrase first and prompts only when there is none or it
+    /// fails.
+    func beginUnlock(_ item: KBDiskItem) {
+        guard operationProgress == nil, unlockRequest == nil, !isUnlocking else { return }
+        guard let account = item.passphraseAccount else {
+            presentUnlockSheet(item, hadStored: false)
+            return
+        }
+        Task {
+            // Keychain lookups can block; keep them off the main actor.
+            let stored = await Task.detached(priority: .userInitiated) {
+                VolumePassphraseStore.passphrase(for: account)
+            }.value
+            guard let stored, VolumeUnlockPolicy.isValidPassphrase(stored) else {
+                presentUnlockSheet(item, hadStored: false)
+                return
+            }
+            await attemptUnlock(item, passphrase: stored, remember: false,
+                                fromStored: true)
+        }
+    }
+
+    func submitUnlock(_ passphrase: String, remember: Bool) async {
+        guard let request = unlockRequest, !isUnlocking else { return }
+        let data = Data(passphrase.utf8)
+        guard VolumeUnlockPolicy.isValidPassphrase(data) else {
+            unlockError = "Enter the volume password."
+            return
+        }
+        // Resolve the live item so the device identity is revalidated before
+        // running anything.
+        guard let item = inventory?.allItems.first(where: {
+            $0.deviceIdentifier == request.deviceIdentifier
+        }) else {
+            unlockError = "The volume is no longer available."
+            return
+        }
+        await attemptUnlock(item, passphrase: data, remember: remember,
+                            fromStored: false)
+    }
+
+    func cancelUnlock() {
+        guard !isUnlocking else { return }
+        unlockRequest = nil
+        unlockError = nil
+    }
+
+    func forgetSavedPassphrase() {
+        guard var request = unlockRequest, let account = request.account else { return }
+        request.hadStoredPassphrase = false
+        unlockRequest = request
+        unlockError = nil
+        Task.detached(priority: .utility) {
+            VolumePassphraseStore.remove(for: account)
+        }
+    }
+
+    private func presentUnlockSheet(_ item: KBDiskItem, hadStored: Bool,
+                                    message: String? = nil) {
+        unlockError = message
+        unlockRequest = VolumeUnlockRequest(
+            deviceIdentifier: item.deviceIdentifier,
+            name: item.name,
+            volumeUUID: item.volumeUUID,
+            account: item.passphraseAccount,
+            hadStoredPassphrase: hadStored)
+    }
+
+    private func attemptUnlock(_ item: KBDiskItem, passphrase: Data,
+                               remember: Bool, fromStored: Bool) async {
+        guard !isUnlocking else { return }
+        isUnlocking = true
+        defer { isUnlocking = false }
+
+        var outcome = await Task.detached(priority: .userInitiated) {
+            VolumeUnlockRunner.unlockAPFSVolume(
+                deviceIdentifier: item.deviceIdentifier, passphrase: passphrase)
+        }.value
+
+        // Privilege failures and unclassified errors are retried through the
+        // root daemon; a wrong passphrase or a non-encrypted volume is
+        // decisive and never leaves the app.
+        if !outcome.ok,
+           outcome.code == .notPrivileged || outcome.code == .failed,
+           let escalate = unlockEscalation {
+            let request = KBUnlockVolumeRequest(
+                deviceIdentifier: item.deviceIdentifier,
+                volumeUUID: item.volumeUUID,
+                passphrase: passphrase)
+            if let escalated = await escalate(request) {
+                outcome = KBVolumeUnlockOutcome(
+                    ok: escalated.ok,
+                    code: KBVolumeUnlockCode(rawValue: escalated.code ?? "") ?? .failed,
+                    message: escalated.message ?? outcome.message)
+            }
+        }
+
+        if outcome.ok {
+            if remember, let account = item.passphraseAccount {
+                _ = await Task.detached(priority: .utility) {
+                    VolumePassphraseStore.save(passphrase, for: account)
+                }.value
+            }
+            unlockRequest = nil
+            unlockError = nil
+            await refreshInventory(force: true)
+            await refreshFilesystems()
+            return
+        }
+
+        let message = outcome.message.isEmpty
+            ? "The volume could not be unlocked." : outcome.message
+        if unlockRequest == nil {
+            presentUnlockSheet(item, hadStored: fromStored, message: message)
+        } else {
+            unlockError = message
         }
     }
 
@@ -171,6 +420,7 @@ final class DiskModel {
         if let identifier = Self.argumentValue("--disk-item") {
             selectedItemID = identifier
         }
+        launchUnlockItemID = Self.argumentValue("--unlock-item")
 
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
@@ -241,6 +491,14 @@ final class DiskModel {
         inventory = snapshot
         inventoryError = snapshot.error
         isLoadingInventory = false
+
+        if let launchUnlockItemID,
+           let item = snapshot.allItems.first(where: {
+               $0.deviceIdentifier == launchUnlockItemID
+           }) {
+            self.launchUnlockItemID = nil
+            presentUnlockSheet(item, hadStored: false)
+        }
 
         if let selectedItemID,
            snapshot.allItems.contains(where: { $0.deviceIdentifier == selectedItemID }) {

@@ -161,9 +161,9 @@ struct DaemonsView: View {
                 tint: Color(red: 0.24, green: 0.62, blue: 0.72),
                 action: { toggleType(.agent) },
                 isSelected: ui.daemons.types.contains(.agent),
-                filterHint: "Toggle launch agents"
+                filterHint: "Toggle launch agents",
+                helpText: "Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table."
             )
-            .help("Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table.")
             SummaryCard(
                 title: "Daemons",
                 value: KBFormat.compactCount(daemons),
@@ -172,9 +172,9 @@ struct DaemonsView: View {
                 tint: Color(red: 0.36, green: 0.50, blue: 0.90),
                 action: { toggleType(.daemon) },
                 isSelected: ui.daemons.types.contains(.daemon),
-                filterHint: "Toggle launch daemons"
+                filterHint: "Toggle launch daemons",
+                helpText: "Launch daemons: system launchd jobs. Click to include or exclude them from the table."
             )
-            .help("Launch daemons: system launchd jobs. Click to include or exclude them from the table.")
             SummaryCard(
                 title: "Running",
                 value: KBFormat.compactCount(running),
@@ -183,9 +183,9 @@ struct DaemonsView: View {
                 tint: Color(red: 0.20, green: 0.70, blue: 0.42),
                 action: { toggleState(.running) },
                 isSelected: ui.daemons.states.contains(.running),
-                filterHint: "Toggle running services"
+                filterHint: "Toggle running services",
+                helpText: "Services with a live process (PID). Click to toggle this state."
             )
-            .help("Services with a live process (PID). Click to toggle this state.")
             SummaryCard(
                 title: "Stopped",
                 value: KBFormat.compactCount(stopped),
@@ -194,9 +194,9 @@ struct DaemonsView: View {
                 tint: Color(red: 0.94, green: 0.56, blue: 0.18),
                 action: { toggleState(.stopped) },
                 isSelected: ui.daemons.states.contains(.stopped),
-                filterHint: "Toggle stopped services"
+                filterHint: "Toggle stopped services",
+                helpText: "Services loaded by launchd but not running. Click to toggle this state."
             )
-            .help("Services loaded by launchd but not running. Click to toggle this state.")
             SummaryCard(
                 title: "Disabled",
                 value: KBFormat.compactCount(disabled),
@@ -205,9 +205,9 @@ struct DaemonsView: View {
                 tint: Color(red: 0.62, green: 0.42, blue: 0.95),
                 action: { toggleState(.disabled) },
                 isSelected: ui.daemons.states.contains(.disabled),
-                filterHint: "Toggle disabled services"
+                filterHint: "Toggle disabled services",
+                helpText: "Services disabled with launchd overrides (launchctl disable). Click to toggle this state."
             )
-            .help("Services disabled with launchd overrides (launchctl disable). Click to toggle this state.")
             SummaryCard(
                 title: "Not loaded",
                 value: KBFormat.compactCount(unloaded),
@@ -216,20 +216,22 @@ struct DaemonsView: View {
                 tint: Color(red: 0.33, green: 0.57, blue: 0.94),
                 action: { toggleState(.unloaded) },
                 isSelected: ui.daemons.states.contains(.unloaded),
-                filterHint: "Toggle services not loaded by launchd"
+                filterHint: "Toggle services not loaded by launchd",
+                helpText: "Services whose plist exists but launchd has not loaded. Click to toggle this state."
             )
-            .help("Services whose plist exists but launchd has not loaded. Click to toggle this state.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Six cards in a single row, capped at the theme minimum so widening the
-    /// window leaves free space on the right instead of stretching the cards.
+    /// Six cards in a single row, capped at 140 pt each so widening the window
+    /// leaves free space on the right instead of stretching the cards.
     private var cardColumns: [GridItem] {
         Array(repeating: GridItem(.flexible(minimum: 120,
-                                            maximum: KBTheme.summaryCardMinWidth),
+                                            maximum: Self.cardMaxWidth),
                                   spacing: 8), count: 6)
     }
+
+    private static let cardMaxWidth: CGFloat = 140
 
     private var controls: some View {
         ViewThatFits(in: .horizontal) {

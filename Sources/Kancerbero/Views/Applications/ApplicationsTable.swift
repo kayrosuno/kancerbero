@@ -4,6 +4,7 @@ import KancerberoCore
 
 struct ApplicationsTable: View {
     @Environment(ApplicationsModel.self) private var model
+    @Environment(AppModel.self) private var appModel
     @Binding var selection: String?
 
     var body: some View {
@@ -47,20 +48,149 @@ struct ApplicationsTable: View {
 
     private var searchBar: some View {
         @Bindable var model = model
-        return HStack(spacing: 10) {
-            TextField("Filter applications", text: $model.searchText)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 220)
-                .help("Filter by name, bundle identifier or path")
-            Spacer(minLength: 8)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                searchField(model)
+                scopeGroup
+                kindGroup(model)
+                fullDiskAccessNoticeIfNeeded
+                Spacer(minLength: 6)
+                statusGroup(model)
+            }
+
+            // Narrow layouts (leftovers panel open) keep the filters
+            // visible instead of clipping the right-hand controls.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    searchField(model)
+                    scopeGroup
+                    fullDiskAccessNoticeIfNeeded
+                    Spacer(minLength: 6)
+                    statusGroup(model)
+                }
+                HStack(spacing: 8) {
+                    kindGroup(model)
+                    Spacer(minLength: 6)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    private func searchField(_ model: ApplicationsModel) -> some View {
+        @Bindable var model = model
+        return TextField("Filter applications", text: $model.searchText)
+            .textFieldStyle(.roundedBorder)
+            .frame(minWidth: 140, idealWidth: 190, maxWidth: 190)
+            .help("Filter by name, bundle identifier or path")
+    }
+
+    private var scopeGroup: some View {
+        CheckboxFilterGroup(
+            "Scope",
+            selection: scopeSelection,
+            options: [.system, .user],
+            optionTitle: { $0.title }
+        )
+    }
+
+    private func kindGroup(_ model: ApplicationsModel) -> some View {
+        @Bindable var model = model
+        return CheckboxFilterGroup(
+            "Kind",
+            selection: $model.kindFilter,
+            options: KBAppKind.allCases,
+            optionTitle: { $0 == .application ? "Apps" : $0.pluralTitle },
+            optionHelp: { kindHelp($0) }
+        )
+    }
+
+    @ViewBuilder
+    private var fullDiskAccessNoticeIfNeeded: some View {
+#if !APP_STORE
+        if appModel.fullDiskAccess == .denied {
+            fullDiskAccessNotice
+        }
+#endif
+    }
+
+    private func statusGroup(_ model: ApplicationsModel) -> some View {
+        HStack(spacing: 8) {
+            if model.isScanning || model.isTrashing {
+                ProgressView().controlSize(.mini)
+            }
+
             Text("\(model.visibleBundles.count) of \(model.bundles.count)")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+
+            Button {
+                Task { await model.refresh(force: true) }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .buttonStyle(.borderless)
+            .disabled(model.isScanning || model.isTrashing)
+            .help("Rescan applications")
+            .accessibilityLabel("Rescan applications")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
     }
+
+    private func kindHelp(_ kind: KBAppKind) -> String {
+        switch kind {
+        case .application:
+            return "Applications: app bundles in /Applications and ~/Applications"
+        case .widget:
+            return "Widgets: widget extensions installed by applications"
+        case .plugin:
+            return "Plugins: plug-ins and extension panels installed by applications"
+        }
+    }
+
+    private var scopeSelection: Binding<Set<KBAppScope>> {
+        Binding(
+            get: { model.scopeFilter },
+            set: { next in
+                guard !next.isEmpty else { return }
+                model.scopeFilter = next
+            }
+        )
+    }
+
+#if !APP_STORE
+    private var fullDiskAccessNotice: some View {
+        Button {
+            appModel.openFullDiskAccessSettings()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("FDA off")
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.orange)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background {
+                Capsule().fill(Color.orange.opacity(0.10))
+            }
+            .overlay {
+                Capsule().strokeBorder(Color.orange.opacity(0.30), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(appModel.fullDiskAccessBannerDetail)
+        .accessibilityLabel("Full Disk Access is off")
+        .accessibilityHint("Opens Full Disk Access settings")
+    }
+#endif
 
     private var columnHeader: some View {
         HStack(spacing: 10) {

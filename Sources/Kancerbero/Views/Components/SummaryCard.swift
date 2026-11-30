@@ -13,6 +13,11 @@ struct SummaryCard: View {
     var fillsHeight = false
     /// Horizontal, shorter layout used by the Disk → Volumes cards.
     var compact = false
+    /// Help shown after hovering the card. A click while it is visible runs
+    /// the card's `action` too.
+    var helpText: String? = nil
+    /// Single-line strip: icon, title, value and caption share one row.
+    var singleLine = false
 
     @State private var hovering = false
 
@@ -21,6 +26,15 @@ struct SummaryCard: View {
     private var isInteractive: Bool { action != nil }
 
     var body: some View {
+        if let helpText {
+            cardBody.hoverHelpPopover(helpText, onActivate: action)
+        } else {
+            cardBody
+        }
+    }
+
+    @ViewBuilder
+    private var cardBody: some View {
         Group {
             if let action {
                 Button(action: action) { card }
@@ -40,7 +54,11 @@ struct SummaryCard: View {
 
     private var card: some View {
         Group {
-            if compact {
+            if singleLine {
+                singleLineContent
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+            } else if compact {
                 compactContent
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
@@ -52,33 +70,11 @@ struct SummaryCard: View {
         .frame(maxWidth: .infinity,
                maxHeight: fillsHeight ? .infinity : nil,
                alignment: fillsHeight ? .topLeading : .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .background {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(tint.opacity(0.10))
-            }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    isSelected
-                        ? AnyShapeStyle(tint.opacity(0.9))
-                        : AnyShapeStyle(LinearGradient(
-                            colors: [tint.opacity(0.28), Color.white.opacity(0.04)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing)),
-                    lineWidth: isSelected ? 1.5 : 1
-                )
-        }
-        .shadow(color: .black.opacity(hovering ? 0.16 : 0.05),
-                radius: hovering ? 12 : 6,
-                y: hovering ? 5 : 2)
+        .cardHighlight(tint,
+                       cornerRadius: 12,
+                       isEmphasized: isSelected,
+                       animatesHover: isInteractive)
         .scaleEffect(hovering ? 1.012 : 1)
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { value in
             guard isInteractive else { return }
             withAnimation(.snappy(duration: 0.2)) { hovering = value }
@@ -96,6 +92,7 @@ struct SummaryCard: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 if isSelected { checkmark }
             }
 
@@ -123,6 +120,35 @@ struct SummaryCard: View {
                         .frame(height: sparklineHeight)
                 }
             }
+        }
+    }
+
+    private var singleLineContent: some View {
+        HStack(spacing: 6) {
+            iconBadge(size: 18, glyph: 9, corner: 5)
+
+            Text(title)
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(value)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text(caption)
+                .font(.system(size: 8.5))
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Spacer(minLength: 2)
+
+            if isSelected { checkmark }
         }
     }
 

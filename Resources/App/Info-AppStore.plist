@@ -37,6 +37,6 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>kancerbero</string>
 	<key>NSSystemExtensionUsageDescription</key>
-	<string>Kancerbero installs a network filter system extension that observes connections and asks you before watched processes connect out. macOS will ask you to allow it in Login Items &amp; Extensions.</string>
+	<string>Kancerbero installs a network extension that observes connections and DNS queries, asks you before watched processes connect out, and relays DNS to your configured resolver. macOS will ask you to allow it in Login Items &amp; Extensions.</string>
 </dict>
 </plist>

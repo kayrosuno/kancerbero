@@ -12,17 +12,23 @@ struct PhysicalMemoryCard: View {
 
     var body: some View {
         Button {
-            showDetails = true
+            openDetails()
         } label: {
             content
+                .hoverHelpPopover("Memory used history and breakdown. Click to see more details.",
+                                  isEnabled: !showDetails,
+                                  onActivate: openDetails)
         }
         .buttonStyle(.plain)
-        .help("Memory used history and breakdown")
-        .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+        .delayedPopover(isPresented: $showDetails, arrowEdge: .bottom) {
             details
                 .padding(16)
                 .frame(width: 460)
         }
+    }
+
+    private func openDetails() {
+        showDetails = true
     }
 
     private var content: some View {
@@ -71,15 +77,7 @@ struct PhysicalMemoryCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.regularMaterial)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(tint.opacity(0.22), lineWidth: 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .cardHighlight(tint)
     }
 
     private var details: some View {

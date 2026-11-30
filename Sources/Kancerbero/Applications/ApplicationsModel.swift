@@ -36,11 +36,16 @@ final class ApplicationsModel {
         }
         if let index = arguments.firstIndex(of: "--applications-kind"),
            index + 1 < arguments.count {
-            let kinds = arguments[index + 1]
-                .split(separator: ",")
-                .compactMap { KBAppKind(rawValue: $0.lowercased()) }
-            if !kinds.isEmpty {
-                kindFilter = Set(kinds)
+            let value = arguments[index + 1]
+            if value.lowercased() == "none" {
+                kindFilter = []
+            } else {
+                let kinds = value
+                    .split(separator: ",")
+                    .compactMap { KBAppKind(rawValue: $0.lowercased()) }
+                if !kinds.isEmpty {
+                    kindFilter = Set(kinds)
+                }
             }
         }
         if let index = arguments.firstIndex(of: "--applications-scope"),
@@ -54,18 +59,28 @@ final class ApplicationsModel {
         }
     }
 
+    private var normalizedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func matchesSearch(_ bundle: KBAppBundle, query: String) -> Bool {
+        guard !query.isEmpty else { return true }
+        return bundle.name.lowercased().contains(query)
+            || (bundle.displayName?.lowercased().contains(query) ?? false)
+            || (bundle.bundleIdentifier?.lowercased().contains(query) ?? false)
+    }
+
     var visibleBundles: [KBAppBundle] {
-        let query = searchText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
+        let query = normalizedQuery
         return bundles.filter { bundle in
-            guard kindFilter.contains(bundle.kind),
-                  scopeFilter.contains(bundle.scope) else { return false }
-            guard !query.isEmpty else { return true }
-            return bundle.name.lowercased().contains(query)
-                || (bundle.displayName?.lowercased().contains(query) ?? false)
-                || (bundle.bundleIdentifier?.lowercased().contains(query) ?? false)
+            kindFilter.contains(bundle.kind)
+                && matchesBaseFacets(bundle, query: query)
         }
+    }
+
+    private func matchesBaseFacets(_ bundle: KBAppBundle, query: String) -> Bool {
+        scopeFilter.contains(bundle.scope)
+            && matchesSearch(bundle, query: query)
     }
 
     var selectedBundle: KBAppBundle? {
@@ -83,11 +98,19 @@ final class ApplicationsModel {
     }
 
     var applicationCount: Int {
-        bundles.filter { $0.kind == .application }.count
+        bundles.lazy.filter { $0.kind == .application }.count
+    }
+
+    var widgetCount: Int {
+        bundles.lazy.filter { $0.kind == .widget }.count
+    }
+
+    var pluginCount: Int {
+        bundles.lazy.filter { $0.kind == .plugin }.count
     }
 
     var extensionCount: Int {
-        bundles.count - applicationCount
+        widgetCount + pluginCount
     }
 
     func refresh(force: Bool = false) async {
