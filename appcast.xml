@@ -6,6 +6,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Kancerbero</title>
         <item>
+            <title>0.3.2611301842</title>
+            <pubDate>Mon, 30 Nov 2026 19:43:52 +0100</pubDate>
+            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v2611301842</link>
+            <sparkle:version>2611301842</sparkle:version>
+            <sparkle:shortVersionString>0.3.2611301842</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v2611301842/Kancerbero-0.3.2611301842.zip" length="9850426" type="application/octet-stream" sparkle:edSignature="/jMvqTYWZzL8lU+Nlp+wZa687h6rmsZndG6vCdnUWhgVTcS07/0/jpzoKpbm7AJWRAAgAuvBBrYKV+0cno5IBA=="/>
+        </item>
+        <item>
             <title>0.2.2611170118</title>
             <pubDate>Tue, 17 Nov 2026 02:20:08 +0100</pubDate>
             <link>https://github.com/kayrosuno/kancerbero/releases/tag/v2611170118</link>
@@ -25,19 +35,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
             <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v2611170118/Kancerbero-0.2.2611170059.zip" length="8863835" type="application/octet-stream" sparkle:edSignature="F+VcFN6i1bBZBRMq2obpHiwW2hDBK/hti+rr3f4p26RvuTqpWQ8LqQl9Kccj3U8OhP00lDpg9S6yPklCEIkuAQ=="/>
         </item>
-        <item>
-            <title>0.2.2611170018</title>
-            <pubDate>Tue, 17 Nov 2026 01:19:08 +0100</pubDate>
-            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v2611170018</link>
-            <sparkle:version>2611170018</sparkle:version>
-            <sparkle:shortVersionString>0.2.2611170018</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v2611170118/Kancerbero-0.2.2611170018.zip" length="8762328" type="application/octet-stream" sparkle:edSignature="EKbqC2IWonSuDm28qlTAyJiDgh1wv4V6pCcQMsBI4kFUNKf5yqM4MoQEUj6fX4c/84dsvb9Uw+/E1DVCzEqeAQ=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: xNqlrzRErgSrMFZccimb1SSt3kKTYZ9jHBaz3R2D/WxAS/elE1T5LeTX5Gf8VexsBti2CLYmQeBLct0knKM2BQ==
+edSignature: vnf4dUC7FA6+8g7a/M6bhZbTJRk7H5vA4lgb73fesNhCnVR+GjjWuglYOWMPzUd8RRgCffZbkxSA4UZ79bWhDA==
 length: 2882
 -->
