@@ -192,6 +192,7 @@ final class UIState {
         cpu.search = Self.value(for: "--cpu-search", in: arguments) ?? ""
         cpu.pendingSelectionPID = Self.value(for: "--cpu-selected", in: arguments)
             .flatMap(Int32.init)
+        if arguments.contains("--cpu-tree") { cpu.treeMode = true }
 
         memory.search = Self.value(for: "--memory-search", in: arguments) ?? ""
         memory.pendingSelectionPID = Self.value(for: "--memory-selected", in: arguments)
@@ -350,6 +351,21 @@ struct CPUUIState: Equatable {
     ]
     /// `--cpu-selected`, applied once when the row appears.
     var pendingSelectionPID: Int32?
+    /// Session-only: show the process table as a tree grouped by parent PID.
+    var treeMode = false
+    /// Collapsed parents while `treeMode` is on. Empty means fully expanded,
+    /// which is the state the user expects right after checking the box.
+    /// Keyed by `KBProcessKey` (pid + start time), not pid, so a recycled pid
+    /// does not inherit an old collapse.
+    var collapsedProcesses: Set<KBProcessKey> = []
+
+    mutating func toggleCollapsed(_ id: KBProcessKey) {
+        if collapsedProcesses.contains(id) {
+            collapsedProcesses.remove(id)
+        } else {
+            collapsedProcesses.insert(id)
+        }
+    }
 }
 
 struct MemoryUIState: Equatable {

@@ -30,15 +30,39 @@ struct CPUProcessTable: View {
         )
     }
 
-    private var displayRows: [CPUProcessRow] {
-        let filtered = rows.filter { $0.matches(ui.cpu.search, userNames: model.userNames) }
-        if ui.cpu.processSortOrder.isEmpty {
-            return filtered.sorted { $0.cpuSortValue > $1.cpuSortValue }
+    private var matchedRows: [CPUProcessRow] {
+        rows.filter { $0.matches(ui.cpu.search, userNames: model.userNames) }
+    }
+
+    /// Computed once per body evaluation; never call it from a cell.
+    private var processLayout: CPUProcessTreeLayout {
+        let matched = matchedRows
+        guard ui.cpu.treeMode else {
+            return CPUProcessTreeLayout(
+                rows: CPUProcessTreeBuilder.sorted(matched, using: ui.cpu.processSortOrder),
+                depthByID: [:],
+                hasChildren: [],
+                isFiltering: false
+            )
         }
-        return filtered.sorted(using: ui.cpu.processSortOrder)
+        return CPUProcessTreeBuilder.build(
+            rows: rows,
+            matchedIDs: Set(matched.map(\.id)),
+            isFiltering: !ui.cpu.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            sortOrder: ui.cpu.processSortOrder,
+            collapsed: ui.cpu.collapsedProcesses
+        )
+    }
+
+    private var treeMode: Binding<Bool> {
+        Binding(
+            get: { ui.cpu.treeMode },
+            set: { ui.cpu.treeMode = $0 }
+        )
     }
 
     var body: some View {
+        let layout = processLayout
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Text("Processes")
@@ -47,6 +71,11 @@ struct CPUProcessTable: View {
                 TextField("Filter processes", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
+
+                Toggle("Tree", isOn: treeMode)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .help("Show processes grouped under their parent PID. Use + and − to expand or collapse.")
 
                 Button("Inspect Selected") {
                     inspect(selectedRow?.process)
@@ -69,49 +98,63 @@ struct CPUProcessTable: View {
                         .help("CPU, memory and thread counts for other users require the root daemon; reinstall the current build if the daemon reports fewer processes than macOS.")
                 }
 
-                Text("\(displayRows.count) of \(rows.count)")
+                Text("\(layout.rows.count) of \(rows.count)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
 
-            Table(displayRows, selection: selection, sortOrder: sortOrder) {
-                commandColumn
-                pidColumn
-                userColumn
-                priorityColumn
-                virtualColumn
-                residentColumn
-                stateColumn
-                cpuAndGPUColumns
-            }
-            .contextMenu(forSelectionType: KBProcessKey.self) { keys in
-                if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
-                    Button("Inspect \(row.commandText)") {
-                        inspect(row.process)
-                    }
-                    Divider()
-                    processKillMenuButton(process: row.process, model: model,
-                                          confirmation: $killConfirmation)
-                }
-            } primaryAction: { keys in
-                if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
-                    inspect(row.process)
-                }
-            }
+            table(layout)
         }
         .processKillConfirmation($killConfirmation)
         .onChange(of: rows.map(\.id), initial: true) { _, ids in
+            let live = Set(ids)
+            if ui.cpu.collapsedProcesses != ui.cpu.collapsedProcesses.intersection(live) {
+                ui.cpu.collapsedProcesses.formIntersection(live)
+            }
+
             if let pid = ui.cpu.pendingSelectionPID {
                 if let row = rows.first(where: { $0.process.pid == pid }) {
                     ui.cpu.selectedProcess = row.id
+                    revealAncestors(of: row)
                 }
                 ui.cpu.pendingSelectionPID = nil
             }
             guard let selected = ui.cpu.selectedProcess,
                   !ids.contains(selected) else { return }
             ui.cpu.selectedProcess = nil
+        }
+        .onChange(of: ui.cpu.treeMode) { _, isOn in
+            if isOn, let selected = selectedRow {
+                revealAncestors(of: selected)
+            }
+        }
+    }
+
+    /// Expands the ancestors of `row` so it is visible in tree mode. Uses the
+    /// same parent rule as `CPUProcessTreeBuilder` so a recycled pid is not
+    /// mistaken for the parent.
+    private func revealAncestors(of row: CPUProcessRow) {
+        var byPID: [Int32: CPUProcessRow] = [:]
+        byPID.reserveCapacity(rows.count)
+        for candidate in rows where byPID[candidate.process.pid] == nil {
+            byPID[candidate.process.pid] = candidate
+        }
+
+        var current = row
+        var visited: Set<KBProcessKey> = []
+        while visited.insert(current.id).inserted {
+            let ppid = current.process.ppid
+            guard ppid >= 0,
+                  ppid != current.process.pid,
+                  let parent = byPID[ppid],
+                  parent.process.pid == 0
+                    || parent.process.startTimeUS <= current.process.startTimeUS else {
+                break
+            }
+            ui.cpu.collapsedProcesses.remove(parent.id)
+            current = parent
         }
     }
 
@@ -123,6 +166,38 @@ struct CPUProcessTable: View {
     private func inspect(_ process: KBProcessInfo?) {
         guard let process else { return }
         openWindow(id: ProcessInspectorWindow.id, value: process.id)
+    }
+
+    /// The Command column needs the layout for indentation and disclosure, so
+    /// the table is built here where `layout` can be captured.
+    private func table(_ layout: CPUProcessTreeLayout) -> some View {
+        Table(layout.rows, selection: selection, sortOrder: sortOrder) {
+            TableColumn("Command", value: \.commandSortValue) { row in
+                commandCell(row, layout: layout)
+            }
+            .width(min: 110, ideal: 140)
+            pidColumn
+            userColumn
+            priorityColumn
+            virtualColumn
+            residentColumn
+            stateColumn
+            cpuAndGPUColumns
+        }
+        .contextMenu(forSelectionType: KBProcessKey.self) { keys in
+            if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
+                Button("Inspect \(row.commandText)") {
+                    inspect(row.process)
+                }
+                Divider()
+                processKillMenuButton(process: row.process, model: model,
+                                      confirmation: $killConfirmation)
+            }
+        } primaryAction: { keys in
+            if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
+                inspect(row.process)
+            }
+        }
     }
 
     private var pidColumn: some TableColumnContent<CPUProcessRow,
@@ -228,14 +303,6 @@ struct CPUProcessTable: View {
         }
     }
 
-    private var commandColumn: some TableColumnContent<CPUProcessRow,
-                                                       KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Command", value: \.commandSortValue) { row in
-            commandCell(row)
-        }
-        .width(min: 110, ideal: 140)
-    }
-
     private func pidCell(_ row: CPUProcessRow) -> some View {
         Text(String(row.process.pid))
             .monospacedDigit()
@@ -277,10 +344,50 @@ struct CPUProcessTable: View {
             .help("Cumulative GPU time.")
     }
 
-    private func commandCell(_ row: CPUProcessRow) -> some View {
-        Text(row.commandText)
-            .lineLimit(1)
-            .help(row.process.path.isEmpty ? row.commandText : row.process.path)
+    private func commandCell(_ row: CPUProcessRow,
+                             layout: CPUProcessTreeLayout) -> some View {
+        let depth = min(layout.depthByID[row.id] ?? 0, CPUProcessTreeMetrics.maxIndentDepth)
+        let inTree = layout.depthByID[row.id] != nil
+        let expanded = !ui.cpu.collapsedProcesses.contains(row.id)
+        let showGlyph = inTree && !layout.isFiltering && layout.hasChildren.contains(row.id)
+        let indent = CGFloat(depth) * CPUProcessTreeMetrics.indentWidth
+
+        return HStack(spacing: 4) {
+            if inTree {
+                // Same slot for leaves and parents so text stays aligned.
+                Color.clear
+                    .frame(width: indent + CPUProcessTreeMetrics.disclosureSize,
+                           height: CPUProcessTreeMetrics.disclosureSize)
+            }
+            Text(row.commandText)
+                .lineLimit(1)
+                .help(row.process.path.isEmpty ? row.commandText : row.process.path)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) {
+            if showGlyph {
+                Button {
+                    ui.cpu.toggleCollapsed(row.id)
+                } label: {
+                    Text(expanded ? "−" : "+")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .frame(width: CPUProcessTreeMetrics.disclosureSize,
+                               height: CPUProcessTreeMetrics.disclosureSize)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .padding(.leading, indent)
+                .help(expanded
+                      ? "Collapse \(row.commandText)"
+                      : "Expand \(row.commandText)")
+                .accessibilityLabel(expanded
+                                    ? "Collapse \(row.commandText)"
+                                    : "Expand \(row.commandText)")
+                .accessibilityHint("Shows or hides child processes")
+            }
+        }
     }
 
     private func numericText(_ text: String) -> some View {
@@ -294,4 +401,14 @@ struct CPUProcessTable: View {
         if value >= 10 { return .primary }
         return .secondary
     }
+}
+
+/// Layout constants for the CPU process tree.
+private enum CPUProcessTreeMetrics {
+    /// Horizontal step per hierarchy level.
+    static let indentWidth: CGFloat = 10
+    /// Width reserved for the + / − control.
+    static let disclosureSize: CGFloat = 14
+    /// Deeper rows reuse the last indent so the Command column stays usable.
+    static let maxIndentDepth = 8
 }

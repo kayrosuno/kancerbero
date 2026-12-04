@@ -828,6 +828,22 @@ $K --screenshot /tmp/kb-cpu-selected.png --section cpu \
   --cpu-selected 9680 --screenshot-delay 6
 ```
 
+- La casilla **Tree** (solo pestaña CPU) agrupa la tabla por PID padre. Al activarla aparece
+  completamente expandida; `+`/`−` en la columna Command colapsa y expande ramas. `treeMode` y
+  los colapsos son de sesión (no se guardan entre lanzamientos) y sobreviven al cambiar de
+  sección. Con una búsqueda activa se muestran las coincidencias y toda su cadena de ancestros,
+  se ignoran los colapsos y se ocultan los glifos; al limpiar la búsqueda vuelve el estado previo.
+  Contrastar la jerarquía con `ps -axo pid=,ppid=,comm=` y `pgrep -P <pid>`; sin daemon root
+  algunos padres de otros usuarios faltan y esas filas quedan como raíces. Capturas:
+
+  ```bash
+  $K --screenshot /tmp/kb-cpu-tree.png --section cpu --cpu-tree 1 --screenshot-delay 6
+  $K --screenshot /tmp/kb-cpu-tree-filter.png --section cpu --cpu-tree 1 \
+    --cpu-search ollama --screenshot-delay 6
+  ```
+
+  El valor tras `--cpu-tree` es deliberado: en este build el modo captura no muestra la ventana
+  cuando la línea incluye flags sin valor (pasa igual con `--cards-expanded`).
 - Comparar CPU por núcleo con `top` (±1–2%) y el agregado con la suma ponderada por ticks, no
   con la media de porcentajes. Comparar load con `uptime` (±0,01), uptime con `uptime` (±1 s) y
   swap con `sysctl -n vm.swapusage`.
