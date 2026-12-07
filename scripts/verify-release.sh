@@ -56,7 +56,7 @@ case "$enclosure" in
 esac
 curl -fsSIL "$enclosure" | grep -q "200"
 
-TAG="v$BUILD"
+TAG="v$VERSION"
 DMG_URL="https://github.com/$REPO/releases/download/$TAG/Kancerbero-$VERSION.dmg"
 curl -fsSIL "$DMG_URL" | grep -q "200"
 

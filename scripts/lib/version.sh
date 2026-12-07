@@ -13,11 +13,14 @@ kancerbero_normalize_build() {
     fi
 }
 
-# Highest build recorded in a release tag (v<build>), normalized to 10 digits.
+# Highest build recorded in a release tag, normalized to 10 digits. Current
+# tags are v<version> (v0.3.2611301859); tags from before the switch are
+# v<build> (v2611301859) and must keep counting for the monotonic floor.
 kancerbero_last_tag_build() {
     local root="${1:?repository root}"
     git -C "$root" tag --list 'v[0-9]*' 2>/dev/null \
-        | sed -n 's/^v\([0-9]\{10,14\}\)$/\1/p' \
+        | sed -n -e 's/^v\([0-9]\{10,14\}\)$/\1/p' \
+                 -e 's/^v[0-9][0-9]*\.[0-9][0-9]*\.\([0-9]\{10,14\}\)$/\1/p' \
         | while IFS= read -r build; do
               kancerbero_normalize_build "$build"
           done \

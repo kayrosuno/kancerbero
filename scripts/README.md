@@ -21,7 +21,7 @@ Resumen:
 | `package-release.sh` | Crea el ZIP de Sparkle a partir de la app notarizada. |
 | `generate-appcast.sh` | Genera y firma el `appcast.xml` de Sparkle. |
 | `package-dmg.sh` | Crea el DMG de distribución con fondo y layout de Finder. |
-| `publish-release.sh` | Crea el tag `v<build>` y publica ZIP y DMG en GitHub Releases. |
+| `publish-release.sh` | Crea el tag `v<version>` y publica ZIP y DMG en GitHub Releases. |
 | `publish-appcast.sh` | Publica `appcast.xml` en la rama `gh-pages`. |
 | `verify-release.sh` | Comprueba el feed publicado y que los assets responden 200. |
 | `release.sh` | Orquesta el release completo; con `--publish`, lo publica. |
@@ -116,7 +116,7 @@ versión entre el `clean` y el `build`.
 Qué hace:
 
 - Calcula el build como `YYMMDDHHMM` en UTC y garantiza que sea **estrictamente creciente**: el
-  suelo es el build anterior en `build/Generated/Version.plist` y el tag `v<build>` más alto.
+  suelo es el build anterior en `build/Generated/Version.plist` y el tag `v<version>` más alto.
 - Escribe `build/Generated/Version.xcconfig` (`KANCERBERO_MARKETING_VERSION`,
   `KANCERBERO_BUILD_VERSION`) y `build/Generated/Version.plist`.
 - Mantiene versiones propias para daemon y filtro (`Config/ComponentVersions.xcconfig`). Cada build
@@ -154,7 +154,7 @@ Después hace `clean` y `build` por separado (el xcconfig generado debe sobreviv
 valida:
 
 - Que el daemon compilado informa de las versiones de app y daemon esperadas.
-- Que el tag `v<build>` no existe y que el build supera el último tag de release.
+- Que el tag `v<version>` no existe y que el build supera el último tag de release.
 - Que `Config/ComponentVersions.xcconfig` no cambió durante el build (si cambió, hay que
   commitearlo y repetir).
 - Consistencia del daemon: `Label` y `MachServices` del plist embebido coinciden con
@@ -191,7 +191,7 @@ Ejecuta el `generate_appcast` de Sparkle (en
 
 - Descarga el feed actual y se niega a publicar un build que no sea mayor que el más reciente
   (protege ante relojes atrasados o tags obsoletos).
-- Genera `build/updates/appcast.xml` con URLs de descarga de GitHub Releases (`v<build>`), notas
+- Genera `build/updates/appcast.xml` con URLs de descarga de GitHub Releases (`v<version>`), notas
   embebidas, sin deltas y conservando las 3 versiones más recientes.
 - Valida el XML, la versión, el build, la firma EdDSA (`sign_update --verify`) y el nombre del ZIP.
 
@@ -226,7 +226,7 @@ DMG.
 ### `publish-release.sh`
 
 Exige árbol de trabajo limpio, el ZIP y el DMG ya generados, y `gh` autenticado o `GITHUB_TOKEN`
-con escritura. Crea el tag anotado `v<build>` si no existe (falla si ya apunta a otro commit), lo
+con escritura. Crea el tag anotado `v<version>` si no existe (falla si ya apunta a otro commit), lo
 sube, crea la release de GitHub con ambos assets y comprueba que las URLs devuelven 200. Es
 idempotente: si la release ya existe, reemplaza los assets; sin `gh`, reutiliza release y assets
 vía API. Repositorio y remoto se configuran con `GITHUB_REPO` (por defecto `kayrosuno/kancerbero`)
@@ -242,7 +242,7 @@ y elimina el worktree. GitHub Pages sirve así el feed que consulta Sparkle.
 
 Espera hasta 12×15 s a que GitHub Pages publique el feed, y luego valida que `appcast.xml` contiene
 la versión y el build, firma EdDSA, un enclosure `Kancerbero-<version>.zip`, y que tanto el ZIP
-como el DMG (`releases/download/v<build>/...`) responden 200. Se puede apuntar a otro feed con
+como el DMG (`releases/download/v<version>/...`) responden 200. Se puede apuntar a otro feed con
 `SPARKLE_FEED_URL` y a otro repo con `GITHUB_REPO`.
 
 ### `release.sh`
@@ -268,7 +268,7 @@ como argumento: se generan automáticamente.
 Funciones compartidas; los scripts hacen `source` de él y no se ejecuta directamente.
 
 - `kancerbero_normalize_build` — convierte builds antiguos de 14 dígitos al formato actual de 10.
-- `kancerbero_last_tag_build` — build más alto entre los tags `v<build>`.
+- `kancerbero_last_tag_build` — build más alto entre los tags `v<version>`.
 - `kancerbero_release_app` / `kancerbero_require_release_app` — ruta de la app Release y
   comprobación de que existe.
 - `kancerbero_read_app_version` — lee `CFBundleShortVersionString` y `CFBundleVersion` del

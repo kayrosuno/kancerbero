@@ -4,7 +4,7 @@ Kancerbero se actualiza con **Sparkle 2.10.1**. El appcast vive en GitHub Pages 
 notarizados en GitHub Releases:
 
 - Feed: <https://kayrosuno.github.io/kancerbero/appcast.xml>
-- Binarios: `https://github.com/kayrosuno/kancerbero/releases/download/v<build>/Kancerbero-<version>.zip`
+- Binarios: `https://github.com/kayrosuno/kancerbero/releases/download/v<version>/Kancerbero-<version>.zip`
 - Build: `YYMMDDHHMM` (10 dígitos, UTC); la versión es `<prefijo>.<build>`
 - Firma: EdDSA sobre cada ZIP y sobre el propio appcast (`SURequireSignedFeed`).
 
@@ -28,7 +28,7 @@ extraer, reemplaza el bundle con rollback y relanza la app.
    activo y `verify-release.sh` fallaría. Ejecutar:
    ```bash
    ./scripts/release.sh              # build + notarización + ZIP + appcast + DMG
-   ./scripts/publish-release.sh     # tag v<build> + release + assets (ZIP y DMG)
+   ./scripts/publish-release.sh     # tag v<version> + release + assets (ZIP y DMG)
    ./scripts/publish-appcast.sh     # crea/actualiza gh-pages
    # activar Pages (paso 4)
    ./scripts/verify-release.sh
@@ -42,7 +42,7 @@ extraer, reemplaza el bundle con rollback y relanza la app.
    curl -fsSL -H 'Cache-Control: no-cache' \
      https://kayrosuno.github.io/kancerbero/appcast.xml -o /tmp/appcast.xml
    xmllint --noout /tmp/appcast.xml
-   gh release view v<build> --repo kayrosuno/kancerbero
+   gh release view v<version> --repo kayrosuno/kancerbero
    ```
 6. **Bootstrap.** La primera build con Sparkle se instala a mano (`gh release download` o `curl`);
    después se publica otra build y se prueba **Kancerbero → Check for Updates…**.
@@ -153,7 +153,7 @@ un reintento. `generate-appcast.sh` rechaza publicar un build que no sea mayor q
 nuevo del feed. `release.sh --publish` comprueba antes de compilar que la credencial y el upstream
 estén listos; si `github/main` está obsoleto, `git fetch github`.
 
-El tag es `v<build de la app>` y la release se llama `Kancerbero <version> (<build>)`. No hay
+El tag es `v<version de la app>` y la release se llama `Kancerbero <version> (<build>)`. No hay
 commit de bump: la versión/build de la app se generan en el build y el tag apunta al HEAD ya
 commiteado.
 
@@ -177,7 +177,7 @@ Nunca publicar el appcast antes que los assets: Sparkle daría 404 al descargar.
 
 ### Bootstrap
 
-La primera versión con Sparkle se instala a mano (`gh release download v<build> --repo
+La primera versión con Sparkle se instala a mano (`gh release download v<version> --repo
 kayrosuno/kancerbero` o `curl`); a partir de ahí las actualizaciones son automáticas.
 
 ## DMG de distribución
@@ -239,8 +239,8 @@ fallbacks, e incluye el fichero generado. `KBVersion.current`/`KBVersion.build` 
 `kb_version()`/`kb_build_version()`; el `Info.plist` de la app usa los mismos build settings. La
 build de la app es la clave de Sparkle y del appcast; **el último componente de la versión es
 exactamente el build**. El generador normaliza builds legados de 14 dígitos
-(`YYYYMMDDHHMMSS`) al esquema de 10 dígitos, tanto el estado generado como los tags `v<build>`,
-para que el floor monotónico no retroceda.
+(`YYYYMMDDHHMMSS`) al esquema de 10 dígitos, tanto el estado generado como los tags `v<version>`
+(y los antiguos `v<build>`), para que el floor monotónico no retroceda.
 
 ### Daemon y filtro (solo al cambiar)
 
@@ -334,8 +334,8 @@ build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update \
   --account kancerbero-ed25519 --verify /tmp/appcast.xml
 
 # Release y asset
-gh release view v<build> --repo kayrosuno/kancerbero
-gh release download v<build> --repo kayrosuno/kancerbero
+gh release view v<version> --repo kayrosuno/kancerbero
+gh release download v<version> --repo kayrosuno/kancerbero
 
 # Versión instalada y daemon
 defaults read /Applications/Kancerbero.app/Contents/Info CFBundleShortVersionString

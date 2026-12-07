@@ -12,7 +12,7 @@ SPARKLE_BIN="${SPARKLE_BIN:-$ROOT/build/SourcePackages/artifacts/sparkle/Sparkle
 ACCOUNT="${SPARKLE_ACCOUNT:-kancerbero-ed25519}"
 APPCAST="$UPDATES/appcast.xml"
 ZIP="$UPDATES/Kancerbero-$VERSION.zip"
-TAG="v$BUILD"
+TAG="v$VERSION"
 REPO="${GITHUB_REPO:-kayrosuno/kancerbero}"
 FEED="${SPARKLE_FEED_URL:-https://${REPO%%/*}.github.io/${REPO##*/}/appcast.xml}"
 

@@ -2287,8 +2287,8 @@ grep -E "sparkle:(version|shortVersionString|minimumSystemVersion)|enclosure" /t
 curl -fsSIL "$(grep -o 'https://github.com/[^"]*\.zip' /tmp/appcast.xml | head -1)" | grep -q 200
 
 # Release y bootstrap
-gh release view v<build> --repo kayrosuno/kancerbero
-gh release download v<build> --repo kayrosuno/kancerbero
+gh release view v<version> --repo kayrosuno/kancerbero
+gh release download v<version> --repo kayrosuno/kancerbero
 ```
 
 ### Casos
@@ -2344,8 +2344,8 @@ hdiutil detach "$MP"
 rm -rf "$MP"
 
 # Tras publicar, ambos assets de la release deben existir:
-curl -fsSIL "https://github.com/kayrosuno/kancerbero/releases/download/v<build>/Kancerbero-<version>.zip" | head -1
-curl -fsSIL "https://github.com/kayrosuno/kancerbero/releases/download/v<build>/Kancerbero-<version>.dmg" | head -1
+curl -fsSIL "https://github.com/kayrosuno/kancerbero/releases/download/v<version>/Kancerbero-<version>.zip" | head -1
+curl -fsSIL "https://github.com/kayrosuno/kancerbero/releases/download/v<version>/Kancerbero-<version>.dmg" | head -1
 ```
 
 Abrir el DMG en Finder para comprobar visualmente el fondo, la flecha y la alineación de
@@ -2419,7 +2419,7 @@ build/Build/Products/Debug/KancerberoDaemon | head -1
   para publicar `0.2.<build>`; el primer arranque reinicia el daemon y re-stagea el filtro. A
   partir de ahí solo cambian si cambia su hash.
 - **Release**: `./scripts/release.sh` valida app/filtro/daemon, notariza y genera un appcast con
-  el build de la app; `sign_update --account kancerbero-ed25519 --verify`; tag `v<build de la app>`.
+  el build de la app; `sign_update --account kancerbero-ed25519 --verify`; tag `v<versión de la app>`.
   `build-release.sh` comprueba además que el `Label` y `MachServices` del plist coinciden con
   `KancerberoXPCNames.machService`. `publish-release.sh` usa `gh` autenticado o, si no está
   instalado, `GITHUB_TOKEN`.

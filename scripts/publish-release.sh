@@ -10,7 +10,7 @@ APP="$(kancerbero_require_release_app "$ROOT")"
 kancerbero_read_app_version "$APP"
 ZIP="$ROOT/build/updates/Kancerbero-$VERSION.zip"
 DMG="$ROOT/build/updates/dmg/Kancerbero-$VERSION.dmg"
-TAG="v$BUILD"
+TAG="v$VERSION"
 ASSETS=("$ZIP" "$DMG")
 
 USE_GH=0

@@ -193,8 +193,9 @@ DAEMON_BUILD="$(kancerbero_component_value "$COMPONENTS" KANCERBERO_DAEMON_BUILD
 
 kancerbero_require_filter_version "$APP" "$FILTER_MARKETING" "$FILTER_BUILD"
 
-if git rev-parse -q --verify "refs/tags/v$BUILD" >/dev/null; then
-    echo "tag v$BUILD already exists" >&2
+if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null \
+    || git rev-parse -q --verify "refs/tags/v$BUILD" >/dev/null; then
+    echo "tag v$VERSION already exists" >&2
     exit 1
 fi
 LAST_BUILD="$(kancerbero_last_tag_build "$ROOT")"
