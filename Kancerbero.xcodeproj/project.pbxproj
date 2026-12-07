@@ -23,6 +23,8 @@
 		ABCDEF00000000000000010B /* libKancerberoC.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000020 /* libKancerberoC.a */; };
 		ABCDEF00000000000000010C /* libKancerberoCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000021 /* libKancerberoCore.a */; };
 		ABCDEF00000000000000010D /* libKancerberoFilterContract.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000025 /* libKancerberoFilterContract.a */; };
+		ABCDEF00000000000000011C /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = ABCDEF00000000000000011A /* InfoPlist.strings */; };
+		ABCDEF00000000000000011D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = ABCDEF00000000000000011A /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -196,6 +198,8 @@
 		ABCDEF000000000000000101 /* KancerberoAppStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KancerberoAppStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ABCDEF000000000000000116 /* Info-AppStore.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-AppStore.plist"; sourceTree = "<group>"; };
 		ABCDEF000000000000000117 /* KancerberoAppStore.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = KancerberoAppStore.xcconfig; sourceTree = "<group>"; };
+		ABCDEF000000000000000118 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		ABCDEF000000000000000119 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -387,6 +391,7 @@
 				ABCDEF0000000000000000A2 /* Kancerbero-Development.entitlements */,
 				ABCDEF0000000000000000E9 /* Kancerbero-AppStore.entitlements */,
 				ABCDEF000000000000000116 /* Info-AppStore.plist */,
+				ABCDEF00000000000000011A /* InfoPlist.strings */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -430,6 +435,18 @@
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		ABCDEF00000000000000011A /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				ABCDEF000000000000000118 /* en */,
+				ABCDEF000000000000000119 /* es */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXNativeTarget section */
 		ABCDEF000000000000000010 /* KancerberoC */ = {
@@ -648,6 +665,7 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
 			);
 			mainGroup = ABCDEF00000000000000000B;
 			minimizedProjectReferenceProxies = 1;
@@ -676,6 +694,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ABCDEF00000000000000011C /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -683,6 +702,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ABCDEF00000000000000011D /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

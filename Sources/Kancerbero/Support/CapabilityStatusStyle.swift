@@ -5,36 +5,42 @@ import SwiftUI
 extension AppModel {
     var trafficAccessLabel: String {
         switch privcheck {
-        case 0: return "Traffic data: full"
-        case 1...: return "Traffic data: limited"
-        default: return "Traffic data: n/a"
+        case 0: return String(localized: "Traffic data: full", comment: "Traffic access status")
+        case 1...: return String(localized: "Traffic data: limited", comment: "Traffic access status")
+        default: return String(localized: "Traffic data: n/a", comment: "Traffic access status")
         }
     }
 
     var trafficAccessShortLabel: String {
         switch privcheck {
-        case 0: return "Traffic full"
-        case 1...: return "Traffic limited"
-        default: return "Traffic n/a"
+        case 0: return String(localized: "Traffic full", comment: "Traffic access status, compact")
+        case 1...: return String(localized: "Traffic limited", comment: "Traffic access status, compact")
+        default: return String(localized: "Traffic n/a", comment: "Traffic access status, compact")
         }
     }
 
     var trafficAccessValue: String {
         switch privcheck {
-        case 0: return "Full"
-        case 1...: return "Limited"
-        default: return "Unavailable"
+        case 0: return String(localized: "Full", comment: "Traffic access value")
+        case 1...: return String(localized: "Limited", comment: "Traffic access value")
+        default: return String(localized: "Unavailable", comment: "Traffic access value")
         }
     }
 
     var trafficAccessDetail: String {
         switch privcheck {
         case 0:
-            return "NetworkStatistics reports per-process traffic (net.statistics_privcheck = 0)."
+            return String(
+                localized: "NetworkStatistics reports per-process traffic (net.statistics_privcheck = 0).",
+                comment: "Traffic access explanation")
         case 1...:
-            return "Per-process traffic is degraded: this process lacks Apple's private NetworkStatistics entitlement (net.statistics_privcheck = \(privcheck)). Interface totals are still accurate."
+            return String(
+                localized: "Per-process traffic is degraded: this process lacks Apple's private NetworkStatistics entitlement (net.statistics_privcheck = \(privcheck)). Interface totals are still accurate.",
+                comment: "Traffic access explanation")
         default:
-            return "net.statistics_privcheck could not be read; per-process traffic may be incomplete."
+            return String(
+                localized: "net.statistics_privcheck could not be read; per-process traffic may be incomplete.",
+                comment: "Traffic access explanation")
         }
     }
 
@@ -49,11 +55,17 @@ extension AppModel {
     var trafficAccessHelp: String {
         switch privcheck {
         case 0:
-            return "Traffic data: full. net.statistics_privcheck = 0, so NetworkStatistics reports per-process traffic."
+            return String(
+                localized: "Traffic data: full. net.statistics_privcheck = 0, so NetworkStatistics reports per-process traffic.",
+                comment: "Traffic access help")
         case 1...:
-            return "Traffic data: limited. net.statistics_privcheck = \(privcheck): this process lacks Apple's private NetworkStatistics entitlement, so per-process traffic falls back to degraded mode."
+            return String(
+                localized: "Traffic data: limited. net.statistics_privcheck = \(privcheck): this process lacks Apple's private NetworkStatistics entitlement, so per-process traffic falls back to degraded mode.",
+                comment: "Traffic access help")
         default:
-            return "Traffic data: n/a. net.statistics_privcheck could not be read."
+            return String(
+                localized: "Traffic data: n/a. net.statistics_privcheck could not be read.",
+                comment: "Traffic access help")
         }
     }
 }

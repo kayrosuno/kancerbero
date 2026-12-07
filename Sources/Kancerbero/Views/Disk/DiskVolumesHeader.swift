@@ -59,16 +59,16 @@ struct DiskVolumesHeader: View {
 
     private var chips: some View {
         HStack(spacing: 6) {
-            DiskHeaderChip(icon: "internaldrive", label: "Capacity",
+            DiskHeaderChip(icon: "internaldrive", label: String(localized: "Capacity", comment: "Disk header chip"),
                            value: capacityText,
                            tint: DiskHeaderChip.capacityTint,
-                           emphasized: true, help: "Disk capacity")
-            DiskHeaderChip(icon: "chart.bar.fill", label: "Used",
+                           emphasized: true, help: String(localized: "Disk capacity", comment: "Disk header chip help"))
+            DiskHeaderChip(icon: "chart.bar.fill", label: String(localized: "Used", comment: "Disk header chip"),
                            value: usedText, tint: Self.usedTint,
-                           help: "Used space")
-            DiskHeaderChip(icon: "circle.dashed", label: "Free",
+                           help: String(localized: "Used space", comment: "Disk header chip help"))
+            DiskHeaderChip(icon: "circle.dashed", label: String(localized: "Free", comment: "Disk header chip"),
                            value: freeText, tint: Self.freeTint,
-                           help: "Free space")
+                           help: String(localized: "Free space", comment: "Disk header chip help"))
             if !counts.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(counts) { count in

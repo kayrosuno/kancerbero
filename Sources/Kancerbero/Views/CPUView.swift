@@ -67,7 +67,7 @@ struct CPUView: View {
 
     /// Compact card used in the top strip. The content area flexes so a chart
     /// can fill the remaining height.
-    private func statCard<Content: View>(title: String,
+    private func statCard<Content: View>(title: LocalizedStringKey,
                                          value: String,
                                          caption: String? = nil,
                                          systemImage: String,
@@ -136,7 +136,9 @@ struct CPUView: View {
         } label: {
             statCard(title: "CPU",
                      value: cpu.map { KBFormat.usagePercent($0.totalUsagePercent) } ?? "—",
-                     caption: cpu == nil ? "Waiting for metrics" : nil,
+                     caption: cpu == nil
+                         ? String(localized: "Waiting for metrics", comment: "CPU card caption")
+                         : nil,
                      systemImage: "cpu",
                      tint: cpuTint,
                      accessory: cpu.map {
@@ -185,7 +187,7 @@ struct CPUView: View {
             statCard(title: "Load & tasks",
                      value: cpu.map { KBFormat.load($0.load1) } ?? "—",
                      caption: cpu.map {
-                         "5m \(KBFormat.load($0.load5)) · 15m \(KBFormat.load($0.load15))"
+                         String(localized: "5m \(KBFormat.load($0.load5)) · 15m \(KBFormat.load($0.load15))", comment: "CPU load caption")
                      } ?? "—",
                      systemImage: "waveform.path",
                      tint: loadTint,
@@ -239,9 +241,8 @@ struct CPUView: View {
         }
         .accessibilityLabel("Load average and tasks")
         .accessibilityValue(cpu.map {
-            "Load \(KBFormat.load($0.load1)), \($0.taskCount.formatted()) tasks, "
-                + "\($0.threadCount.formatted()) threads"
-        } ?? "Waiting for metrics")
+            String(localized: "Load \(KBFormat.load($0.load1)), \($0.taskCount.formatted()) tasks, \($0.threadCount.formatted()) threads", comment: "CPU accessibility value")
+        } ?? String(localized: "Waiting for metrics", comment: "CPU card caption"))
         .accessibilityHint("Shows the load average explanation and history")
     }
 
@@ -690,7 +691,9 @@ struct CPUView: View {
     }
 
     private func gpuCaption(_ gpu: KBGPUStats?) -> String {
-        guard let gpu, gpu.utilizationPercent != nil else { return "Unavailable" }
+        guard let gpu, gpu.utilizationPercent != nil else {
+            return String(localized: "Unavailable", comment: "GPU caption")
+        }
         let name = gpu.name ?? "GPU"
         if let bytes = gpu.inUseMemoryBytes {
             return "\(name) · \(KBFormat.bytes(bytes))"

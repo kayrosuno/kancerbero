@@ -10,8 +10,8 @@ enum TrafficGraphMode: String, CaseIterable, Identifiable, Equatable {
 
     var title: String {
         switch self {
-        case .bits: return "Bits"
-        case .packets: return "Packets"
+        case .bits: return String(localized: "Bits", comment: "Traffic graph units")
+        case .packets: return String(localized: "Packets", comment: "Traffic graph units")
         }
     }
 
@@ -43,8 +43,8 @@ struct TrafficChart: View {
             format: mode.format,
             topTint: uploadTint,
             bottomTint: downloadTint,
-            topLabel: "Upload",
-            bottomLabel: "Download",
+            topLabel: String(localized: "Upload", comment: "Traffic chart label"),
+            bottomLabel: String(localized: "Download", comment: "Traffic chart label"),
             topOpacity: focus == .download ? 0.25 : 1,
             bottomOpacity: focus == .upload ? 0.25 : 1,
             fallbackCeiling: mode == .bits ? 125 : 10,

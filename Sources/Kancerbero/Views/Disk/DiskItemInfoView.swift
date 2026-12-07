@@ -170,7 +170,8 @@ struct DiskItemInfoView: View {
             if let content = item.content {
                 row("Content", content)
             }
-            row("Mount point", item.mountPoint ?? "Not mounted",
+            row("Mount point",
+                item.mountPoint ?? String(localized: "Not mounted", comment: "Disk mount state"),
                 path: item.mountPoint != nil)
             row("Used", usedText)
             row(item.kind == .apfsVolume || item.kind == .apfsContainer
@@ -203,16 +204,18 @@ struct DiskItemInfoView: View {
             if item.isLocked != nil {
                 row("Locked", yesNo(item.isLocked))
             }
-            row("SMART", "Unavailable via public APIs")
+            row("SMART", String(localized: "Unavailable via public APIs", comment: "SMART status"))
         }
     }
 
     private var encryptedText: String {
         guard item.isEncrypted == true else { return yesNo(item.isEncrypted) }
-        return item.isLocked == true ? "Yes (Locked)" : "Yes"
+        return item.isLocked == true
+            ? String(localized: "Yes (Locked)", comment: "Disk encryption state")
+            : String(localized: "Yes", comment: "Boolean value")
     }
 
-    private func row(_ title: String, _ value: String,
+    private func row(_ title: LocalizedStringKey, _ value: String,
                      path: Bool = false, lineLimit: Int? = nil,
                      help: String? = nil) -> some View {
         HStack(alignment: .top, spacing: 8) {
@@ -234,6 +237,8 @@ struct DiskItemInfoView: View {
 
     private func yesNo(_ value: Bool?) -> String {
         guard let value else { return "—" }
-        return value ? "Yes" : "No"
+        return value
+            ? String(localized: "Yes", comment: "Boolean value")
+            : String(localized: "No", comment: "Boolean value")
     }
 }

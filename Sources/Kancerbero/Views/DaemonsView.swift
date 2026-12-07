@@ -116,8 +116,10 @@ struct DaemonsView: View {
             ? (model.daemonIsRoot ? .green : .orange)
             : .gray
         let label = model.usingDaemon
-            ? (model.daemonIsRoot ? "Daemon · root" : "Daemon · user")
-            : "Local mode"
+            ? (model.daemonIsRoot
+                ? String(localized: "Daemon · root", comment: "Daemon mode")
+                : String(localized: "Daemon · user", comment: "Daemon mode"))
+            : String(localized: "Local mode", comment: "Daemon mode")
         return Text(label)
             .font(.system(size: 10, weight: .medium))
             .padding(.horizontal, 8)
@@ -130,11 +132,11 @@ struct DaemonsView: View {
 
     private var daemonModeHelp: String {
         guard model.usingDaemon else {
-            return "Local mode: no background daemon; system services cannot be controlled."
+            return String(localized: "Local mode: no background daemon; system services cannot be controlled.", comment: "Daemon mode help")
         }
         return model.daemonIsRoot
-            ? "The background daemon runs as root; system services can be controlled."
-            : "The daemon is connected without root; system services cannot be controlled."
+            ? String(localized: "The background daemon runs as root; system services can be controlled.", comment: "Daemon mode help")
+            : String(localized: "The daemon is connected without root; system services cannot be controlled.", comment: "Daemon mode help")
     }
 
     private var cards: some View {
@@ -266,24 +268,24 @@ struct DaemonsView: View {
     private func scopeHelp(_ scope: DaemonScope) -> String {
         switch scope {
         case .system:
-            return "System: plist under /System/Library/LaunchDaemons or /System/Library/LaunchAgents (Apple)."
+            return String(localized: "System: plist under /System/Library/LaunchDaemons or /System/Library/LaunchAgents (Apple).", comment: "Service scope help")
         case .global:
-            return "Global: plist under /Library/LaunchDaemons or /Library/LaunchAgents, installed for all users."
+            return String(localized: "Global: plist under /Library/LaunchDaemons or /Library/LaunchAgents, installed for all users.", comment: "Service scope help")
         case .user:
-            return "User: plist under ~/Library/LaunchAgents for the current user."
+            return String(localized: "User: plist under ~/Library/LaunchAgents for the current user.", comment: "Service scope help")
         case .runtime:
-            return "Runtime: job registered by launchd at runtime; it has no plist file."
+            return String(localized: "Runtime: job registered by launchd at runtime; it has no plist file.", comment: "Service scope help")
         }
     }
 
     private func originHelp(_ origin: DaemonOrigin) -> String {
         switch origin {
         case .apple:
-            return "Apple: plist under /System/Library or a com.apple.* label."
+            return String(localized: "Apple: plist under /System/Library or a com.apple.* label.", comment: "Service origin help")
         case .custom:
-            return "Custom: plist installed by a third party or the user."
+            return String(localized: "Custom: plist installed by a third party or the user.", comment: "Service origin help")
         case .unknown:
-            return "Unknown: no plist (runtime job), so the origin cannot be determined."
+            return String(localized: "Unknown: no plist (runtime job), so the origin cannot be determined.", comment: "Service origin help")
         }
     }
 

@@ -86,7 +86,7 @@ extension KBDiskItem {
     /// Short media description shared by the Volumes disk tabs and the card
     /// header.
     var volumesMediaLabel: String {
-        if isInternal == true { return "Internal" }
+        if isInternal == true { return String(localized: "Internal", comment: "Disk media label") }
 
         let model = deviceModel?.lowercased() ?? ""
         let loweredName = name.lowercased()
@@ -94,18 +94,20 @@ extension KBDiskItem {
         if model.contains("disk image")
             || loweredName.contains("disk image")
             || protocolName.contains("virtual interface") {
-            return "Disk Image"
+            return String(localized: "Disk Image", comment: "Disk media label")
         }
 
         let bus = busName?.lowercased() ?? ""
         if protocolName.contains("usb") || bus.contains("usb") {
-            return "USB"
+            return String(localized: "USB", comment: "Disk media label")
         }
-        if isRemovable == true { return "Removable" }
+        if isRemovable == true { return String(localized: "Removable", comment: "Disk media label") }
         if let deviceProtocol, !deviceProtocol.isEmpty {
             return deviceProtocol
         }
-        return isInternal == false ? "External" : "Disk"
+        return isInternal == false
+            ? String(localized: "External", comment: "Disk media label")
+            : String(localized: "Disk", comment: "Disk media label")
     }
 }
 

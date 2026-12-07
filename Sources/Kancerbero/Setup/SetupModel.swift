@@ -16,11 +16,11 @@ final class SetupModel {
 
         var title: String {
             switch self {
-            case .welcome: return "Welcome"
-            case .daemon: return "Background service"
-            case .networkExtension: return "Network extension"
-            case .optional: return "Optional access"
-            case .finish: return "Finish"
+            case .welcome: return String(localized: "Welcome", comment: "Setup step")
+            case .daemon: return String(localized: "Background service", comment: "Setup step")
+            case .networkExtension: return String(localized: "Network extension", comment: "Setup step")
+            case .optional: return String(localized: "Optional access", comment: "Setup step")
+            case .finish: return String(localized: "Finish", comment: "Setup step")
             }
         }
 
@@ -139,13 +139,13 @@ final class SetupModel {
     static func warnings(model: AppModel, filter: FilterModel) -> [String] {
         var warnings: [String] = []
         if !model.usingDaemon {
-            warnings.append("The background service is not connected.")
+            warnings.append(String(localized: "The background service is not connected.", comment: "Setup warning"))
         }
         if !(filter.controller.state.isEnabled && filter.isConnected) {
-            warnings.append("The network extension is not running.")
+            warnings.append(String(localized: "The network extension is not running.", comment: "Setup warning"))
         }
         if !model.appIsInApplications {
-            warnings.append("Kancerbero is not in /Applications.")
+            warnings.append(String(localized: "Kancerbero is not in /Applications.", comment: "Setup warning"))
         }
         return warnings
     }

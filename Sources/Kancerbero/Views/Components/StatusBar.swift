@@ -51,8 +51,16 @@ struct StatusBar: View {
 
     /// Fixed-width slot so a changing value never shifts the neighbouring
     /// components. Digits are monospaced so the value itself does not jitter.
-    private func slot(_ text: String, width: CGFloat) -> some View {
-        Text(text)
+    private func slot(_ text: LocalizedStringKey, width: CGFloat) -> some View {
+        slot(Text(text), width: width)
+    }
+
+    private func slot(verbatim text: String, width: CGFloat) -> some View {
+        slot(Text(verbatim: text), width: width)
+    }
+
+    private func slot(_ text: Text, width: CGFloat) -> some View {
+        text
             .monospacedDigit()
             .lineLimit(1)
             .frame(width: width, alignment: .leading)
@@ -142,28 +150,36 @@ struct StatusBar: View {
         case .energy:
             LiveDot(isLive: model.isLive)
             if let power = model.hostMetrics?.power {
-                slot(power.hasBattery
-                     ? "Battery \(power.chargePercent.map { "\($0)%" } ?? "—")"
-                     : "No battery", width: 100)
-                slot(power.isCharging ? "Charging"
-                     : power.isPluggedIn ? "AC power" : "On battery",
+                let charge = power.chargePercent.map { "\($0)%" } ?? "—"
+                slot(verbatim: power.hasBattery
+                     ? String(localized: "Battery \(charge)", comment: "Status bar")
+                     : String(localized: "No battery", comment: "Status bar"),
+                     width: 100)
+                slot(verbatim: power.isCharging
+                     ? String(localized: "Charging", comment: "Status bar")
+                     : power.isPluggedIn
+                         ? String(localized: "AC power", comment: "Status bar")
+                         : String(localized: "On battery", comment: "Status bar"),
                      width: 80)
                 if let minutes = power.timeRemainingMinutes {
-                    slot("\(minutes / 60):\(String(format: "%02d", minutes % 60)) left",
+                    let clock = "\(minutes / 60):\(String(format: "%02d", minutes % 60))"
+                    slot(verbatim: String(localized: "\(clock) left", comment: "Status bar"),
                          width: 90)
                 }
             } else {
                 slot("Power —", width: 100)
             }
-            slot(String(format: "Energy %.1f W", energyWatts), width: 100)
-            slot(String(format: "Wakeups %.0f/s", wakeupsPerSecond), width: 105)
+            slot(verbatim: String(localized: "Energy \(String(format: "%.1f", energyWatts)) W",
+                                  comment: "Status bar"), width: 100)
+            slot(verbatim: String(localized: "Wakeups \(String(format: "%.0f", wakeupsPerSecond))/s",
+                                  comment: "Status bar"), width: 105)
 
         case .applications:
             if applicationsTab == .homebrew {
                 slot("\(homebrew.formulaCount) formulae", width: 110)
                 slot("\(homebrew.caskCount) casks", width: 80)
                 if let selected = homebrew.selectedPackage {
-                    slot(selected.displayName, width: 160)
+                    slot(verbatim: selected.displayName, width: 160)
                 }
                 if homebrew.isRefreshing || homebrew.isEstimatingSizes {
                     ProgressView().controlSize(.mini)
@@ -194,72 +210,74 @@ struct StatusBar: View {
         HStack(spacing: 14) {
             if filter.blockAllNewConnections {
                 if filter.blockAllNeedsExtensionUpdate {
-                    chip(label: "Block outdated",
+                    chip(label: Text("Block outdated"),
                          textWidth: 82,
                          icon: "exclamationmark.triangle.fill",
                          tint: .orange,
-                         help: "The running filter extension is an older build and is not enforcing the block. Reinstall or reactivate it.",
-                         accessibilityLabel: "Block all new connections requested, filter extension out of date")
+                         help: Text("The running filter extension is an older build and is not enforcing the block. Reinstall or reactivate it."),
+                         accessibilityLabel: Text("Block all new connections requested, filter extension out of date"))
                 } else {
                     let active = filter.filterHealth == .running
-                    chip(label: active ? "Blocking" : "Block armed",
+                    chip(label: Text(active
+                                     ? LocalizedStringKey("Blocking")
+                                     : LocalizedStringKey("Block armed")),
                          textWidth: 82,
                          icon: "hand.raised.fill",
                          tint: active ? KBTheme.approvalDenyTint : Color.orange,
-                         help: active
-                            ? "All new network connections are being denied."
-                            : "Block-all is armed, but the filter extension is not running. It applies when the filter starts.",
-                         accessibilityLabel: active
-                            ? "Blocking all new network connections"
-                            : "Block all new connections armed")
+                         help: Text(active
+                                    ? LocalizedStringKey("All new network connections are being denied.")
+                                    : LocalizedStringKey("Block-all is armed, but the filter extension is not running. It applies when the filter starts.")),
+                         accessibilityLabel: Text(active
+                                                  ? LocalizedStringKey("Blocking all new network connections")
+                                                  : LocalizedStringKey("Block all new connections armed")))
                 }
             }
 
-            chip(label: filter.filterStatusLabel,
+            chip(label: Text(verbatim: filter.filterStatusLabel),
                  textWidth: 64,
                  icon: "shield.lefthalf.filled",
                  tint: filter.filterStatusTint,
-                 help: filter.filterStatusHelp,
-                 accessibilityLabel: "Network filter: \(filter.filterHealth.systemValue)")
+                 help: Text(verbatim: filter.filterStatusHelp),
+                 accessibilityLabel: Text(verbatim: String(localized: "Network filter: \(filter.filterHealth.systemValue)", comment: "Status bar accessibility label")))
 
-            chip(label: daemonLabel,
+            chip(label: Text(verbatim: daemonLabel),
                  textWidth: 74,
                  icon: "info.circle",
                  tint: statusTint,
-                 help: daemonHelp,
-                 accessibilityLabel: daemonHelp)
+                 help: Text(verbatim: daemonHelp),
+                 accessibilityLabel: Text(verbatim: daemonHelp))
 
             if model.privcheck >= 0 {
-                chip(label: model.trafficAccessShortLabel,
+                chip(label: Text(verbatim: model.trafficAccessShortLabel),
                      textWidth: nil,
                      icon: "network",
                      tint: model.trafficAccessTint,
-                     help: model.trafficAccessHelp,
-                     accessibilityLabel: model.trafficAccessLabel)
+                     help: Text(verbatim: model.trafficAccessHelp),
+                     accessibilityLabel: Text(verbatim: model.trafficAccessLabel))
             }
             if let error = model.lastError {
                 Text(error)
                     .foregroundStyle(.orange)
                     .lineLimit(1)
             }
-            slot(updatedLabel, width: 130)
+            slot(verbatim: updatedLabel, width: 130)
                 .foregroundStyle(.secondary)
         }
     }
 
     /// Capsule chip with a fixed text width so state changes do not shift the
     /// rest of the bar. Opens the System status window.
-    private func chip(label: String,
+    private func chip(label: Text,
                       textWidth: CGFloat?,
                       icon: String,
                       tint: Color,
-                      help: String,
-                      accessibilityLabel: String) -> some View {
+                      help: Text,
+                      accessibilityLabel: Text) -> some View {
         Button {
             openWindow(id: SystemStatusWindow.id)
         } label: {
             HStack(spacing: 4) {
-                Text(label)
+                label
                     .lineLimit(1)
                     .fixedSize(horizontal: textWidth == nil, vertical: false)
                     .frame(width: textWidth, alignment: .leading)
@@ -281,17 +299,21 @@ struct StatusBar: View {
     }
 
     private var daemonLabel: String {
-        guard model.usingDaemon else { return "Local" }
-        return model.daemonIsRoot ? "Daemon root" : "Daemon user"
+        guard model.usingDaemon else {
+            return String(localized: "Local", comment: "Status bar daemon mode")
+        }
+        return model.daemonIsRoot
+            ? String(localized: "Daemon root", comment: "Status bar daemon mode")
+            : String(localized: "Daemon user", comment: "Status bar daemon mode")
     }
 
     private var daemonHelp: String {
         guard model.usingDaemon else {
-            return "System status: local mode"
+            return String(localized: "System status: local mode", comment: "Status bar help")
         }
         return model.daemonIsRoot
-            ? "System status: daemon connected as root"
-            : "System status: daemon connected without root"
+            ? String(localized: "System status: daemon connected as root", comment: "Status bar help")
+            : String(localized: "System status: daemon connected without root", comment: "Status bar help")
     }
 
     private var statusTint: Color {
@@ -302,30 +324,33 @@ struct StatusBar: View {
     }
 
     private var updatedLabel: String {
+        let waiting = String(localized: "Waiting…", comment: "Status bar")
         switch section {
         case .networking:
-            return model.lastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return model.lastUpdate.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .disk:
             let date = [disk.inventory?.generatedAt, disk.scanSnapshot?.generatedAt]
                 .compactMap { $0 }
                 .max()
-            return date.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return date.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .daemons:
-            return model.daemonLastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return model.daemonLastUpdate.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .cpu:
-            return model.lastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return model.lastUpdate.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .memory:
-            return model.lastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return model.lastUpdate.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .energy:
-            return model.lastUpdate.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return model.lastUpdate.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         case .applications:
             if applicationsTab == .homebrew {
                 if let lastRefresh = homebrew.lastRefresh {
-                    return "Updated \(KBFormat.time(lastRefresh))"
+                    return String(localized: "Updated \(KBFormat.time(lastRefresh))", comment: "Status bar")
                 }
-                return homebrew.isRefreshing ? "Reading Homebrew…" : "Waiting…"
+                return homebrew.isRefreshing
+                    ? String(localized: "Reading Homebrew…", comment: "Status bar")
+                    : waiting
             }
-            return applications.generatedAt.map { "Updated \(KBFormat.time($0))" } ?? "Waiting…"
+            return applications.generatedAt.map { String(localized: "Updated \(KBFormat.time($0))", comment: "Status bar") } ?? waiting
         }
     }
 

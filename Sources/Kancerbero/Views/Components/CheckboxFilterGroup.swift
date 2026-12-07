@@ -3,7 +3,7 @@ import SwiftUI
 /// Native multi-select facet checkboxes. Every checked value is included in
 /// the filter; a group with nothing checked is handled by the caller's matcher.
 struct CheckboxFilterGroup<Option: CaseIterable & Identifiable & Hashable>: View {
-    let label: String
+    let label: LocalizedStringKey
     @Binding var selection: Set<Option>
     /// Overrides `allCases` order when callers need a specific visual order.
     var options: [Option]? = nil
@@ -11,7 +11,7 @@ struct CheckboxFilterGroup<Option: CaseIterable & Identifiable & Hashable>: View
     /// Optional per-checkbox tooltip; falls back to the title.
     var optionHelp: ((Option) -> String?)? = nil
 
-    init(_ label: String,
+    init(_ label: LocalizedStringKey,
          selection: Binding<Set<Option>>,
          options: [Option]? = nil,
          optionTitle: @escaping (Option) -> String,
@@ -27,7 +27,7 @@ struct CheckboxFilterGroup<Option: CaseIterable & Identifiable & Hashable>: View
 
     var body: some View {
         HStack(spacing: 6) {
-            if !label.isEmpty {
+            if label != "" {
                 Text(label)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)

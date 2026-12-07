@@ -259,13 +259,19 @@ public enum HomebrewDecoder {
 
     private static func macOSText(_ requirement: [String: [String]]?) -> String? {
         guard let requirement else { return nil }
-        if requirement.isEmpty { return "Any macOS" }
-        if let minimum = requirement[">="]?.first { return "macOS ≥ \(minimum)" }
-        if let exact = requirement["=="]?.first { return "macOS \(exact)" }
+        if requirement.isEmpty { return String(localized: "Any macOS", comment: "Homebrew requirement") }
+        if let minimum = requirement[">="]?.first {
+            return String(localized: "macOS ≥ \(minimum)", comment: "Homebrew requirement")
+        }
+        if let exact = requirement["=="]?.first {
+            return String(localized: "macOS \(exact)", comment: "Homebrew requirement")
+        }
         let parts = requirement.sorted { $0.key < $1.key }.flatMap { key, values in
             values.map { "\(key) \($0)" }
         }
-        return parts.isEmpty ? "Any macOS" : "macOS " + parts.joined(separator: ", ")
+        return parts.isEmpty
+            ? String(localized: "Any macOS", comment: "Homebrew requirement")
+            : String(localized: "macOS \(parts.joined(separator: ", "))", comment: "Homebrew requirement")
     }
 
     /// Cask versions look like "2.34.0,5887025308631040"; the suffix is an

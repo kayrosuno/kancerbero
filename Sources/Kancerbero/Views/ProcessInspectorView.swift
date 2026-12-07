@@ -14,8 +14,8 @@ enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabI
 
     var title: String {
         switch self {
-        case .statistics: return "Statistics"
-        case .openFiles: return "Open Files and Ports"
+        case .statistics: return String(localized: "Statistics", comment: "Process inspector tab")
+        case .openFiles: return String(localized: "Open Files and Ports", comment: "Process inspector tab")
         }
     }
 
@@ -351,7 +351,7 @@ struct ProcessInspectorWindowView: View {
         }
     }
 
-    private func headerMetric(_ title: String, _ value: String,
+    private func headerMetric(_ title: LocalizedStringKey, _ value: String,
                               icon: String, tint: Color) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
@@ -487,7 +487,7 @@ struct ProcessInspectorWindowView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HeroStat(title: "% CPU",
                          value: usage?.cpuPercent.map(KBFormat.usagePercent) ?? "—",
-                         caption: "CPU time \(cpuTimeText(usage))",
+                         caption: String(localized: "CPU time \(cpuTimeText(usage))", comment: "Process CPU caption"),
                          valueColor: usage?.cpuPercent.map { KBTheme.loadHeat($0) })
 
                 cardDivider
@@ -495,12 +495,12 @@ struct ProcessInspectorWindowView: View {
                 microGrid([
                     MicroItem(title: "Threads",
                               value: usage.map { String($0.threads) } ?? "—",
-                              help: runningThreadsHelp(usage)),
+                              verbatimHelp: runningThreadsHelp(usage)),
                     MicroItem(title: "Process Group",
                               value: process.processGroupID.map(String.init) ?? "—"),
                     MicroItem(title: "Parent",
                               value: parentText(process),
-                              help: parentHelp(process)),
+                              verbatimHelp: parentHelp(process)),
                     MicroItem(title: "User",
                               value: model.userName(for: process.uid),
                               help: "UID \(process.uid)")
@@ -625,8 +625,9 @@ struct ProcessInspectorWindowView: View {
             alignment: .leading,
             spacing: 10
         ) {
-            ForEach(items) { item in
-                MicroStat(title: item.title, value: item.value, help: item.help)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                MicroStat(title: item.title, value: item.value,
+                          help: item.help, verbatimHelp: item.verbatimHelp)
             }
         }
     }
@@ -666,10 +667,12 @@ struct ProcessInspectorWindowView: View {
     }
 
     private func memoryCaption(percent: Double?) -> String {
-        guard let percent else { return "Physical memory unavailable" }
+        guard let percent else {
+            return String(localized: "Physical memory unavailable", comment: "Process memory caption")
+        }
         let used = KBFormat.percent(percent / 100)
         if let total = model.hostMetrics?.memory.totalBytes {
-            return "\(used) of \(KBFormat.bytes(total, units: unitSystem))"
+            return String(localized: "\(used) of \(KBFormat.bytes(total, units: unitSystem))", comment: "Process memory caption")
         }
         return used
     }
@@ -920,18 +923,18 @@ private struct ProcessIconView: View {
     }
 }
 
-private struct MicroItem: Identifiable {
-    let title: String
+private struct MicroItem {
+    let title: LocalizedStringKey
     let value: String
-    var help: String? = nil
-
-    var id: String { title }
+    var help: LocalizedStringKey? = nil
+    var verbatimHelp: String? = nil
 }
 
 private struct MicroStat: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
-    var help: String? = nil
+    var help: LocalizedStringKey? = nil
+    var verbatimHelp: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -955,12 +958,14 @@ private struct MicroStat: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .help(help ?? value)
+        .help(help.map { Text($0) }
+              ?? verbatimHelp.map { Text(verbatim: $0) }
+              ?? Text(verbatim: value))
     }
 }
 
 private struct HeroStat: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
     var caption: String? = nil
     var valueColor: Color? = nil
@@ -1006,8 +1011,8 @@ private struct HeroStat: View {
 /// full-bleed tinted band with a glossy icon, subtitle, status badge, live dot
 /// and a one-shot light sheen. Non-interactive; the treatment is decorative.
 private struct InspectorGroupCard<Content: View>: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let systemImage: String
     let tint: Color
     var live: Bool = false
@@ -1018,7 +1023,7 @@ private struct InspectorGroupCard<Content: View>: View {
     private let content: Content
     @State private var sheen = false
 
-    init(title: String, subtitle: String, systemImage: String, tint: Color,
+    init(title: LocalizedStringKey, subtitle: LocalizedStringKey, systemImage: String, tint: Color,
          live: Bool = false, badge: String? = nil, index: Int,
          appeared: Bool, reduceMotion: Bool,
          @ViewBuilder content: () -> Content) {

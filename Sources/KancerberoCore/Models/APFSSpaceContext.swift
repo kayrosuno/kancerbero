@@ -162,7 +162,7 @@ public extension KBDiskInventorySnapshot {
                 return APFSSpaceBuilder.volumeBreakdown(
                     container: containers[0],
                     subject: .physicalDisk,
-                    captionPrefix: "1 APFS container",
+                    captionPrefix: String(localized: "1 APFS container", comment: "APFS caption"),
                     highlightedItemID: nil)
             }
             return APFSSpaceBuilder.containerSummary(containers)
@@ -232,23 +232,23 @@ private enum APFSSpaceBuilder {
         if capacity == 0 {
             return APFSSpaceContext(
                 subject: subject, availability: .unavailable,
-                title: "APFS space", caption: caption,
+                title: String(localized: "APFS space", comment: "APFS space title"), caption: caption,
                 totalBytes: 0, usedBytes: nil, freeBytes: nil,
                 segments: [unknownSegment(bytes: 0)],
                 legend: legend,
                 highlightedItemID: highlightedItemID,
-                note: "Capacity unavailable.")
+                note: String(localized: "Capacity unavailable.", comment: "APFS space note"))
         }
 
         guard !mounted.isEmpty else {
             return APFSSpaceContext(
                 subject: subject, availability: .unmounted,
-                title: "APFS space", caption: caption,
+                title: String(localized: "APFS space", comment: "APFS space title"), caption: caption,
                 totalBytes: capacity, usedBytes: nil, freeBytes: nil,
                 segments: [unknownSegment(bytes: capacity)],
                 legend: legend,
                 highlightedItemID: highlightedItemID,
-                note: "No mounted volume in this container, so free space is unknown.")
+                note: String(localized: "No mounted volume in this container, so free space is unknown.", comment: "APFS space note"))
         }
 
         let free = min(container.freeBytes ?? 0, capacity)
@@ -299,7 +299,7 @@ private enum APFSSpaceBuilder {
 
         if free > 0 {
             segments.append(APFSSpaceSegment(
-                id: "free", label: "Free", role: .free,
+                id: "free", label: String(localized: "Free", comment: "APFS segment label"), role: .free,
                 bytes: free,
                 fraction: Double(free) / Double(capacity)))
         }
@@ -315,19 +315,19 @@ private enum APFSSpaceBuilder {
                 percent: Double(residual) / Double(capacity)))
         }
         fullLegend.append(APFSSpaceLegendRow(
-            id: "free", label: "Free", role: .free,
+            id: "free", label: String(localized: "Free", comment: "APFS segment label"), role: .free,
             bytes: free,
             percent: Double(free) / Double(capacity)))
 
         return APFSSpaceContext(
             subject: subject, availability: .ready,
-            title: "APFS space", caption: caption,
+            title: String(localized: "APFS space", comment: "APFS space title"), caption: caption,
             totalBytes: capacity, usedBytes: usable, freeBytes: free,
             segments: segments,
             legend: fullLegend,
             highlightedItemID: highlightedItemID,
             note: estimated
-                ? "Volume usage exceeds the container's used space; slices are scaled to fit."
+                ? String(localized: "Volume usage exceeds the container's used space; slices are scaled to fit.", comment: "APFS space note")
                 : nil)
     }
 
@@ -393,7 +393,7 @@ private enum APFSSpaceBuilder {
 
         return APFSSpaceContext(
             subject: .physicalDisk, availability: .ready,
-            title: "APFS space",
+            title: String(localized: "APFS space", comment: "APFS space title"),
             caption: captionParts.joined(separator: " · "),
             totalBytes: total,
             usedBytes: hasKnownUsed ? usedSum : nil,
@@ -403,11 +403,11 @@ private enum APFSSpaceBuilder {
             highlightedItemID: nil,
             note: hasKnownUsed
                 ? nil
-                : "Used space is unavailable for containers without a mounted volume.")
+                : String(localized: "Used space is unavailable for containers without a mounted volume.", comment: "APFS space note"))
     }
 
     private static func unknownSegment(bytes: UInt64) -> APFSSpaceSegment {
-        APFSSpaceSegment(id: "unknown", label: "Unknown",
+        APFSSpaceSegment(id: "unknown", label: String(localized: "Unknown", comment: "APFS segment label"),
                          role: .unknown, bytes: bytes, fraction: 1)
     }
 
@@ -422,15 +422,15 @@ private enum APFSSpaceBuilder {
         if !volume.roles.isEmpty {
             return volume.roles.joined(separator: ", ")
         }
-        return "Not mounted"
+        return String(localized: "Not mounted", comment: "APFS volume detail")
     }
 
     private static func residualLabel(snapshots: Bool, unmounted: Bool) -> String {
         switch (snapshots, unmounted) {
-        case (true, true): return "Snapshots, metadata & unmounted"
-        case (true, false): return "Snapshots & metadata"
-        case (false, true): return "Metadata & unmounted"
-        case (false, false): return "Metadata & overhead"
+        case (true, true): return String(localized: "Snapshots, metadata & unmounted", comment: "APFS residual label")
+        case (true, false): return String(localized: "Snapshots & metadata", comment: "APFS residual label")
+        case (false, true): return String(localized: "Metadata & unmounted", comment: "APFS residual label")
+        case (false, false): return String(localized: "Metadata & overhead", comment: "APFS residual label")
         }
     }
 }

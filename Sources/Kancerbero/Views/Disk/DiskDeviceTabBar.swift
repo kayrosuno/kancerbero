@@ -83,7 +83,7 @@ struct DiskDeviceTabBar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .hoverHelpPopover(popover, maxWidth: 320,
+        .hoverHelpPopover(verbatim: popover, maxWidth: 320,
                           onActivate: { selection = disk.deviceIdentifier })
         .accessibilityLabel("\(disk.name), \(summary)")
         .accessibilityHint("Shows this disk's volumes")

@@ -180,11 +180,12 @@ struct FilterView: View {
     }
 
     private func rulesSummaryLabel(total: Int, counts: [FilterPolicy: Int]) -> String {
-        guard total > 0 else { return "No filter rules" }
-        return "Filter rules: \(total), "
-            + "\(counts[.allow] ?? 0) allow, "
-            + "\(counts[.deny] ?? 0) deny, "
-            + "\(counts[.ask] ?? 0) ask"
+        guard total > 0 else {
+            return String(localized: "No filter rules", comment: "Filter rules summary")
+        }
+        return String(
+            localized: "Filter rules: \(total), \(counts[.allow] ?? 0) allow, \(counts[.deny] ?? 0) deny, \(counts[.ask] ?? 0) ask",
+            comment: "Filter rules summary")
     }
 
     /// Always visible: it also renders in the unsupported/disabled states so
@@ -397,7 +398,7 @@ struct FilterView: View {
         .padding(.horizontal, 4)
     }
 
-    private func placeholder(icon: String, title: String, message: String) -> some View {
+    private func placeholder(icon: String, title: LocalizedStringKey, message: LocalizedStringKey) -> some View {
         VStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 28, weight: .light))

@@ -163,9 +163,10 @@ struct MemoryCompositionChart: View {
               let compressedValue = compressed.suffix(n).last,
               let cachedValue = cached.suffix(n).last,
               let freeValue = free.suffix(n).last else {
-            return "Collecting"
+            return String(localized: "Collecting", comment: "Chart accessibility value")
         }
-        return String(format: "App %.1f percent, wired %.1f percent, compressed %.1f percent, cached %.1f percent, free %.1f percent",
-                      appValue, wiredValue, compressedValue, cachedValue, freeValue)
+        return String(
+            localized: "App \(appValue, format: .number.precision(.fractionLength(1))) percent, wired \(wiredValue, format: .number.precision(.fractionLength(1))) percent, compressed \(compressedValue, format: .number.precision(.fractionLength(1))) percent, cached \(cachedValue, format: .number.precision(.fractionLength(1))) percent, free \(freeValue, format: .number.precision(.fractionLength(1))) percent",
+            comment: "Memory chart accessibility value")
     }
 }

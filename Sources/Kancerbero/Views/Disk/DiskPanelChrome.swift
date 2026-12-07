@@ -3,7 +3,7 @@ import SwiftUI
 /// Expand/restore control shared by the Disk → Volumes detail cards.
 struct DiskExpandButton: View {
     let isMaximized: Bool
-    let subject: String
+    let subject: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {

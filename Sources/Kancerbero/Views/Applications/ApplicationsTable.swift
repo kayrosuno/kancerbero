@@ -144,11 +144,11 @@ struct ApplicationsTable: View {
     private func kindHelp(_ kind: KBAppKind) -> String {
         switch kind {
         case .application:
-            return "Applications: app bundles in /Applications and ~/Applications"
+            return String(localized: "Applications: app bundles in /Applications and ~/Applications", comment: "App kind help")
         case .widget:
-            return "Widgets: widget extensions installed by applications"
+            return String(localized: "Widgets: widget extensions installed by applications", comment: "App kind help")
         case .plugin:
-            return "Plugins: plug-ins and extension panels installed by applications"
+            return String(localized: "Plugins: plug-ins and extension panels installed by applications", comment: "App kind help")
         }
     }
 

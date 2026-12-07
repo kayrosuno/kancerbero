@@ -4,8 +4,8 @@ import SwiftUI
 /// dashboard cards below it. The toolbar has an equivalent global control.
 struct CollapsibleSectionHeader: View {
     let section: AppSection
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
 
     @Environment(UIState.self) private var ui
     @AppStorage(KBPreferences.tabAnimationsKey)
@@ -32,7 +32,9 @@ struct CollapsibleSectionHeader: View {
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text(collapsed ? "Show cards" : "Hide cards")
+                    Text(collapsed
+                         ? LocalizedStringKey("Show cards")
+                         : LocalizedStringKey("Hide cards"))
                     Image(systemName: collapsed ? "chevron.down" : "chevron.up")
                         .font(.system(size: 8, weight: .semibold))
                 }
@@ -49,10 +51,12 @@ struct CollapsibleSectionHeader: View {
             }
             .buttonStyle(.plain)
             .fixedSize()
-            .help(collapsed ? "Show \(title) dashboard cards"
-                            : "Hide \(title) dashboard cards")
-            .accessibilityLabel(collapsed ? "Show \(title) cards"
-                                          : "Hide \(title) cards")
+            .help(collapsed
+                  ? String(localized: "Show \(section.title) dashboard cards", comment: "Dashboard cards help")
+                  : String(localized: "Hide \(section.title) dashboard cards", comment: "Dashboard cards help"))
+            .accessibilityLabel(collapsed
+                  ? String(localized: "Show \(section.title) cards", comment: "Dashboard cards accessibility label")
+                  : String(localized: "Hide \(section.title) cards", comment: "Dashboard cards accessibility label"))
             .accessibilityIdentifier("section.cards.\(section.rawValue)")
         }
     }

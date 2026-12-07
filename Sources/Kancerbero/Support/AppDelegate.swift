@@ -28,8 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let current = DockIconStyle(rawValue: raw) ?? .applicationIcon
 
         let root = NSMenu()
-        let submenuItem = NSMenuItem(title: "Dock Icon", action: nil, keyEquivalent: "")
-        let submenu = NSMenu(title: "Dock Icon")
+        let submenuItem = NSMenuItem(title: String(localized: "Dock Icon", comment: "Dock menu"),
+                                     action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: String(localized: "Dock Icon", comment: "Dock menu"))
         for style in DockIconStyle.allCases {
             let item = NSMenuItem(title: style.title,
                                   action: #selector(selectDockIconStyle(_:)),

@@ -26,13 +26,13 @@ final class FilterController: NSObject {
 
         var title: String {
             switch self {
-            case .unsupported: return "Unsupported build"
-            case .notInstalled: return "Not installed"
-            case .requiresApproval: return "Approval required"
-            case .activating: return "Activating…"
-            case .disabled: return "Disabled"
-            case .enabled: return "Enabled"
-            case .failed: return "Failed"
+            case .unsupported: return String(localized: "Unsupported build", comment: "Filter extension state")
+            case .notInstalled: return String(localized: "Not installed", comment: "Filter extension state")
+            case .requiresApproval: return String(localized: "Approval required", comment: "Filter extension state")
+            case .activating: return String(localized: "Activating…", comment: "Filter extension state")
+            case .disabled: return String(localized: "Disabled", comment: "Filter extension state")
+            case .enabled: return String(localized: "Enabled", comment: "Filter extension state")
+            case .failed: return String(localized: "Failed", comment: "Filter extension state")
             }
         }
 
@@ -91,12 +91,14 @@ final class FilterController: NSObject {
     /// development-signed build and a build without the extension bundled.
     var activationGuidance: String? {
         if requiresReboot {
-            return "macOS staged the filter extension but it will only run after a reboot. "
-                + "Restart the Mac to finish activation; Kancerbero reconnects automatically."
+            return String(
+                localized: "macOS staged the filter extension but it will only run after a reboot. Restart the Mac to finish activation; Kancerbero reconnects automatically.",
+                comment: "Filter activation guidance")
         }
         if !isSupported {
-            return "This build does not embed the filter system extension. Use a signed "
-                + "Developer ID build installed in /Applications."
+            return String(
+                localized: "This build does not embed the filter system extension. Use a signed Developer ID build installed in /Applications.",
+                comment: "Filter activation guidance")
         }
         if isDevelopmentSigned {
             return Self.developmentBuildGuidance
@@ -104,13 +106,9 @@ final class FilterController: NSObject {
         return nil
     }
 
-    private static let developmentBuildGuidance = """
-        This is a development-signed build (get-task-allow). With SIP enabled macOS only \
-        activates network system extensions from a Developer ID-signed, notarized app in \
-        /Applications. Build with scripts/build-release.sh, notarize with scripts/notarize.sh \
-        and install with scripts/install-app.sh. `systemextensionsctl developer on` requires \
-        SIP to be disabled.
-        """
+    private static let developmentBuildGuidance = String(
+        localized: "This is a development-signed build (get-task-allow). With SIP enabled macOS only activates network system extensions from a Developer ID-signed, notarized app in /Applications. Build with scripts/build-release.sh, notarize with scripts/notarize.sh and install with scripts/install-app.sh. `systemextensionsctl developer on` requires SIP to be disabled.",
+        comment: "Filter activation guidance for development builds")
 
     var diagnostics: String {
         [
@@ -263,7 +261,7 @@ final class FilterController: NSObject {
                 configuration.filterSockets = true
                 manager.providerConfiguration = configuration
             }
-            manager.localizedDescription = "Kancerbero Network Filter"
+            manager.localizedDescription = String(localized: "Kancerbero Network Filter", comment: "Network filter description")
             manager.grade = .firewall
             manager.isEnabled = true
             try await save(manager)
@@ -346,11 +344,11 @@ final class FilterController: NSObject {
             enableAfterActivation = false
             requiresReboot = true
             state = .requiresApproval
-            lastError = "The filter extension will be active after the next reboot."
+            lastError = String(localized: "The filter extension will be active after the next reboot.", comment: "Filter activation message")
             KBLog.warning("extension activation will complete after reboot", category: .filter)
             finishInstall(false)
         @unknown default:
-            state = .failed("Unknown system extension result")
+            state = .failed(String(localized: "Unknown system extension result", comment: "Filter activation error"))
             finishInstall(false)
         }
     }
@@ -480,17 +478,17 @@ private struct FilterFailure: Sendable {
         case .extensionNotFound:
             message = "macOS could not realize the filter system extension. The bundle is embedded, so check that it is named <bundle identifier>.systemextension, signed with Developer ID and notarized; sysextd logs the precise reason (`log show --last 5m --predicate 'process == \"sysextd\"'`)."
         case .codeSignatureInvalid:
-            message = "The filter extension signature is invalid. Sign the app and the extension with the same Developer ID certificate and provisioning profiles."
+            message = String(localized: "The filter extension signature is invalid. Sign the app and the extension with the same Developer ID certificate and provisioning profiles.", comment: "Filter activation error")
         case .validationFailed:
             message = "macOS rejected the filter extension during validation. Check that the Developer ID profile grants content-filter-provider-systemextension, and that NEMachServiceName starts with an App Group listed in com.apple.security.application-groups."
         case .forbiddenBySystemPolicy:
-            message = "A system policy is blocking the filter extension. Developer ID builds must also be notarized."
+            message = String(localized: "A system policy is blocking the filter extension. Developer ID builds must also be notarized.", comment: "Filter activation error")
         case .authorizationRequired:
             message = "Open System Settings → General → Login Items & Extensions → Network Extensions and turn on Kancerbero Filter, then try again."
         case .requestCanceled:
-            message = "The system-extension request was canceled. Try again."
+            message = String(localized: "The system-extension request was canceled. Try again.", comment: "Filter activation error")
         case .requestSuperseded:
-            message = "Another system-extension request replaced this one. Try again."
+            message = String(localized: "Another system-extension request replaced this one. Try again.", comment: "Filter activation error")
         case .extensionMissingIdentifier, .duplicateExtensionIdentifer, .unknownExtensionCategory:
             message = "The embedded filter extension is invalid: \(localizedDescription)"
         case .unknown:

@@ -8,10 +8,12 @@ enum AppStoreLimitationsWindow {
 
 enum AppStoreLimitations {
     static let downloadURL = URL(string: "https://kayros.uno")!
-    static let daemonUnavailable =
-        "Background service and privileged actions are unavailable in the Mac App Store version."
-    static let sandboxUnavailable =
-        "This action is unavailable in the Mac App Store version."
+    static var daemonUnavailable: String {
+        String(localized: "Background service and privileged actions are unavailable in the Mac App Store version.", comment: "Mac App Store limitation")
+    }
+    static var sandboxUnavailable: String {
+        String(localized: "This action is unavailable in the Mac App Store version.", comment: "Mac App Store limitation")
+    }
 }
 
 /// Small inline notice used next to the features the sandboxed App Store build
@@ -104,7 +106,7 @@ struct AppStoreLimitationsView: View {
         .background { KBTheme.background }
     }
 
-    private func bullet(_ symbol: String, _ title: String, _ text: String) -> some View {
+    private func bullet(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))

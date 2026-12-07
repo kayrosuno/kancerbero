@@ -10,9 +10,9 @@ public enum KBDaemonDomain: String, Codable, CaseIterable, Identifiable, Sendabl
 
     public var displayName: String {
         switch self {
-        case .system: return "System"
-        case .gui: return "GUI"
-        case .user: return "User"
+        case .system: return String(localized: "System", comment: "Daemon domain")
+        case .gui: return String(localized: "GUI", comment: "Daemon domain")
+        case .user: return String(localized: "User", comment: "Daemon domain")
         }
     }
 
@@ -57,10 +57,10 @@ public enum KBDaemonState: String, Codable, CaseIterable, Identifiable, Sendable
 
     public var displayName: String {
         switch self {
-        case .running: return "Running"
-        case .stopped: return "Stopped"
-        case .disabled: return "Disabled"
-        case .unloaded: return "Not loaded"
+        case .running: return String(localized: "Running", comment: "Daemon state")
+        case .stopped: return String(localized: "Stopped", comment: "Daemon state")
+        case .disabled: return String(localized: "Disabled", comment: "Daemon state")
+        case .unloaded: return String(localized: "Not loaded", comment: "Daemon state")
         }
     }
 }

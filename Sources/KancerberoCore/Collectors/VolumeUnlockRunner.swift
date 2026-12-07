@@ -19,17 +19,17 @@ public enum VolumeUnlockRunner {
         -> KBVolumeUnlockOutcome {
         guard VolumeUnlockPolicy.isValidDeviceIdentifier(deviceIdentifier) else {
             return KBVolumeUnlockOutcome(ok: false, code: .invalid,
-                                         message: "Invalid volume identifier.")
+                                         message: String(localized: "Invalid volume identifier.", comment: "Volume unlock error"))
         }
         guard VolumeUnlockPolicy.isValidPassphrase(passphrase) else {
             return KBVolumeUnlockOutcome(
                 ok: false, code: .invalid,
-                message: "Enter the volume password (\(VolumeUnlockPolicy.maximumPassphraseBytes) bytes maximum).")
+                message: String(localized: "Enter the volume password (\(VolumeUnlockPolicy.maximumPassphraseBytes) bytes maximum).", comment: "Volume unlock error"))
         }
 
         guard let input = anonymousInput(passphrase: passphrase) else {
             return KBVolumeUnlockOutcome(ok: false, code: .failed,
-                                         message: "Could not prepare the password input.")
+                                         message: String(localized: "Could not prepare the password input.", comment: "Volume unlock error"))
         }
 
         let fileManager = FileManager.default
@@ -44,7 +44,7 @@ public enum VolumeUnlockRunner {
               let stderrHandle = try? FileHandle(forWritingTo: stderrURL) else {
             try? input.close()
             return KBVolumeUnlockOutcome(ok: false, code: .failed,
-                                         message: "Could not open output files.")
+                                         message: String(localized: "Could not open output files.", comment: "Volume unlock error"))
         }
 
         defer {
@@ -94,7 +94,7 @@ public enum VolumeUnlockRunner {
         if timedOut {
             return KBVolumeUnlockOutcome(
                 ok: false, code: .timeout,
-                message: "The volume did not respond in time.")
+                message: String(localized: "The volume did not respond in time.", comment: "Volume unlock error"))
         }
         return VolumeUnlockPolicy.classify(plist: stdout, stderr: stderr,
                                            status: process.terminationStatus)

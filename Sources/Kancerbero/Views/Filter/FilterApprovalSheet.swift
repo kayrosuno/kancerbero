@@ -123,7 +123,9 @@ struct FilterApprovalSheet: View {
     }
 
     private var displayProcessName: String {
-        request.processName.isEmpty ? "Unknown process" : request.processName
+        request.processName.isEmpty
+            ? String(localized: "Unknown process", comment: "Fallback process name")
+            : request.processName
     }
 
     private var pidBadge: some View {
@@ -314,11 +316,11 @@ struct FilterApprovalSheet: View {
     private var rememberDetail: String {
         switch remember {
         case .none:
-            return "Only this connection is decided; the next one asks again."
+            return String(localized: "Only this connection is decided; the next one asks again.", comment: "Remember decision detail")
         case .app:
-            return "Every connection from this app uses this decision."
+            return String(localized: "Every connection from this app uses this decision.", comment: "Remember decision detail")
         case .destination:
-            return "This app uses the decision only for this destination."
+            return String(localized: "This app uses the decision only for this destination.", comment: "Remember decision detail")
         }
     }
 

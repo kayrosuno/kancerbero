@@ -28,9 +28,7 @@ struct NetworkStatisticsCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .cardHighlight(downloadTint, secondary: uploadTint)
         .accessibilityElement(children: .contain)
-        .hoverHelpPopover("Current upload and download rates, plus cumulative byte and packet "
-                          + "totals since boot. Totals cover non-loopback, non-tunnel interfaces "
-                          + "and reset if an interface restarts.")
+        .hoverHelpPopover("Current upload and download rates, plus cumulative byte and packet totals since boot. Totals cover non-loopback, non-tunnel interfaces and reset if an interface restarts.")
     }
 
     // MARK: - Header
@@ -76,7 +74,7 @@ struct NetworkStatisticsCard: View {
         }
     }
 
-    private func rateRow(title: String,
+    private func rateRow(title: LocalizedStringKey,
                          systemImage: String,
                          bytesPerSecond: Double,
                          packetsPerSecond: Double,
@@ -114,7 +112,7 @@ struct NetworkStatisticsCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(rate), \(packets)")
-        .help("\(title): \(rate) · \(packets)")
+        .help(Text("\(Text(title)): \(rate) · \(packets)"))
     }
 
     // MARK: - Totals
@@ -124,31 +122,31 @@ struct NetworkStatisticsCard: View {
             HStack(spacing: 10) {
                 totalMetric("Bytes out",
                             value: KBFormat.totalBytes(counters.txBytes),
-                            exact: "\(counters.txBytes.formatted()) bytes",
+                            exact: String(localized: "\(counters.txBytes.formatted()) bytes", comment: "Network total"),
                             icon: "arrow.up.to.line",
                             tint: uploadTint)
                 totalMetric("Bytes in",
                             value: KBFormat.totalBytes(counters.rxBytes),
-                            exact: "\(counters.rxBytes.formatted()) bytes",
+                            exact: String(localized: "\(counters.rxBytes.formatted()) bytes", comment: "Network total"),
                             icon: "arrow.down.to.line",
                             tint: downloadTint)
             }
             HStack(spacing: 10) {
                 totalMetric("Packets out",
                             value: KBFormat.compactTotal(counters.txPackets),
-                            exact: "\(KBFormat.count(counters.txPackets)) packets",
+                            exact: String(localized: "\(KBFormat.count(counters.txPackets)) packets", comment: "Network total"),
                             icon: "number",
                             tint: uploadTint)
                 totalMetric("Packets in",
                             value: KBFormat.compactTotal(counters.rxPackets),
-                            exact: "\(KBFormat.count(counters.rxPackets)) packets",
+                            exact: String(localized: "\(KBFormat.count(counters.rxPackets)) packets", comment: "Network total"),
                             icon: "number",
                             tint: downloadTint)
             }
         }
     }
 
-    private func totalMetric(_ label: String, value: String, exact: String,
+    private func totalMetric(_ label: LocalizedStringKey, value: String, exact: String,
                              icon: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 3) {

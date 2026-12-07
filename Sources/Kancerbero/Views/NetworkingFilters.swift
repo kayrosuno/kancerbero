@@ -15,11 +15,11 @@ enum NetworkingFocus: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .download: return "Download"
-        case .upload: return "Upload"
-        case .connections: return "Connections"
-        case .active: return "Active"
-        case .processes: return "Processes"
+        case .download: return String(localized: "Download", comment: "Networking focus")
+        case .upload: return String(localized: "Upload", comment: "Networking focus")
+        case .connections: return String(localized: "Connections", comment: "Networking focus")
+        case .active: return String(localized: "Active", comment: "Networking focus")
+        case .processes: return String(localized: "Processes", comment: "Networking focus")
         }
     }
 }
@@ -35,7 +35,7 @@ enum NetworkingTransport: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .tcp: return "TCP"
         case .udp: return "UDP"
-        case .other: return "Other"
+        case .other: return String(localized: "Other", comment: "Networking transport")
         }
     }
 
@@ -92,7 +92,7 @@ enum ProcessDomain: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .inet: return "AF_INET"
         case .inet6: return "AF_INET6"
         case .unix: return "AF_UNIX"
-        case .other: return "Other"
+        case .other: return String(localized: "Other", comment: "Socket address family")
         }
     }
 
@@ -131,10 +131,14 @@ enum ProcessDomain: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var checkboxHelp: String {
         switch self {
-        case .inet: return "AF_INET (IPv4) sockets"
-        case .inet6: return "AF_INET6 (IPv6) sockets"
-        case .unix: return "AF_UNIX local sockets"
-        case .other: return "Other address families (AF_SYSTEM, AF_NDRV…)"
+        case .inet:
+            return String(localized: "AF_INET (IPv4) sockets", comment: "Address family filter help")
+        case .inet6:
+            return String(localized: "AF_INET6 (IPv6) sockets", comment: "Address family filter help")
+        case .unix:
+            return String(localized: "AF_UNIX local sockets", comment: "Address family filter help")
+        case .other:
+            return String(localized: "Other address families (AF_SYSTEM, AF_NDRV…)", comment: "Address family filter help")
         }
     }
 }
@@ -164,7 +168,7 @@ enum ProcessProtocolCategory: String, CaseIterable, Identifiable, Hashable, Send
         case .gre: return "GRE"
         case .esp: return "ESP"
         case .raw: return "RAW"
-        case .other: return "Other"
+        case .other: return String(localized: "Other", comment: "Socket protocol")
         }
     }
 
@@ -253,12 +257,16 @@ enum ProcessSocketType: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var checkboxHelp: String {
         switch self {
-        case .stream: return "SOCK_STREAM sockets (TCP, UNIX stream)"
-        case .dgram: return "SOCK_DGRAM sockets (UDP, UNIX datagram)"
-        case .raw: return "SOCK_RAW sockets"
-        case .seqpacket: return "SOCK_SEQPACKET sockets"
+        case .stream:
+            return String(localized: "SOCK_STREAM sockets (TCP, UNIX stream)", comment: "Socket type filter help")
+        case .dgram:
+            return String(localized: "SOCK_DGRAM sockets (UDP, UNIX datagram)", comment: "Socket type filter help")
+        case .raw:
+            return String(localized: "SOCK_RAW sockets", comment: "Socket type filter help")
+        case .seqpacket:
+            return String(localized: "SOCK_SEQPACKET sockets", comment: "Socket type filter help")
         case .other:
-            return "Sockets whose type is not stream, dgram, raw or seqpacket"
+            return String(localized: "Sockets whose type is not stream, dgram, raw or seqpacket", comment: "Socket type filter help")
         }
     }
 }
@@ -274,11 +282,11 @@ enum NetworkingConnectionState: String, CaseIterable, Identifiable, Hashable, Se
 
     var title: String {
         switch self {
-        case .established: return "Established"
-        case .listening: return "Listening"
-        case .connecting: return "Connecting (SYN)"
-        case .closing: return "Closing (Close/Fin/Time Wait)"
-        case .other: return "Other"
+        case .established: return String(localized: "Established", comment: "Connection state")
+        case .listening: return String(localized: "Listening", comment: "Connection state")
+        case .connecting: return String(localized: "Connecting (SYN)", comment: "Connection state")
+        case .closing: return String(localized: "Closing (Close/Fin/Time Wait)", comment: "Connection state")
+        case .other: return String(localized: "Other", comment: "Connection state")
         }
     }
 
@@ -333,15 +341,15 @@ extension NetworkingConnectionState {
     var checkboxHelp: String {
         switch self {
         case .established:
-            return "TCP connections that completed the handshake"
+            return String(localized: "TCP connections that completed the handshake", comment: "Connection state filter help")
         case .listening:
-            return "Sockets waiting for incoming connections"
+            return String(localized: "Sockets waiting for incoming connections", comment: "Connection state filter help")
         case .connecting:
-            return "Handshake in progress (SYN sent or received)"
+            return String(localized: "Handshake in progress (SYN sent or received)", comment: "Connection state filter help")
         case .closing:
-            return "Close wait, FIN wait, closing, time wait and last ack"
+            return String(localized: "Close wait, FIN wait, closing, time wait and last ack", comment: "Connection state filter help")
         case .other:
-            return "TCP states not classified above"
+            return String(localized: "TCP states not classified above", comment: "Connection state filter help")
         }
     }
 }

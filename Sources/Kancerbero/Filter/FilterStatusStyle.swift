@@ -21,26 +21,34 @@ enum FilterHealth: Equatable {
     /// Compact status-bar wording.
     var shortLabel: String {
         switch self {
-        case .running: return "Filter"
-        case .configuredNotRunning: return "Filter idle"
-        case .disabled: return "Filter off"
-        case .requiresApproval: return "Approval"
-        case .activating: return "Filter…"
-        case .notInstalled, .unsupported: return "No filter"
-        case .failed: return "Error"
+        case .running: return String(localized: "Filter", comment: "Network filter status")
+        case .configuredNotRunning: return String(localized: "Filter idle", comment: "Network filter status")
+        case .disabled: return String(localized: "Filter off", comment: "Network filter status")
+        case .requiresApproval: return String(localized: "Approval", comment: "Network filter status")
+        case .activating: return String(localized: "Filter…", comment: "Network filter status")
+        case .notInstalled, .unsupported:
+            return String(localized: "No filter", comment: "Network filter status")
+        case .failed: return String(localized: "Error", comment: "Network filter status")
         }
     }
 
     /// Sidebar wording: spell out that this is the Network Extension.
     var sidebarLabel: String {
         switch self {
-        case .running: return "Network extension filter: on"
-        case .configuredNotRunning: return "Network extension filter: not running"
-        case .disabled: return "Network extension filter: off"
-        case .requiresApproval: return "Network extension filter: approval"
-        case .activating: return "Network extension filter: starting"
-        case .notInstalled, .unsupported: return "Network extension filter: unavailable"
-        case .failed: return "Network extension filter: error"
+        case .running:
+            return String(localized: "Network extension filter: on", comment: "Network filter sidebar status")
+        case .configuredNotRunning:
+            return String(localized: "Network extension filter: not running", comment: "Network filter sidebar status")
+        case .disabled:
+            return String(localized: "Network extension filter: off", comment: "Network filter sidebar status")
+        case .requiresApproval:
+            return String(localized: "Network extension filter: approval", comment: "Network filter sidebar status")
+        case .activating:
+            return String(localized: "Network extension filter: starting", comment: "Network filter sidebar status")
+        case .notInstalled, .unsupported:
+            return String(localized: "Network extension filter: unavailable", comment: "Network filter sidebar status")
+        case .failed:
+            return String(localized: "Network extension filter: error", comment: "Network filter sidebar status")
         }
     }
 
@@ -58,24 +66,25 @@ enum FilterHealth: Equatable {
     var help: String {
         switch self {
         case .running:
-            return "Network filter: running and connected"
+            return String(localized: "Network filter: running and connected", comment: "Network filter help")
         case .configuredNotRunning:
-            return "Network filter: enabled in macOS, but the network extension is not "
-                + "answering. Turn on Kancerbero Filter in System Settings → General → "
-                + "Login Items & Extensions → Network Extensions."
+            return String(
+                localized: "Network filter: enabled in macOS, but the network extension is not answering. Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.",
+                comment: "Network filter help")
         case .disabled:
-            return "Network filter: disabled"
+            return String(localized: "Network filter: disabled", comment: "Network filter help")
         case .requiresApproval:
-            return "Network filter: approval required — open System Settings → General → "
-                + "Login Items & Extensions → Network Extensions."
+            return String(
+                localized: "Network filter: approval required — open System Settings → General → Login Items & Extensions → Network Extensions.",
+                comment: "Network filter help")
         case .activating:
-            return "Network filter: activating…"
+            return String(localized: "Network filter: activating…", comment: "Network filter help")
         case .notInstalled:
-            return "Network filter: not installed"
+            return String(localized: "Network filter: not installed", comment: "Network filter help")
         case .unsupported:
-            return "Network filter: unsupported build"
+            return String(localized: "Network filter: unsupported build", comment: "Network filter help")
         case .failed(let message):
-            return "Network filter: failed — \(message)"
+            return String(localized: "Network filter: failed — \(message)", comment: "Network filter help")
         }
     }
 
@@ -121,14 +130,14 @@ enum FilterHealth: Equatable {
     /// accessibility labels.
     var systemValue: String {
         switch self {
-        case .running: return "Running"
-        case .configuredNotRunning: return "Not running"
-        case .disabled: return "Disabled"
-        case .notInstalled: return "Not installed"
-        case .requiresApproval: return "Approval required"
-        case .activating: return "Activating…"
-        case .unsupported: return "Unsupported build"
-        case .failed: return "Failed"
+        case .running: return String(localized: "Running", comment: "Network filter status value")
+        case .configuredNotRunning: return String(localized: "Not running", comment: "Network filter status value")
+        case .disabled: return String(localized: "Disabled", comment: "Network filter status value")
+        case .notInstalled: return String(localized: "Not installed", comment: "Network filter status value")
+        case .requiresApproval: return String(localized: "Approval required", comment: "Network filter status value")
+        case .activating: return String(localized: "Activating…", comment: "Network filter status value")
+        case .unsupported: return String(localized: "Unsupported build", comment: "Network filter status value")
+        case .failed: return String(localized: "Failed", comment: "Network filter status value")
         }
     }
 
@@ -136,26 +145,31 @@ enum FilterHealth: Equatable {
     func systemDetail(failureGuidance: String?) -> String {
         switch self {
         case .running:
-            return "The filter extension is running and reporting flows."
+            return String(localized: "The filter extension is running and reporting flows.",
+                          comment: "Network filter system detail")
         case .configuredNotRunning:
-            return "The filter is configured in macOS, but the network extension is not "
-                + "answering. Turn on Kancerbero Filter in System Settings → General → "
-                + "Login Items & Extensions → Network Extensions."
+            return String(
+                localized: "The filter is configured in macOS, but the network extension is not answering. Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.",
+                comment: "Network filter system detail")
         case .disabled:
-            return "Not enabled. Enabling installs the system extension and asks for "
-                + "approval in Settings if macOS has not approved it yet."
+            return String(
+                localized: "Not enabled. Enabling installs the system extension and asks for approval in Settings if macOS has not approved it yet.",
+                comment: "Network filter system detail")
         case .notInstalled:
-            return "Install the filter system extension, then turn it on in System Settings "
-                + "→ General → Login Items & Extensions → Network Extensions."
+            return String(
+                localized: "Install the filter system extension, then turn it on in System Settings → General → Login Items & Extensions → Network Extensions.",
+                comment: "Network filter system detail")
         case .requiresApproval:
-            return "Open System Settings → General → Login Items & Extensions → Network "
-                + "Extensions and turn on Kancerbero Filter."
+            return String(
+                localized: "Open System Settings → General → Login Items & Extensions → Network Extensions and turn on Kancerbero Filter.",
+                comment: "Network filter system detail")
         case .activating:
-            return "Waiting for macOS to activate the system extension."
+            return String(localized: "Waiting for macOS to activate the system extension.",
+                          comment: "Network filter system detail")
         case .unsupported:
-            return "This build does not carry the filter system-extension entitlements. "
-                + "Sign with Developer ID and provisioning profiles via "
-                + "Config/Signing.local.xcconfig."
+            return String(
+                localized: "This build does not carry the filter system-extension entitlements. Sign with Developer ID and provisioning profiles via Config/Signing.local.xcconfig.",
+                comment: "Network filter system detail")
         case .failed(let message):
             return [message, failureGuidance].compactMap { $0 }.joined(separator: " ")
         }

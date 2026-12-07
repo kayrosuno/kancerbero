@@ -30,7 +30,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
 
         guard let remote = connection.remoteObjectProxy as? KancerberoDaemonXPC else {
             connection.invalidate()
-            throw KBCollectionError.unavailable("daemon proxy unavailable")
+            throw KBCollectionError.unavailable(String(localized: "daemon proxy unavailable", comment: "Daemon connection error"))
         }
 
         let handshakeReply = Box<Data>()
@@ -44,7 +44,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
               let helloData = handshakeReply.value,
               let hello = try? KBWireCodec.decode(KBHelloResponse.self, from: helloData) else {
             connection.invalidate()
-            throw KBCollectionError.unavailable("daemon handshake failed")
+            throw KBCollectionError.unavailable(String(localized: "daemon handshake failed", comment: "Daemon connection error"))
         }
         guard hello.schemaVersion == KBVersion.schema else {
             connection.invalidate()
@@ -87,7 +87,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         let remote = self.remote
         lock.unlock()
         guard let remote else {
-            throw KBCollectionError.unavailable("daemon is not connected")
+            throw KBCollectionError.unavailable(String(localized: "daemon is not connected", comment: "Daemon connection error"))
         }
         let message = try KBWireCodec.encode(KBRequestMessage(kind: .processDetail, pid: pid))
         let replyData = Box<Data>()
@@ -102,7 +102,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
               let data = replyData.value,
               let payload = try? KBWireCodec.decode(KBDetailPayload.self, from: data) else {
             throw KBCollectionError.unavailable(replyError.value?.localizedDescription
-                                                ?? "daemon detail request failed")
+                                                ?? String(localized: "daemon detail request failed", comment: "Daemon connection error"))
         }
         return payload.detail
     }
@@ -157,7 +157,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         let remote = self.remote
         lock.unlock()
         guard let remote else {
-            throw KBCollectionError.unavailable("daemon is not connected")
+            throw KBCollectionError.unavailable(String(localized: "daemon is not connected", comment: "Daemon connection error"))
         }
         let replyData = Box<Data>()
         let replyError = Box<NSError>()
@@ -170,7 +170,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         guard semaphore.wait(timeout: .now() + timeout) == .success,
               let data = replyData.value else {
             throw KBCollectionError.unavailable(replyError.value?.localizedDescription
-                                                ?? "daemon request timed out")
+                                                ?? String(localized: "daemon request timed out", comment: "Daemon connection error"))
         }
         return data
     }
@@ -180,7 +180,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         let remote = self.remote
         lock.unlock()
         guard let remote else {
-            throw KBCollectionError.unavailable("daemon is not connected")
+            throw KBCollectionError.unavailable(String(localized: "daemon is not connected", comment: "Daemon connection error"))
         }
         let message = try KBWireCodec.encode(KBRequestMessage(kind: .snapshot))
         let replyData = Box<Data>()
@@ -192,7 +192,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         guard semaphore.wait(timeout: .now() + 3) == .success,
               let data = replyData.value,
               let payload = try? KBWireCodec.decode(KBSnapshotPayload.self, from: data) else {
-            throw KBCollectionError.unavailable("daemon snapshot request failed")
+            throw KBCollectionError.unavailable(String(localized: "daemon snapshot request failed", comment: "Daemon connection error"))
         }
         return payload.collection
     }

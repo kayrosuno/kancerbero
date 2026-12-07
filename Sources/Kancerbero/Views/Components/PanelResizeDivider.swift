@@ -8,8 +8,8 @@ struct PanelResizeDivider: View {
     let width: CGFloat
     let fraction: CGFloat
     let availableWidth: CGFloat
-    let accessibilityLabel: String
-    let help: String
+    let accessibilityLabel: LocalizedStringKey
+    let help: LocalizedStringKey
     let clamp: (CGFloat) -> CGFloat
     let onResize: (CGFloat) -> Void
 

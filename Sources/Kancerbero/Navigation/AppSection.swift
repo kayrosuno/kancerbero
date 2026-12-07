@@ -13,25 +13,25 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .networking: return "Networking"
-        case .disk: return "Disk"
-        case .daemons: return "Daemons"
-        case .cpu: return "CPU & GPU"
-        case .memory: return "Memory"
-        case .energy: return "Energy"
-        case .applications: return "Applications"
+        case .networking: return String(localized: "Networking", comment: "Sidebar section")
+        case .disk: return String(localized: "Disk", comment: "Sidebar section")
+        case .daemons: return String(localized: "Daemons", comment: "Sidebar section")
+        case .cpu: return String(localized: "CPU & GPU", comment: "Sidebar section")
+        case .memory: return String(localized: "Memory", comment: "Sidebar section")
+        case .energy: return String(localized: "Energy", comment: "Sidebar section")
+        case .applications: return String(localized: "Applications", comment: "Sidebar section")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .networking: return "Traffic & connections"
-        case .disk: return "Storage & I/O"
-        case .daemons: return "launchd services"
-        case .cpu: return "Cores & processes"
-        case .memory: return "Usage & pressure"
-        case .energy: return "Battery & power"
-        case .applications: return "Apps, widgets & plugins"
+        case .networking: return String(localized: "Traffic & connections", comment: "Sidebar section subtitle")
+        case .disk: return String(localized: "Storage & I/O", comment: "Sidebar section subtitle")
+        case .daemons: return String(localized: "launchd services", comment: "Sidebar section subtitle")
+        case .cpu: return String(localized: "Cores & processes", comment: "Sidebar section subtitle")
+        case .memory: return String(localized: "Usage & pressure", comment: "Sidebar section subtitle")
+        case .energy: return String(localized: "Battery & power", comment: "Sidebar section subtitle")
+        case .applications: return String(localized: "Apps, widgets & plugins", comment: "Sidebar section subtitle")
         }
     }
 
@@ -109,11 +109,11 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
 
     var title: String {
         switch self {
-        case .interfaces: return "Interfaces"
-        case .connections: return "Connections"
-        case .processes: return "Processes"
-        case .dns: return "DNS"
-        case .filter: return "Filter"
+        case .interfaces: return String(localized: "Interfaces", comment: "Networking tab")
+        case .connections: return String(localized: "Connections", comment: "Networking tab")
+        case .processes: return String(localized: "Processes", comment: "Networking tab")
+        case .dns: return String(localized: "DNS", comment: "Networking tab")
+        case .filter: return String(localized: "Filter", comment: "Networking tab")
         }
     }
 
@@ -166,10 +166,10 @@ enum DiskTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
 
     var title: String {
         switch self {
-        case .volumes: return "Volumes"
-        case .filesystems: return "Filesystems"
-        case .analyzer: return "Analyzer"
-        case .io: return "I/O"
+        case .volumes: return String(localized: "Volumes", comment: "Disk tab")
+        case .filesystems: return String(localized: "Filesystems", comment: "Disk tab")
+        case .analyzer: return String(localized: "Analyzer", comment: "Disk tab")
+        case .io: return String(localized: "I/O", comment: "Disk tab")
         }
     }
 
@@ -217,8 +217,8 @@ enum ApplicationsTab: String, CaseIterable, Identifiable, Hashable, PillTabItem 
 
     var title: String {
         switch self {
-        case .inventory: return "Applications"
-        case .homebrew: return "Homebrew"
+        case .inventory: return String(localized: "Applications", comment: "Applications tab")
+        case .homebrew: return String(localized: "Homebrew", comment: "Applications tab")
         }
     }
 

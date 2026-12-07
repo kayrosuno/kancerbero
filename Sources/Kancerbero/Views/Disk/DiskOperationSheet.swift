@@ -37,13 +37,13 @@ struct DiskOperationSheet: View {
                 runningHeader(dialog, progress: progress)
             case .succeeded:
                 finishedHeader(
-                    title: "\(dialog.action.pastTense) \(subject(dialog))",
+                    title: dialog.action.succeededTitle(subject(dialog)),
                     symbol: "checkmark.circle.fill",
                     tint: .green,
                     message: nil)
             case .failed(let message):
                 finishedHeader(
-                    title: "Couldn't \(dialog.action.verb) \(subject(dialog))",
+                    title: dialog.action.failedTitle(subject(dialog)),
                     symbol: "exclamationmark.triangle.fill",
                     tint: .orange,
                     message: message)
@@ -69,7 +69,7 @@ struct DiskOperationSheet: View {
                 .frame(width: 26, height: 26)
                 .accessibilityLabel("Operation in progress")
             VStack(alignment: .leading, spacing: 3) {
-                Text("\(dialog.action.gerund) \(subject(dialog))…")
+                Text(dialog.action.runningTitle(subject(dialog)))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(progress)
@@ -106,27 +106,34 @@ struct DiskOperationSheet: View {
     /// Quote the volume name; fall back to a neutral subject when a caller
     /// passed an unnamed item.
     private func subject(_ dialog: DiskOperationDialog) -> String {
-        dialog.name.isEmpty ? "the disk" : "“\(dialog.name)”"
+        dialog.name.isEmpty
+            ? String(localized: "the disk", comment: "Disk operation subject")
+            : "“\(dialog.name)”"
     }
 }
 
 private extension KBDiskAction {
-    var gerund: String {
+    func succeededTitle(_ subject: String) -> String {
         switch self {
-        case .mount: return "Mounting"
-        case .unmount: return "Unmounting"
-        case .eject: return "Ejecting"
+        case .mount: return String(localized: "Mounted \(subject)", comment: "Disk operation result")
+        case .unmount: return String(localized: "Unmounted \(subject)", comment: "Disk operation result")
+        case .eject: return String(localized: "Ejected \(subject)", comment: "Disk operation result")
         }
     }
 
-    var pastTense: String {
+    func failedTitle(_ subject: String) -> String {
         switch self {
-        case .mount: return "Mounted"
-        case .unmount: return "Unmounted"
-        case .eject: return "Ejected"
+        case .mount: return String(localized: "Couldn't mount \(subject)", comment: "Disk operation result")
+        case .unmount: return String(localized: "Couldn't unmount \(subject)", comment: "Disk operation result")
+        case .eject: return String(localized: "Couldn't eject \(subject)", comment: "Disk operation result")
         }
     }
 
-    /// Imperative form used after "Couldn't", matching the menu label.
-    var verb: String { rawValue.lowercased() }
+    func runningTitle(_ subject: String) -> String {
+        switch self {
+        case .mount: return String(localized: "Mounting \(subject)…", comment: "Disk operation progress")
+        case .unmount: return String(localized: "Unmounting \(subject)…", comment: "Disk operation progress")
+        case .eject: return String(localized: "Ejecting \(subject)…", comment: "Disk operation progress")
+        }
+    }
 }

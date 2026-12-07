@@ -38,8 +38,7 @@ struct TrashFailureSheet: View {
                 Text(report.summary)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                Text("The paths below are still on disk. Select any part of the "
-                     + "report or copy it to share the details.")
+                Text("The paths below are still on disk. Select any part of the report or copy it to share the details.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -10,11 +10,11 @@ enum ScanRootError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessDenied(let path):
-            return "Kancerbero cannot read \(path). Choose the folder again."
+            return String(localized: "Kancerbero cannot read \(path). Choose the folder again.", comment: "Scan root error")
         case .missingBookmark:
-            return "Choose a folder to scan. The Mac App Store version can only read folders you select."
+            return String(localized: "Choose a folder to scan. The Mac App Store version can only read folders you select.", comment: "Scan root error")
         case .staleBookmark:
-            return "The saved folder is no longer available. Choose it again."
+            return String(localized: "The saved folder is no longer available. Choose it again.", comment: "Scan root error")
         }
     }
 }

@@ -55,28 +55,33 @@ private struct ProcessKillConfirmationModifier: ViewModifier {
             let result = await model.signalProcess(item.process, signal: signal)
             if !result.ok && result.code != KBProcessSignalCode.canceled {
                 errorMessage = result.message
-                    ?? "The process could not be signaled."
+                    ?? String(localized: "The process could not be signaled.", comment: "Process kill error")
             }
         }
     }
 
     private func message(for item: ProcessKillConfirmation) -> String {
         let process = item.process
-        var text = "PID \(process.pid) · \(model.userName(for: process.uid))\n\n"
-            + "Terminate sends SIGTERM and lets the process quit. "
-            + "Force Kill sends SIGKILL immediately and may lose unsaved work."
+        var text = String(
+            localized: "PID \(process.pid) · \(model.userName(for: process.uid))\n\nTerminate sends SIGTERM and lets the process quit. Force Kill sends SIGKILL immediately and may lose unsaved work.",
+            comment: "Process kill confirmation")
         if item.requiresAdministrator {
-            text += "\n\nKilling another user's or a root process requires "
-                + "administrator authorization; macOS will ask for a password."
+            text += "\n\n" + String(
+                localized: "Killing another user's or a root process requires administrator authorization; macOS will ask for a password.",
+                comment: "Process kill confirmation")
         }
         if process.state == .stopped {
-            text += "\n\nThe process is stopped; SIGTERM may remain pending until it resumes."
+            text += "\n\n" + String(
+                localized: "The process is stopped; SIGTERM may remain pending until it resumes.",
+                comment: "Process kill confirmation")
         }
         return text
     }
 
     private func displayName(_ process: KBProcessInfo) -> String {
-        process.name.isEmpty ? "Process \(process.pid)" : process.name
+        process.name.isEmpty
+            ? String(localized: "Process \(process.pid)", comment: "Fallback process name")
+            : process.name
     }
 }
 
@@ -96,7 +101,7 @@ func processKillMenuButton(
 ) -> some View {
     let availability = process.map { model.killAvailability(for: $0) }
         ?? ProcessKillAvailability(status: .disabled,
-                                   reason: "Process identity is unavailable.")
+                                   reason: String(localized: "Process identity is unavailable.", comment: "Process kill availability"))
     Button("Kill Process…", role: .destructive) {
         guard let process else { return }
         confirmation.wrappedValue = ProcessKillConfirmation(
@@ -104,5 +109,6 @@ func processKillMenuButton(
             requiresAdministrator: availability.status == .needsAdministrator)
     }
     .disabled(!availability.isEnabled)
-    .help(availability.reason ?? "Terminate or force kill this process")
+    .help(availability.reason
+          ?? String(localized: "Terminate or force kill this process", comment: "Process kill help"))
 }

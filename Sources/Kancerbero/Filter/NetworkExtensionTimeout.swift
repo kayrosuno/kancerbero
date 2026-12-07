@@ -42,7 +42,7 @@ func withNetworkExtensionTimeout(
                 domain: "uno.kayros.kancerbero.filter",
                 code: 15,
                 userInfo: [NSLocalizedDescriptionKey:
-                            "The network extension did not respond in time."])))
+                            String(localized: "The network extension did not respond in time.", comment: "Network extension error")])))
         }
     }
 }

@@ -155,7 +155,7 @@ struct ApplicationsView: View {
         return VStack(spacing: 14) {
 #if APP_STORE
             AppStoreLimitationNotice(
-                text: "Privileged removal, system launchd items and other users' data are unavailable in the Mac App Store version.")
+                text: String(localized: "Privileged removal, system launchd items and other users' data are unavailable in the Mac App Store version.", comment: "Mac App Store limitation"))
 #endif
 
             HStack(spacing: 12) {
@@ -184,8 +184,7 @@ struct ApplicationsView: View {
 #if APP_STORE
         VStack(spacing: 10) {
             AppStoreLimitationNotice(
-                text: "Homebrew integration is unavailable in the Mac App Store version: "
-                    + "the sandbox cannot run brew or read /opt/homebrew.")
+                text: String(localized: "Homebrew integration is unavailable in the Mac App Store version: the sandbox cannot run brew or read /opt/homebrew.", comment: "Mac App Store limitation"))
             ContentUnavailableView(
                 "Homebrew unavailable",
                 systemImage: "shippingbox",
@@ -219,15 +218,14 @@ struct ApplicationsView: View {
         let needsDaemon = privileged || appNeedsDaemon || protectedAppData
         let helperOutdated = needsDaemon && !daemonReady
         return VStack(alignment: .leading, spacing: 16) {
-            Text("Remove \(bundle?.name ?? "item")?")
+            Text("Remove \(bundle?.name ?? String(localized: "item", comment: "Generic item name"))?")
                 .font(.system(size: 20, weight: .semibold))
             Text("\(model.selectedLeftovers.count + 1) items · \(KBFormat.bytes(model.selectedBytes))")
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
 
             if running {
-                Label("The application is running. Its process keeps running until you quit it; "
-                      + "some containers may be recreated.",
+                Label("The application is running. Its process keeps running until you quit it; some containers may be recreated.",
                       systemImage: "exclamationmark.triangle")
                     .font(.system(size: 12))
                     .foregroundStyle(.orange)
@@ -241,16 +239,14 @@ struct ApplicationsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if bundle?.isApple == true, bundle?.isProtected == false {
-                Label("Apple application: removing it may affect your Mac and "
-                      + "requires administrator rights.",
+                Label("Apple application: removing it may affect your Mac and requires administrator rights.",
                       systemImage: "exclamationmark.shield")
                     .font(.system(size: 12))
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if helperOutdated {
-                Label("The background helper is outdated or not connected; it will "
-                      + "restart automatically before removing these items.",
+                Label("The background helper is outdated or not connected; it will restart automatically before removing these items.",
                       systemImage: "arrow.clockwise")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -348,8 +344,9 @@ struct ApplicationsView: View {
             isPreparingTrash = false
             guard daemonReady else {
                 confirming = false
-                present(.message("The background helper could not be restarted. "
-                    + "Start it from System status and try again."))
+                present(.message(String(
+                    localized: "The background helper could not be restarted. Start it from System status and try again.",
+                    comment: "Application removal error")))
                 return
             }
         }
@@ -361,7 +358,8 @@ struct ApplicationsView: View {
             guard let client else {
                 throw NSError(domain: "kancerbero.apps", code: 1,
                               userInfo: [NSLocalizedDescriptionKey:
-                                         "the root daemon is not connected"])
+                                         String(localized: "the root daemon is not connected",
+                                                comment: "Application removal error")])
             }
             return try client.trashItems(items)
         }
@@ -403,7 +401,7 @@ struct ApplicationsView: View {
 private struct SectionStat: Identifiable {
     let id: String
     let value: Int
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     let tint: Color
 }

@@ -183,7 +183,8 @@ struct DiskVolumesView: View {
                     ContentUnavailableView(
                         "No disks",
                         systemImage: "internaldrive",
-                        description: Text(disk.inventoryError ?? "No mounted volumes were found.")
+                        description: Text(disk.inventoryError
+                                          ?? String(localized: "No mounted volumes were found.", comment: "Disk volumes empty state"))
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -354,7 +355,7 @@ struct DiskVolumesView: View {
         .background(.quaternary.opacity(0.12))
     }
 
-    private func headerCell(_ title: String, width: CGFloat,
+    private func headerCell(_ title: LocalizedStringKey, width: CGFloat,
                             alignment: Alignment,
                             resize: VolumeColumnResize? = nil) -> some View {
         Text(title)
@@ -469,7 +470,8 @@ struct DiskVolumesView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: layout.mount, alignment: .leading)
-                .help(item.mountPoint ?? "No mount point")
+                .help(item.mountPoint
+                      ?? String(localized: "No mount point", comment: "Disk volume mount point"))
         }
         .padding(.horizontal, VolumeColumnMetrics.horizontalPadding)
         .padding(.vertical, 4)
@@ -551,30 +553,30 @@ struct DiskVolumesView: View {
 
     private func usedHelp(_ item: KBDiskItem) -> String {
         guard let fraction = usageFraction(for: item) else {
-            return "Usage unavailable"
+            return String(localized: "Usage unavailable", comment: "Disk volume help")
         }
         return item.kind == .apfsVolume
-            ? "Bar: share of the container's used space (\(KBFormat.percent(fraction)))"
-            : "Bar: used / capacity (\(KBFormat.percent(fraction)))"
+            ? String(localized: "Bar: share of the container's used space (\(KBFormat.percent(fraction)))", comment: "Disk volume help")
+            : String(localized: "Bar: used / capacity (\(KBFormat.percent(fraction)))", comment: "Disk volume help")
     }
 
     private func freeHelp(_ item: KBDiskItem) -> String {
         if item.kind == .apfsVolume || item.kind == .snapshot {
-            return "Free space is shared with the APFS container; see the container row."
+            return String(localized: "Free space is shared with the APFS container; see the container row.", comment: "Disk volume help")
         }
         if item.spaceUsage.isPartial {
-            return "Aggregated free space; some volumes are not mounted, so the value is partial."
+            return String(localized: "Aggregated free space; some volumes are not mounted, so the value is partial.", comment: "Disk volume help")
         }
-        return "Free space"
+        return String(localized: "Free space", comment: "Disk volume help")
     }
 
     private func kindShortName(_ kind: KBDiskItemKind) -> String {
         switch kind {
-        case .physicalDisk: return "Disk"
-        case .partition: return "Partition"
-        case .apfsContainer: return "Container"
-        case .apfsVolume: return "Volume"
-        case .snapshot: return "Snapshot"
+        case .physicalDisk: return String(localized: "Disk", comment: "Disk kind, short")
+        case .partition: return String(localized: "Partition", comment: "Disk kind, short")
+        case .apfsContainer: return String(localized: "Container", comment: "Disk kind, short")
+        case .apfsVolume: return String(localized: "Volume", comment: "Disk kind, short")
+        case .snapshot: return String(localized: "Snapshot", comment: "Disk kind, short")
         }
     }
 
@@ -628,7 +630,9 @@ struct DiskVolumesView: View {
 
     private func mountedText(_ item: KBDiskItem) -> String {
         guard let mounted = mountStatus(item) else { return "—" }
-        return mounted ? "Yes" : "No"
+        return mounted
+            ? String(localized: "Yes", comment: "Disk mounted state")
+            : String(localized: "No", comment: "Disk mounted state")
     }
 
     private func mountedColor(_ item: KBDiskItem) -> Color {
@@ -640,15 +644,22 @@ struct DiskVolumesView: View {
 
     private func mountedHelp(_ item: KBDiskItem) -> String {
         guard let mounted = mountStatus(item) else {
-            return "This object type does not report a mount state"
+            return String(localized: "This object type does not report a mount state", comment: "Disk volume help")
         }
-        guard mounted else { return "Not mounted" }
-        return "Mounted at \(item.mountPoint ?? "unknown path")"
+        guard mounted else {
+            return String(localized: "Not mounted", comment: "Disk volume help")
+        }
+        let path = item.mountPoint ?? String(localized: "unknown path", comment: "Disk volume help")
+        return String(localized: "Mounted at \(path)", comment: "Disk volume help")
     }
 
     private func mountedAccessibilityText(_ item: KBDiskItem) -> String {
-        guard let mounted = mountStatus(item) else { return "not applicable" }
-        return mounted ? "yes" : "no"
+        guard let mounted = mountStatus(item) else {
+            return String(localized: "not applicable", comment: "Disk mount accessibility value")
+        }
+        return mounted
+            ? String(localized: "yes", comment: "Disk mount accessibility value")
+            : String(localized: "no", comment: "Disk mount accessibility value")
     }
 
     private func rowAccessibilityLabel(_ item: KBDiskItem) -> String {
@@ -1060,7 +1071,7 @@ private struct VolumeColumnResize {
 }
 
 private struct VolumeColumnResizeHandle: View {
-    let title: String
+    let title: LocalizedStringKey
     let width: CGFloat
     let range: ClosedRange<CGFloat>
     let onResize: (CGFloat) -> Void
@@ -1101,8 +1112,8 @@ private struct VolumeColumnResizeHandle: View {
                     NSCursor.arrow.set()
                 }
             }
-            .help("Drag to resize the \(title.lowercased()) column")
-            .accessibilityLabel("Resize \(title) column")
+            .help(Text("Drag to resize the \(Text(title)) column"))
+            .accessibilityLabel(Text("Resize \(Text(title)) column"))
             .accessibilityHint("Drag left or right")
     }
 }

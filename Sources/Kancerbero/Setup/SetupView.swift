@@ -155,21 +155,17 @@ struct SetupView: View {
 
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Kancerbero uses two macOS components to read system data and filter "
-                 + "network connections. macOS asks you to approve each one; Kancerbero "
-                 + "cannot approve them for you.")
+            Text("Kancerbero uses two macOS components to read system data and filter network connections. macOS asks you to approve each one; Kancerbero cannot approve them for you.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            stepBullet("Background service", symbol: "gearshape.2",
-                       detail: "A privileged helper that reads system data and moves protected "
-                           + "files to the Trash.")
-            stepBullet("Network extension", symbol: "network.badge.shield.half.filled",
-                       detail: "A system extension that observes connections and asks before "
-                           + "watched processes connect out.")
-            stepBullet("Optional access", symbol: "lock.shield",
-                       detail: "Full Disk Access and DNS capture can be enabled now or later.")
+            stepBullet(String(localized: "Background service", comment: "Setup"), symbol: "gearshape.2",
+                       detail: String(localized: "A privileged helper that reads system data and moves protected files to the Trash.", comment: "Setup"))
+            stepBullet(String(localized: "Network extension", comment: "Setup"), symbol: "network.badge.shield.half.filled",
+                       detail: String(localized: "A system extension that observes connections and asks before watched processes connect out.", comment: "Setup"))
+            stepBullet(String(localized: "Optional access", comment: "Setup"), symbol: "lock.shield",
+                       detail: String(localized: "Full Disk Access and DNS capture can be enabled now or later.", comment: "Setup"))
 
             if setup.isWorking {
                 HStack(spacing: 8) {
@@ -180,8 +176,7 @@ struct SetupView: View {
                 }
             }
 
-            Text("Kancerbero attempts both registrations during setup. "
-                 + "macOS will guide you to System Settings.")
+            Text("Kancerbero attempts both registrations during setup. macOS will guide you to System Settings.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .padding(10)
@@ -192,9 +187,8 @@ struct SetupView: View {
 
             if !model.appIsInApplications {
                 statusPanel(
-                    "Kancerbero is not in /Applications",
-                    detail: "Background items and system extensions are only approved from "
-                        + "the installed app. Move Kancerbero to /Applications and reopen it.",
+                    String(localized: "Kancerbero is not in /Applications", comment: "Setup"),
+                    detail: String(localized: "Background items and system extensions are only approved from the installed app. Move Kancerbero to /Applications and reopen it.", comment: "Setup"),
                     tint: .orange,
                     symbol: "exclamationmark.triangle.fill"
                 )
@@ -213,9 +207,7 @@ struct SetupView: View {
             statusPanel(daemonState.title, detail: daemonState.detail,
                         tint: daemonState.tint, symbol: daemonState.symbol)
 
-            Text("Approving the item in Login Items & Extensions lets the helper start at "
-                 + "login and answer Kancerbero over XPC. Kancerbero works in local mode "
-                 + "without it, with fewer capabilities.")
+            Text("Approving the item in Login Items & Extensions lets the helper start at login and answer Kancerbero over XPC. Kancerbero works in local mode without it, with fewer capabilities.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -261,8 +253,7 @@ struct SetupView: View {
             }
 
 #if DEBUG
-            Text("Debug builds cannot register the background service. Use a signed, "
-                 + "notarized build installed in /Applications.")
+            Text("Debug builds cannot register the background service. Use a signed, notarized build installed in /Applications.")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -275,9 +266,7 @@ struct SetupView: View {
             statusPanel(filterState.title, detail: filterState.detail,
                         tint: filterState.tint, symbol: filterState.symbol)
 
-            Text("macOS activates the system extension from Login Items & Extensions and "
-                 + "then asks for permission to filter network content. Kancerbero reconnects "
-                 + "automatically when both approvals are done.")
+            Text("macOS activates the system extension from Login Items & Extensions and then asks for permission to filter network content. Kancerbero reconnects automatically when both approvals are done.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -336,8 +325,7 @@ struct SetupView: View {
 
     private var optionalStep: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("These steps are optional. You can enable them now or skip them and come "
-                 + "back from System status at any time.")
+            Text("These steps are optional. You can enable them now or skip them and come back from System status at any time.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -378,15 +366,13 @@ struct SetupView: View {
         let warnings = SetupModel.warnings(model: model, filter: filter)
         return VStack(alignment: .leading, spacing: 12) {
             if warnings.isEmpty {
-                statusPanel("Everything is ready",
-                            detail: "The background service and the network extension are "
-                                + "connected. Kancerbero will keep their status in System status.",
+                statusPanel(String(localized: "Everything is ready", comment: "Setup finish"),
+                            detail: String(localized: "The background service and the network extension are connected. Kancerbero will keep their status in System status.", comment: "Setup finish"),
                             tint: .green,
                             symbol: "checkmark.seal.fill")
             } else {
-                statusPanel("You can finish now",
-                            detail: "Some components are still pending. Kancerbero works with "
-                                + "reduced capabilities and you can retry from System status.",
+                statusPanel(String(localized: "You can finish now", comment: "Setup finish"),
+                            detail: String(localized: "Some components are still pending. Kancerbero works with reduced capabilities and you can retry from System status.", comment: "Setup finish"),
                             tint: .orange,
                             symbol: "exclamationmark.triangle.fill")
                 ForEach(warnings, id: \.self) { warning in
@@ -486,113 +472,105 @@ struct SetupView: View {
 
     private var daemonState: (title: String, detail: String, tint: Color, symbol: String) {
         guard model.daemonHelperPresent, model.daemonPlistPresent else {
-            return ("Incomplete app",
-                    "This bundle is missing its background helper. Reinstall Kancerbero.",
+            return (String(localized: "Incomplete app", comment: "Setup"),
+                    String(localized: "This bundle is missing its background helper. Reinstall Kancerbero.", comment: "Setup"),
                     .red, "exclamationmark.triangle.fill")
         }
         if !model.canManageDaemonService, model.serviceStatus == .notRegistered {
-            return ("Cannot register here",
+            return (String(localized: "Cannot register here", comment: "Setup"),
                     model.appIsInApplications
-                        ? "Debug builds cannot register the background service. Use a signed build."
-                        : "Move Kancerbero to /Applications before enabling the background service.",
+                        ? String(localized: "Debug builds cannot register the background service. Use a signed build.", comment: "Setup")
+                        : String(localized: "Move Kancerbero to /Applications before enabling the background service.", comment: "Setup"),
                     .orange, "exclamationmark.triangle.fill")
         }
         switch model.serviceStatus {
         case .notRegistered:
-            return ("Not registered",
-                    "Enable the background service so Kancerbero can read system data and "
-                        + "remove protected leftovers.",
+            return (String(localized: "Not registered", comment: "Setup"),
+                    String(localized: "Enable the background service so Kancerbero can read system data and remove protected leftovers.", comment: "Setup"),
                     .secondary, "gearshape.2")
         case .requiresApproval:
-            return ("Approval required",
-                    "Allow Kancerbero in System Settings → General → Login Items & Extensions "
-                        + "→ Allow in the Background.",
+            return (String(localized: "Approval required", comment: "Setup"),
+                    String(localized: "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background.", comment: "Setup"),
                     .orange, "exclamationmark.shield.fill")
         case .enabled:
             if model.usingDaemon {
-                return ("Connected",
-                        "The privileged helper is running and answering over XPC.",
+                return (String(localized: "Connected", comment: "Setup"),
+                        String(localized: "The privileged helper is running and answering over XPC.", comment: "Setup"),
                         .green, "checkmark.seal.fill")
             }
             if model.daemonProcessRunning {
-                return ("Starting",
-                        "The service is registered and its process is running; waiting for the "
-                            + "XPC handshake.",
+                return (String(localized: "Starting", comment: "Setup"),
+                        String(localized: "The service is registered and its process is running; waiting for the XPC handshake.", comment: "Setup"),
                         .orange, "clock.fill")
             }
-            return ("Registered, not running",
-                    "Approve the item in Login Items & Extensions, then retry the connection.",
+            return (String(localized: "Registered, not running", comment: "Setup"),
+                    String(localized: "Approve the item in Login Items & Extensions, then retry the connection.", comment: "Setup"),
                     .orange, "exclamationmark.shield.fill")
         case .notFound:
-            return ("Not found",
-                    "Reinstall Kancerbero from a complete, signed build.",
+            return (String(localized: "Not found", comment: "Setup"),
+                    String(localized: "Reinstall Kancerbero from a complete, signed build.", comment: "Setup"),
                     .red, "xmark.octagon.fill")
         @unknown default:
-            return ("Unknown", "Refresh the status.", .secondary, "questionmark.circle")
+            return (String(localized: "Unknown", comment: "Setup"), String(localized: "Refresh the status.", comment: "Setup"), .secondary, "questionmark.circle")
         }
     }
 
     private var filterState: (title: String, detail: String, tint: Color, symbol: String) {
         if !filter.controller.isSupported {
-            return ("Unsupported build",
-                    "This build does not embed the filter system extension. Use a signed "
-                        + "Developer ID build installed in /Applications.",
+            return (String(localized: "Unsupported build", comment: "Setup"),
+                    String(localized: "This build does not embed the filter system extension. Use a signed Developer ID build installed in /Applications.", comment: "Setup"),
                     .secondary, "network.slash")
         }
         switch filter.filterHealth {
         case .running:
-            return ("Running", "The extension is approved and answering over XPC.",
+            return (String(localized: "Running", comment: "Setup"), String(localized: "The extension is approved and answering over XPC.", comment: "Setup"),
                     .green, "checkmark.seal.fill")
         case .configuredNotRunning:
-            return ("Enabled, not answering",
-                    "The filter is configured but the extension is not connected yet. Retry "
-                        + "the connection from System status.",
+            return (String(localized: "Enabled, not answering", comment: "Setup"),
+                    String(localized: "The filter is configured but the extension is not connected yet. Retry the connection from System status.", comment: "Setup"),
                     .orange, "exclamationmark.shield.fill")
         case .disabled:
-            return ("Not enabled",
-                    "Enable the network extension to observe connections and ask before "
-                        + "watched processes connect out.",
+            return (String(localized: "Not enabled", comment: "Setup"),
+                    String(localized: "Enable the network extension to observe connections and ask before watched processes connect out.", comment: "Setup"),
                     .secondary, "network")
         case .requiresApproval:
             if filter.controller.requiresReboot {
-                return ("Restart required",
+                return (String(localized: "Restart required", comment: "Setup"),
                         filter.controller.activationGuidance
-                            ?? "Restart the Mac to finish activating the extension.",
+                            ?? String(localized: "Restart the Mac to finish activating the extension.", comment: "Setup"),
                         .orange, "arrow.clockwise.circle.fill")
             }
-            return ("Approval required",
-                    "Approve Kancerbero Filter in System Settings → General → Login Items & "
-                        + "Extensions → Network Extensions.",
+            return (String(localized: "Approval required", comment: "Setup"),
+                    String(localized: "Approve Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.", comment: "Setup"),
                     .orange, "exclamationmark.shield.fill")
         case .activating:
-            return ("Activating…", "macOS is installing the system extension.",
+            return (String(localized: "Activating…", comment: "Setup"), String(localized: "macOS is installing the system extension.", comment: "Setup"),
                     .orange, "clock.fill")
         case .notInstalled:
-            return ("Not installed", "Install the filter extension to continue.",
+            return (String(localized: "Not installed", comment: "Setup"), String(localized: "Install the filter extension to continue.", comment: "Setup"),
                     .secondary, "network")
         case .unsupported:
-            return ("Unsupported build",
-                    "This build cannot host the network extension.",
+            return (String(localized: "Unsupported build", comment: "Setup"),
+                    String(localized: "This build cannot host the network extension.", comment: "Setup"),
                     .secondary, "network.slash")
         case .failed(let message):
-            return ("Activation failed", message, .red, "xmark.octagon.fill")
+            return (String(localized: "Activation failed", comment: "Setup"), message, .red, "xmark.octagon.fill")
         }
     }
 
     private var dnsState: (title: String, detail: String, tint: Color, symbol: String) {
         if !filter.dns.isSupported {
-            return ("DNS capture unavailable",
-                    "This build does not carry the DNS proxy entitlement.",
+            return (String(localized: "DNS capture unavailable", comment: "Setup"),
+                    String(localized: "This build does not carry the DNS proxy entitlement.", comment: "Setup"),
                     .secondary, "globe")
         }
         if filter.dns.isManagerEnabled {
-            return ("Capturing DNS",
-                    "The DNS proxy is enabled and relaying queries to your configured resolver.",
+            return (String(localized: "Capturing DNS", comment: "Setup"),
+                    String(localized: "The DNS proxy is enabled and relaying queries to your configured resolver.", comment: "Setup"),
                     .green, "checkmark.seal.fill")
         }
-        return ("DNS capture off",
-                "Optionally enable the DNS proxy to observe queries. It uses the same system "
-                    + "extension as the content filter.",
+        return (String(localized: "DNS capture off", comment: "Setup"),
+                String(localized: "Optionally enable the DNS proxy to observe queries. It uses the same system extension as the content filter.", comment: "Setup"),
                 .secondary, "globe")
     }
 

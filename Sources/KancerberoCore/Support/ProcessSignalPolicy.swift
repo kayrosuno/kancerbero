@@ -81,19 +81,20 @@ public enum KBProcessSignalRefusal: String, Sendable, Equatable {
 
     public var uiMessage: String {
         switch self {
-        case .invalidPID: return "Protected system process."
+        case .invalidPID:
+            return String(localized: "Protected system process.", comment: "Process signal error")
         case .selfTarget, .daemonTarget, .clientTarget:
-            return "Kancerbero protects itself and its helper."
+            return String(localized: "Kancerbero protects itself and its helper.", comment: "Process signal error")
         case .unknownIdentity:
-            return "The process identity is unavailable; wait for the next refresh."
+            return String(localized: "The process identity is unavailable; wait for the next refresh.", comment: "Process signal error")
         case .unknownPath:
-            return "The executable path is unavailable; wait for the next refresh."
+            return String(localized: "The executable path is unavailable; wait for the next refresh.", comment: "Process signal error")
         case .protectedProcess:
-            return "This process is protected by Kancerbero."
+            return String(localized: "This process is protected by Kancerbero.", comment: "Process signal error")
         case .systemUser:
-            return "Processes owned by system users cannot be killed."
+            return String(localized: "Processes owned by system users cannot be killed.", comment: "Process signal error")
         case .zombie:
-            return "The process has already ended."
+            return String(localized: "The process has already ended.", comment: "Process signal error")
         }
     }
 

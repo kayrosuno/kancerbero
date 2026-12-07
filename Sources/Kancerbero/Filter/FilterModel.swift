@@ -219,7 +219,7 @@ final class FilterModel {
     @discardableResult
     func enableDNSCapture() async -> Bool {
         guard dns.isSupported else {
-            lastError = "This build does not carry the DNS proxy entitlement."
+            lastError = String(localized: "This build does not carry the DNS proxy entitlement.", comment: "DNS error")
             KBLog.warning("DNS capture unsupported in this build", category: .filter)
             return false
         }
@@ -646,11 +646,14 @@ final class FilterModel {
         guard !pending.isEmpty else { return }
         let content = UNMutableNotificationContent()
         if let request = pending.first {
-            content.title = "Network connection waiting"
-            content.body = "\(request.processName) wants to connect to "
-                + (request.remote?.display ?? "the network")
+            let destination = request.remote?.display
+                ?? String(localized: "the network", comment: "Network destination")
+            content.title = String(localized: "Network connection waiting", comment: "Notification title")
+            content.body = String(
+                localized: "\(request.processName) wants to connect to \(destination)",
+                comment: "Notification body")
         } else {
-            content.title = "Network connection waiting"
+            content.title = String(localized: "Network connection waiting", comment: "Notification title")
         }
         content.sound = .default
         let notification = UNNotificationRequest(identifier: "kancerbero-filter-pending-\(UUID().uuidString)",

@@ -81,7 +81,9 @@ struct TrafficCard: View {
 
     private func legend(_ direction: NetworkingFocus) -> some View {
         let isDownload = direction == .download
-        let name = isDownload ? "Download" : "Upload"
+        let name = isDownload
+            ? String(localized: "Download", comment: "Traffic legend")
+            : String(localized: "Upload", comment: "Traffic legend")
         let tint = isDownload ? KBTheme.netDownloadTint : KBTheme.netUploadTint
         let selected = focus == direction
         let bitRate = KBFormat.bitRate(isDownload ? rates.rxBytesPerSecond

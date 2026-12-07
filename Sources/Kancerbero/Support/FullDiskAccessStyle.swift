@@ -6,9 +6,9 @@ import KancerberoCore
 extension AppModel {
     var fullDiskAccessValue: String {
         switch fullDiskAccess {
-        case .granted: return "Granted"
-        case .denied: return "Not granted"
-        case .unknown: return "Unknown"
+        case .granted: return String(localized: "Granted", comment: "Full Disk Access state")
+        case .denied: return String(localized: "Not granted", comment: "Full Disk Access state")
+        case .unknown: return String(localized: "Unknown", comment: "Full Disk Access state")
         }
     }
 
@@ -23,30 +23,34 @@ extension AppModel {
     var fullDiskAccessDetail: String {
         switch fullDiskAccess {
         case .granted:
-            return "Kancerbero can read data protected by macOS, including other apps' "
-                + "containers and group containers. The grant also covers the background helper."
+            return String(
+                localized: "Kancerbero can read data protected by macOS, including other apps' containers and group containers. The grant also covers the background helper.",
+                comment: "Full Disk Access explanation")
         case .denied:
             if usingDaemon && daemonIsRoot {
-                return "macOS protects other apps' data. The root helper does not bypass TCC; "
-                    + "allow Kancerbero in Privacy & Security → Full Disk Access to remove their "
-                    + "containers and protected leftovers."
+                return String(
+                    localized: "macOS protects other apps' data. The root helper does not bypass TCC; allow Kancerbero in Privacy & Security → Full Disk Access to remove their containers and protected leftovers.",
+                    comment: "Full Disk Access explanation")
             }
-            return "macOS protects other apps' data. Allow Kancerbero in Privacy & Security → "
-                + "Full Disk Access to remove their containers and protected leftovers."
+            return String(
+                localized: "macOS protects other apps' data. Allow Kancerbero in Privacy & Security → Full Disk Access to remove their containers and protected leftovers.",
+                comment: "Full Disk Access explanation")
         case .unknown:
-            return "No protected test path was available, so Kancerbero cannot confirm the "
-                + "permission. Open System Settings → Privacy & Security → Full Disk Access to check."
+            return String(
+                localized: "No protected test path was available, so Kancerbero cannot confirm the permission. Open System Settings → Privacy & Security → Full Disk Access to check.",
+                comment: "Full Disk Access explanation")
         }
     }
 
     var fullDiskAccessBannerDetail: String {
-        "macOS protects other apps' data. Their containers, group containers and Application "
-            + "Scripts cannot be removed until Kancerbero is allowed. After granting access, "
-            + "restart Kancerbero if this message remains."
+        String(
+            localized: "macOS protects other apps' data. Their containers, group containers and Application Scripts cannot be removed until Kancerbero is allowed. After granting access, restart Kancerbero if this message remains.",
+            comment: "Full Disk Access banner")
     }
 
     var fullDiskAccessAlertGuidance: String {
-        "macOS protects other apps' data. Allow Kancerbero in System Settings → Privacy & "
-            + "Security → Full Disk Access and try again."
+        String(
+            localized: "macOS protects other apps' data. Allow Kancerbero in System Settings → Privacy & Security → Full Disk Access and try again.",
+            comment: "Full Disk Access alert")
     }
 }

@@ -17,17 +17,17 @@ public enum ProcessSignaler {
                                      daemonPID: Int32? = nil) -> KBProcessSignalResult {
         guard let current = ProcessCollector.identity(pid: request.pid) else {
             return failure(request, KBProcessSignalCode.notFound,
-                           "The process is no longer running.")
+                           String(localized: "The process is no longer running.", comment: "Process signal error"))
         }
         guard current.startTimeUS == request.startTimeUS,
               current.uid == request.expectedUID else {
             return failure(request, KBProcessSignalCode.stale,
-                           "The process identity changed; refresh and try again.")
+                           String(localized: "The process identity changed; refresh and try again.", comment: "Process signal error"))
         }
         if let expected = request.expectedPath, !expected.isEmpty,
            !current.path.isEmpty, expected != current.path {
             return failure(request, KBProcessSignalCode.stale,
-                           "The process executable changed.")
+                           String(localized: "The process executable changed.", comment: "Process signal error"))
         }
 
         let root = geteuid() == 0
@@ -41,7 +41,7 @@ public enum ProcessSignaler {
                            reason.uiMessage)
         case .allowed(requiresAdministrator: true):
             return failure(request, KBProcessSignalCode.authorization,
-                           "Administrator authorization is required.")
+                           String(localized: "Administrator authorization is required.", comment: "Process signal error"))
         case .allowed(requiresAdministrator: false):
             break
         }
@@ -51,7 +51,7 @@ public enum ProcessSignaler {
               final.startTimeUS == request.startTimeUS,
               final.uid == request.expectedUID else {
             return failure(request, KBProcessSignalCode.stale,
-                           "The process identity changed.")
+                           String(localized: "The process identity changed.", comment: "Process signal error"))
         }
         switch KBProcessSignalPolicy.decide(target: .init(process: final),
                                             context: context) {
@@ -60,7 +60,7 @@ public enum ProcessSignaler {
                            reason.uiMessage)
         case .allowed(requiresAdministrator: true):
             return failure(request, KBProcessSignalCode.authorization,
-                           "Administrator authorization is required.")
+                           String(localized: "Administrator authorization is required.", comment: "Process signal error"))
         case .allowed(requiresAdministrator: false):
             break
         }
@@ -74,7 +74,7 @@ public enum ProcessSignaler {
         guard pid > 1, pid != getpid() else {
             return KBProcessSignalResult(
                 ok: false, code: KBProcessSignalCode.invalid,
-                message: "Invalid process id.", pid: pid,
+                message: String(localized: "Invalid process id.", comment: "Process signal error"), pid: pid,
                 startTimeUS: startTimeUS)
         }
         if Darwin.kill(pid, signal.signalNumber) == 0 {
@@ -86,15 +86,15 @@ public enum ProcessSignaler {
         switch code {
         case ESRCH:
             outcome = (KBProcessSignalCode.notFound,
-                       "The process is no longer running.")
+                       String(localized: "The process is no longer running.", comment: "Process signal error"))
         case EPERM, EACCES:
             outcome = (KBProcessSignalCode.denied,
-                       "The system denied the signal.")
+                       String(localized: "The system denied the signal.", comment: "Process signal error"))
         case EINVAL:
-            outcome = (KBProcessSignalCode.invalid, "Invalid signal request.")
+            outcome = (KBProcessSignalCode.invalid, String(localized: "Invalid signal request.", comment: "Process signal error"))
         default:
             outcome = (KBProcessSignalCode.invalid,
-                       "kill failed (errno \(code)).")
+                       String(localized: "kill failed (errno \(code)).", comment: "Process signal error"))
         }
         return KBProcessSignalResult(ok: false, code: outcome.0,
                                      message: outcome.1, pid: pid,

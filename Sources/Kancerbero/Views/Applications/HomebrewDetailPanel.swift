@@ -109,8 +109,7 @@ struct HomebrewDetailPanel: View {
                            command: zap,
                            target: .zap)
 
-                Text("--zap also removes the cask's preferences, caches, logs and data. "
-                     + "It may delete files shared with other apps.")
+                Text("--zap also removes the cask's preferences, caches, logs and data. It may delete files shared with other apps.")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +129,7 @@ struct HomebrewDetailPanel: View {
         }
     }
 
-    private func commandRow(title: String,
+    private func commandRow(title: LocalizedStringKey,
                             command: String,
                             target: CopyTarget) -> some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -142,12 +141,14 @@ struct HomebrewDetailPanel: View {
                 Button {
                     copy(command, target: target)
                 } label: {
-                    Label(copied == target ? "Copied" : "Copy",
+                    Label(copied == target
+                          ? LocalizedStringKey("Copied")
+                          : LocalizedStringKey("Copy"),
                           systemImage: copied == target ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 10))
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Copy \(title.lowercased()) command")
+                .accessibilityLabel(Text("Copy \(Text(title)) command"))
             }
 
             Text(command)
@@ -181,7 +182,9 @@ struct HomebrewDetailPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             detailRow("Type", package.kindTitle)
             if package.kind == .cask {
-                detailRow("Kind", package.isApplication ? "Application" : "CLI")
+                detailRow("Kind", package.isApplication
+                      ? String(localized: "Application", comment: "Homebrew package kind")
+                      : String(localized: "CLI", comment: "Homebrew package kind"))
             }
             if let installed = package.installedVersionLabel {
                 detailRow("Installed", installedValue(installed))
@@ -209,10 +212,13 @@ struct HomebrewDetailPanel: View {
                 }
             }
             if package.kind == .formula, let requested = package.installedOnRequest {
-                detailRow("Installed as", requested ? "On request" : "Dependency")
+                detailRow("Installed as",
+                          requested
+                          ? String(localized: "On request", comment: "Homebrew install reason")
+                          : String(localized: "Dependency", comment: "Homebrew install reason"))
             }
             if package.isPinned {
-                detailRow("Pinned", "Yes")
+                detailRow("Pinned", String(localized: "Yes", comment: "Boolean value"))
             }
             if package.kind == .cask, let autoUpdates = package.autoUpdates {
                 detailRow("Auto-updates", autoUpdates ? "Yes" : "No")
@@ -221,10 +227,13 @@ struct HomebrewDetailPanel: View {
                 detailRow("Requires", requirement)
             }
             if package.kind == .formula, package.kegOnly {
-                detailRow("Keg only", "Yes")
+                detailRow("Keg only", String(localized: "Yes", comment: "Boolean value"))
             }
             if package.kind == .formula, let poured = package.pouredFromBottle {
-                detailRow("Built from", poured ? "Bottle" : "Source")
+                detailRow("Built from",
+                          poured
+                          ? String(localized: "Bottle", comment: "Homebrew build origin")
+                          : String(localized: "Source", comment: "Homebrew build origin"))
             }
 
             HStack(alignment: .top, spacing: 6) {
@@ -325,8 +334,7 @@ struct HomebrewDetailPanel: View {
         if let sizeBytes = package.sizeBytes {
             VStack(alignment: .leading, spacing: 2) {
                 detailRow("Estimated size", KBFormat.bytes(sizeBytes))
-                Text("Allocated size of the package directories and cask app bundles; "
-                     + "it may include files shared with other packages.")
+                Text("Allocated size of the package directories and cask app bundles; it may include files shared with other packages.")
                     .font(.system(size: 9))
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -353,7 +361,7 @@ struct HomebrewDetailPanel: View {
         }
     }
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(.secondary)
@@ -388,7 +396,7 @@ struct HomebrewDetailPanel: View {
         return labels
     }
 
-    private func detailRow(_ label: String, _ value: String) -> some View {
+    private func detailRow(_ label: LocalizedStringKey, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Text(label)
                 .font(.system(size: 10))

@@ -1,0 +1,1 @@
+"NSSystemExtensionUsageDescription" = "Kancerbero instala una extensión de red que observa las conexiones y las consultas DNS, te pregunta antes de que los procesos vigilados se conecten y retransmite el DNS a tu resolución configurada. macOS te pedirá que la permitas en Inicio de sesión y extensiones.";

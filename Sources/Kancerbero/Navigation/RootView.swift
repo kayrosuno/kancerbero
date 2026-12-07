@@ -145,8 +145,8 @@ struct RootView: View {
 
     private var appearanceHelp: String {
         appearanceIsDark
-            ? "Switch to Light Appearance"
-            : "Switch to Dark Appearance"
+            ? String(localized: "Switch to Light Appearance", comment: "Appearance help")
+            : String(localized: "Switch to Dark Appearance", comment: "Appearance help")
     }
 
     var body: some View {
@@ -345,13 +345,13 @@ struct RootView: View {
 
     private var refreshHelp: String {
         switch currentSection {
-        case .disk: return "Refresh volumes"
-        case .daemons: return "Refresh services"
+        case .disk: return String(localized: "Refresh volumes", comment: "Refresh help")
+        case .daemons: return String(localized: "Refresh services", comment: "Refresh help")
         case .applications:
             return applicationsTab.wrappedValue == .homebrew
-                ? "Refresh Homebrew packages"
-                : "Rescan applications"
-        default: return "Refresh now"
+                ? String(localized: "Refresh Homebrew packages", comment: "Refresh help")
+                : String(localized: "Rescan applications", comment: "Refresh help")
+        default: return String(localized: "Refresh now", comment: "Refresh help")
         }
     }
 
