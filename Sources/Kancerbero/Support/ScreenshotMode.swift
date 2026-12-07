@@ -76,8 +76,10 @@ enum ScreenshotMode {
             window = NSApp.windows.first {
                 $0.isVisible
                     && ($0.contentView?.bounds.width ?? 0) > 100
-                    && (!wantsStatus || $0.title == "System status")
-                    && (!wantsSetup || $0.title == "Set up Kancerbero")
+                    && (!wantsStatus
+                        || $0.title == String(localized: "System status", comment: "Window title"))
+                    && (!wantsSetup
+                        || $0.title == String(localized: "Set up Kancerbero", comment: "Window title"))
                     // The standard About panel has no window title.
                     && (!wantsAbout || $0.title.isEmpty)
             }

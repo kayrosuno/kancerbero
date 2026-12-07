@@ -10,8 +10,8 @@ enum KBByteUnitSystem: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .decimal: return "Decimal"
-        case .binary: return "Binary"
+        case .decimal: return String(localized: "Decimal", comment: "Byte unit system")
+        case .binary: return String(localized: "Binary", comment: "Byte unit system")
         }
     }
 

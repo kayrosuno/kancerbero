@@ -13,6 +13,8 @@ struct SettingsView: View {
     private var startupInterval = KBPreferences.startupIntervalDefault
     @AppStorage(KBPreferences.dockIconStyleKey)
     private var dockIconStyle = KBPreferences.dockIconStyleDefault
+    @AppStorage(KBPreferences.appLanguageKey)
+    private var appLanguageRaw = KBPreferences.appLanguageDefault
     @AppStorage(KBPreferences.activeWindowKey)
     private var activeWindowSeconds = KBPreferences.activeWindowDefault
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -65,6 +67,9 @@ struct SettingsView: View {
         .onChange(of: appearanceRaw) { _, raw in
             KBAppearance.apply(KBAppearanceMode(rawValue: raw) ?? .system)
         }
+        .onChange(of: appLanguageRaw) { _, raw in
+            KBAppLanguageStore.apply(KBAppLanguage(rawValue: raw) ?? .system)
+        }
     }
 
     // MARK: - Rail
@@ -96,7 +101,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Kancerbero")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                Text("Settings")
+                Text(verbatim: "Settings")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -160,7 +165,9 @@ struct SettingsView: View {
                           ? Color(red: 0.20, green: 0.72, blue: 0.52)
                           : Color(red: 0.94, green: 0.56, blue: 0.18))
                     .frame(width: 6, height: 6)
-                Text(model.usingDaemon ? "Background daemon" : "Local mode")
+                Text(model.usingDaemon
+                     ? LocalizedStringKey("Background daemon")
+                     : LocalizedStringKey("Local mode"))
                     .font(.system(size: 10, weight: .medium))
                     .lineLimit(1)
 #endif
@@ -254,6 +261,40 @@ struct SettingsView: View {
                 }
             }
 
+            SettingsCard(title: "Language",
+                         subtitle: "Kancerbero follows macOS unless you choose a language.",
+                         systemImage: "globe",
+                         tint: Color(red: 0.30, green: 0.55, blue: 0.95)) {
+                SettingsRow(title: "App language",
+                            detail: "The interface changes the next time Kancerbero opens. English and Español are always shown in their own language.") {
+                    SettingsChoiceBar(selection: $appLanguageRaw, options: [
+                        SettingsChoice(value: KBAppLanguage.system.rawValue,
+                                       title: KBAppLanguage.system.title,
+                                       symbol: "gearshape.fill"),
+                        SettingsChoice(value: KBAppLanguage.english.rawValue,
+                                       title: KBAppLanguage.english.title),
+                        SettingsChoice(value: KBAppLanguage.spanish.rawValue,
+                                       title: KBAppLanguage.spanish.title)
+                    ])
+                }
+
+                SettingsDivider()
+
+                SettingsCallout(
+                    "Changing the language applies only after relaunch, so no window is left half-translated.",
+                    systemImage: "arrow.clockwise",
+                    style: .info)
+
+                SettingsRow(title: "Apply now",
+                            detail: "Quit and reopen Kancerbero to use the selected language.") {
+                    Button("Relaunch") {
+                        AppRelauncher.relaunch()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
             SettingsCard(title: "Disk units",
                          subtitle: "Format used for sizes in Disk, the status bar and inspectors.",
                          systemImage: "internaldrive.fill",
@@ -269,7 +310,7 @@ struct SettingsView: View {
 
 #if APP_STORE
             AppStoreLimitationNotice(
-                text: "This Mac App Store version is sandboxed: no background service, privileged actions or unrestricted disk scanning.")
+                text: String(localized: "This Mac App Store version is sandboxed: no background service, privileged actions or unrestricted disk scanning.", comment: "Mac App Store limitation"))
                 .padding(.horizontal, 2)
 #endif
         }
@@ -393,7 +434,7 @@ struct SettingsView: View {
                 }
                 SettingsDivider()
                 AppStoreLimitationNotice(
-                    text: "Sparkle and external updates are not available in the Mac App Store version.")
+                    text: String(localized: "Sparkle and external updates are not available in the Mac App Store version.", comment: "Mac App Store limitation"))
                     .padding(.horizontal, 14)
                     .padding(.bottom, 10)
             }
@@ -492,7 +533,7 @@ struct SettingsView: View {
                 }
 
                 if let message = model.daemonUpdateMessage {
-                    SettingsCallout(message,
+                    SettingsCallout(verbatim: message,
                                     systemImage: "gearshape.2.fill",
                                     style: .info)
                 }
@@ -508,7 +549,7 @@ struct SettingsView: View {
                 }
 
                 if let error = updater.lastError {
-                    SettingsCallout(error,
+                    SettingsCallout(verbatim: error,
                                     systemImage: "xmark.octagon.fill",
                                     style: .error)
                 }
@@ -530,19 +571,19 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: return "General"
-        case .monitoring: return "Monitoring"
-        case .interface: return "Interface"
-        case .updates: return "Updates"
+        case .general: return String(localized: "General", comment: "Settings category")
+        case .monitoring: return String(localized: "Monitoring", comment: "Settings category")
+        case .interface: return String(localized: "Interface", comment: "Settings category")
+        case .updates: return String(localized: "Updates", comment: "Settings category")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .general: return "Appearance, size units and the disk format"
-        case .monitoring: return "Sampling cadence and network activity"
-        case .interface: return "Motion and how the Dock presents Kancerbero"
-        case .updates: return "Sparkle, versions and component status"
+        case .general: return String(localized: "Appearance, language, size units and the disk format", comment: "Settings category subtitle")
+        case .monitoring: return String(localized: "Sampling cadence and network activity", comment: "Settings category subtitle")
+        case .interface: return String(localized: "Motion and how the Dock presents Kancerbero", comment: "Settings category subtitle")
+        case .updates: return String(localized: "Sparkle, versions and component status", comment: "Settings category subtitle")
         }
     }
 
@@ -568,14 +609,14 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 // MARK: - Card
 
 private struct SettingsCard<Content: View>: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let systemImage: String
     let tint: Color
     let content: Content
 
-    init(title: String,
-         subtitle: String,
+    init(title: LocalizedStringKey,
+         subtitle: LocalizedStringKey,
          systemImage: String,
          tint: Color,
          @ViewBuilder content: () -> Content) {
@@ -643,12 +684,12 @@ private struct SettingsDivider: View {
 // MARK: - Rows
 
 private struct SettingsRow<Trailing: View>: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let trailing: Trailing
 
-    init(title: String,
-         detail: String,
+    init(title: LocalizedStringKey,
+         detail: LocalizedStringKey,
          @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.detail = detail
@@ -696,14 +737,25 @@ private enum SettingsCalloutStyle {
 }
 
 private struct SettingsCallout: View {
-    let text: String
+    private let key: LocalizedStringKey?
+    private let verbatimText: String?
     let systemImage: String
     let style: SettingsCalloutStyle
 
-    init(_ text: String,
+    init(_ text: LocalizedStringKey,
          systemImage: String,
          style: SettingsCalloutStyle) {
-        self.text = text
+        self.key = text
+        self.verbatimText = nil
+        self.systemImage = systemImage
+        self.style = style
+    }
+
+    init(verbatim text: String,
+         systemImage: String,
+         style: SettingsCalloutStyle) {
+        self.key = nil
+        self.verbatimText = text
         self.systemImage = systemImage
         self.style = style
     }
@@ -713,7 +765,13 @@ private struct SettingsCallout: View {
             Image(systemName: systemImage)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(style.tint)
-            Text(text)
+            Group {
+                if let key {
+                    Text(key)
+                } else {
+                    Text(verbatim: verbatimText ?? "")
+                }
+            }
                 .font(.system(size: 11))
                 .foregroundStyle(style.textColor)
                 .fixedSize(horizontal: false, vertical: true)
@@ -735,7 +793,7 @@ private struct SettingsCallout: View {
 
 private struct SettingsChoice<Value: Hashable>: Identifiable {
     let value: Value
-    let title: String
+    let title: LocalizedStringKey
     var symbol: String? = nil
 
     var id: Value { value }

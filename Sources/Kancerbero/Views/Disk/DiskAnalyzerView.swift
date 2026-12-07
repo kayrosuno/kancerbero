@@ -59,7 +59,7 @@ struct DiskAnalyzerView: View {
 
             if let snapshot = disk.activeSnapshot {
                 if snapshot.cancelled {
-                    banner("Scan cancelled. Showing partial results.",
+                    banner(String(localized: "Scan cancelled. Showing partial results.", comment: "Disk analyzer banner"),
                            icon: "stop.circle", tint: Color.secondary)
                 }
                 if !snapshot.isPartial && !disk.deniedPaths.isEmpty {
@@ -92,12 +92,18 @@ struct DiskAnalyzerView: View {
     private var controls: some View {
         HStack(spacing: 10) {
 #if APP_STORE
-            Text(disk.scanRootPath.isEmpty ? "No folder chosen" : disk.scanRootPath)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(disk.scanRootPath.isEmpty ? .secondary : .primary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if disk.scanRootPath.isEmpty {
+                    Text("No folder chosen")
+                } else {
+                    Text(verbatim: disk.scanRootPath)
+                }
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(disk.scanRootPath.isEmpty ? .secondary : .primary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button("Choose Folder…") { chooseFolder() }
                 .buttonStyle(.bordered)
@@ -201,7 +207,7 @@ struct DiskAnalyzerView: View {
                 value: KBFormat.bytes(snapshot.root.allocatedBytes, units: byteUnitSystem),
                 caption: snapshot.isPartial
                     ? "scanning…"
-                    : String(format: "%.2f s", snapshot.duration),
+                    : LocalizedStringKey("\(snapshot.duration, format: .number.precision(.fractionLength(2))) s"),
                 systemImage: "chart.pie.fill",
                 tint: Color(red: 0.94, green: 0.56, blue: 0.18),
                 action: { ui.disk.analyzerFocus = .scanned },

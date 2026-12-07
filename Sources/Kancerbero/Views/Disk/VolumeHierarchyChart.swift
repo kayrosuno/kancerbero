@@ -5,7 +5,7 @@ import KancerberoCore
 /// One big number shown beside the chart.
 struct VolumeHierarchyStat: Identifiable {
     let id: String
-    let title: String
+    let title: LocalizedStringKey
     let value: String
     var subtitle: String? = nil
 }
@@ -497,7 +497,9 @@ struct VolumeHierarchyChart: View {
         if let fraction = item.volumeUsedFraction {
             parts.append(KBFormat.percent(fraction))
         }
-        return parts.isEmpty ? "Usage unknown" : parts.joined(separator: " · ")
+        return parts.isEmpty
+            ? String(localized: "Usage unknown", comment: "Disk usage")
+            : parts.joined(separator: " · ")
     }
 
     private var headerUsedBytes: UInt64? {
@@ -1547,7 +1549,7 @@ struct VolumeHierarchyChart: View {
             return "Not mounted"
         }
         if node.role.isSelectable, node.usedBytes == nil {
-            return "Usage unknown"
+            return String(localized: "Usage unknown", comment: "Disk usage")
         }
         guard node.bytes > 0 else { return nil }
         let fraction = node.fraction.isFinite
@@ -1560,26 +1562,33 @@ struct VolumeHierarchyChart: View {
         guard node.role == .partition || node.role == .container else {
             return []
         }
-        guard let used = node.usedBytes else { return ["Usage unknown"] }
+        guard let used = node.usedBytes else {
+            return [String(localized: "Usage unknown", comment: "Disk usage")]
+        }
         let bytes = KBFormat.bytes(used, units: byteUnitSystem)
         guard let fraction = occupancy(of: node) else {
-            return ["\(bytes) used"]
+            return [String(localized: "\(bytes) used", comment: "Disk usage")]
         }
         let percent = KBFormat.percent(fraction)
-        return ["\(bytes) used · \(percent)", "\(bytes) used", percent]
+        return [String(localized: "\(bytes) used · \(percent)", comment: "Disk usage"),
+                String(localized: "\(bytes) used", comment: "Disk usage"),
+                percent]
     }
 
     private func treemapTypeLabel(_ node: HierarchyNode,
                                   sharedFree: Bool = false) -> String {
         switch node.role {
-        case .partition: return "Partition"
-        case .container: return "APFS container"
-        case .volume: return "APFS volume"
-        case .free: return sharedFree ? "Shared free space" : "Free space"
-        case .residual: return "Snapshots & metadata"
-        case .unallocated: return "Not allocated"
-        case .used: return "Used"
-        case .unknown: return "Usage unknown"
+        case .partition: return String(localized: "Partition", comment: "Disk role")
+        case .container: return String(localized: "APFS container", comment: "Disk role")
+        case .volume: return String(localized: "APFS volume", comment: "Disk role")
+        case .free:
+            return sharedFree
+                ? String(localized: "Shared free space", comment: "Disk role")
+                : String(localized: "Free space", comment: "Disk role")
+        case .residual: return String(localized: "Snapshots & metadata", comment: "Disk role")
+        case .unallocated: return String(localized: "Not allocated", comment: "Disk role")
+        case .used: return String(localized: "Used", comment: "Disk role")
+        case .unknown: return String(localized: "Usage unknown", comment: "Disk role")
         }
     }
 
@@ -1599,12 +1608,18 @@ struct VolumeHierarchyChart: View {
         let name = node.label.lowercased()
         switch node.role {
         case .partition:
-            return name.contains("partition") ? "" : "Partition"
+            return name.contains("partition")
+                ? ""
+                : String(localized: "Partition", comment: "Disk role")
         case .container:
             if name.contains("apfs container") { return "" }
-            return name.contains("container") ? "APFS" : "APFS container"
+            return name.contains("container")
+                ? "APFS"
+                : String(localized: "APFS container", comment: "Disk role")
         case .volume:
-            return name.contains("apfs") ? "" : "APFS volume"
+            return name.contains("apfs")
+                ? ""
+                : String(localized: "APFS volume", comment: "Disk role")
         default:
             return treemapTypeLabel(node)
         }
@@ -1842,7 +1857,7 @@ struct VolumeHierarchyChart: View {
                 role: .partition,
                 label: displayName(entry),
                 detail: entry.mountPoint,
-                kindLabel: "Partition",
+                kindLabel: String(localized: "Partition", comment: "Disk role"),
                 fileSystem: entry.fileSystem
                     ?? entry.children.first?.fileSystem,
                 bytes: entry.sizeBytes,
@@ -1860,9 +1875,9 @@ struct VolumeHierarchyChart: View {
                 id: "unallocated:\(scope.deviceIdentifier)",
                 itemID: nil,
                 role: .unallocated,
-                label: "Other",
+                label: String(localized: "Other", comment: "Disk segment label"),
                 detail: nil,
-                kindLabel: "Not allocated",
+                kindLabel: String(localized: "Not allocated", comment: "Disk role"),
                 fileSystem: nil,
                 bytes: other,
                 capacityBytes: nil,
@@ -1900,9 +1915,9 @@ struct VolumeHierarchyChart: View {
                 id: "unallocated:\(partition.deviceIdentifier)",
                 itemID: nil,
                 role: .unallocated,
-                label: "Other",
+                label: String(localized: "Other", comment: "Disk segment label"),
                 detail: nil,
-                kindLabel: "Not allocated",
+                kindLabel: String(localized: "Not allocated", comment: "Disk role"),
                 fileSystem: nil,
                 bytes: other,
                 capacityBytes: nil,
@@ -1924,8 +1939,8 @@ struct VolumeHierarchyChart: View {
             itemID: container.deviceIdentifier,
             role: .container,
             label: displayName(container),
-            detail: "\(volumes.count) volume\(volumes.count == 1 ? "" : "s")",
-            kindLabel: "APFS container",
+            detail: String(localized: "\(volumes.count) volumes", comment: "Disk container detail"),
+            kindLabel: String(localized: "APFS container", comment: "Disk role"),
             fileSystem: container.fileSystem,
             bytes: container.sizeBytes,
             capacityBytes: container.sizeBytes,
@@ -2003,14 +2018,14 @@ struct VolumeHierarchyChart: View {
             let detail = segmentItem?.mountPoint
             let kindLabel: String
             switch role {
-            case .volume: kindLabel = "APFS volume"
-            case .container: kindLabel = "APFS container"
-            case .free: kindLabel = "Free space"
-            case .residual: kindLabel = "Snapshots & metadata"
-            case .unknown: kindLabel = "Usage unknown"
-            case .partition: kindLabel = "Partition"
-            case .unallocated: kindLabel = "Not allocated"
-            case .used: kindLabel = "Used"
+            case .volume: kindLabel = String(localized: "APFS volume", comment: "Disk role")
+            case .container: kindLabel = String(localized: "APFS container", comment: "Disk role")
+            case .free: kindLabel = String(localized: "Free space", comment: "Disk role")
+            case .residual: kindLabel = String(localized: "Snapshots & metadata", comment: "Disk role")
+            case .unknown: kindLabel = String(localized: "Usage unknown", comment: "Disk role")
+            case .partition: kindLabel = String(localized: "Partition", comment: "Disk role")
+            case .unallocated: kindLabel = String(localized: "Not allocated", comment: "Disk role")
+            case .used: kindLabel = String(localized: "Used", comment: "Disk role")
             }
             let fileSystem = (role == .volume || role == .container)
                 ? segmentItem?.fileSystem : nil
@@ -2047,7 +2062,7 @@ struct VolumeHierarchyChart: View {
                 role: .volume,
                 label: displayName(volume),
                 detail: volume.mountPoint,
-                kindLabel: "APFS volume",
+                kindLabel: String(localized: "APFS volume", comment: "Disk role"),
                 fileSystem: volume.fileSystem,
                 bytes: volume.usedBytes ?? 0,
                 capacityBytes: context.totalBytes,
@@ -2101,7 +2116,7 @@ struct VolumeHierarchyChart: View {
                 role: .used,
                 label: "Used",
                 detail: nil,
-                kindLabel: "Used",
+                kindLabel: String(localized: "Used", comment: "Disk role"),
                 fileSystem: item.fileSystem,
                 bytes: used,
                 capacityBytes: item.sizeBytes,
@@ -2118,7 +2133,7 @@ struct VolumeHierarchyChart: View {
                 role: .free,
                 label: "Free",
                 detail: nil,
-                kindLabel: "Free space",
+                kindLabel: String(localized: "Free space", comment: "Disk role"),
                 fileSystem: nil,
                 bytes: free,
                 capacityBytes: nil,

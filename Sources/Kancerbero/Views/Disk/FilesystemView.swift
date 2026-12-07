@@ -213,9 +213,11 @@ struct FilesystemView: View {
 
     private func rowHelp(_ row: KBFilesystem) -> String {
         var details = [row.filesystem, row.mountPoint,
-                       row.isReadOnly ? "Read-only" : "Read/write"]
+                       row.isReadOnly
+                           ? String(localized: "Read-only", comment: "Filesystem access")
+                           : String(localized: "Read/write", comment: "Filesystem access")]
         if row.isCached {
-            details.append("Kernel-cached statistics; no synchronous network/automount query")
+            details.append(String(localized: "Kernel-cached statistics; no synchronous network/automount query", comment: "Filesystem help"))
         }
         if let warning = row.warning { details.append(warning) }
         return details.joined(separator: "\n")

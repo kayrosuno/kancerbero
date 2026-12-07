@@ -329,30 +329,30 @@ final class AppModel {
     }
 
     private var helperMissingMessage: String {
-        "The background helper is missing from this app bundle. Reinstall a complete signed build in /Applications."
+        String(localized: "The background helper is missing from this app bundle. Reinstall a complete signed build in /Applications.", comment: "Background service message")
     }
 
     private var registrationLocationMessage: String {
-        "The background daemon can only be registered from the installed app in /Applications."
+        String(localized: "The background daemon can only be registered from the installed app in /Applications.", comment: "Background service message")
     }
 
     private var approvalRequiredMessage: String {
-        "macOS has disabled the background item. Enable Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background, then try again. If it still fails, run sudo sfltool resetbtm and restart the Mac."
+        String(localized: "macOS has disabled the background item. Enable Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background, then try again. If it still fails, run sudo sfltool resetbtm and restart the Mac.", comment: "Background service message")
     }
 
     var modeDescription: String {
         if usingDaemon {
             switch mode {
-            case .daemonFull: return "Daemon (full access)"
-            case .daemonRestricted: return "Daemon (restricted)"
-            default: return "Daemon"
+            case .daemonFull: return String(localized: "Daemon (full access)", comment: "Collection mode")
+            case .daemonRestricted: return String(localized: "Daemon (restricted)", comment: "Collection mode")
+            default: return String(localized: "Daemon", comment: "Collection mode")
             }
         }
         switch mode {
-        case .localFullNStat: return "Local (NetworkStatistics)"
-        case .localDegraded: return "Local (degraded)"
-        case .interfacesOnly: return "Interfaces only"
-        default: return "Local"
+        case .localFullNStat: return String(localized: "Local (NetworkStatistics)", comment: "Collection mode")
+        case .localDegraded: return String(localized: "Local (degraded)", comment: "Collection mode")
+        case .interfacesOnly: return String(localized: "Interfaces only", comment: "Collection mode")
+        default: return String(localized: "Local", comment: "Collection mode")
         }
     }
 
@@ -746,7 +746,7 @@ final class AppModel {
         refreshServiceStatus()
         guard !daemonConnecting, !usingDaemon else { return }
         if serviceStatus != .enabled {
-            serviceError = "Enable and approve the background service first."
+            serviceError = String(localized: "Enable and approve the background service first.", comment: "Background service message")
             return
         }
         lastDaemonAttempt = .distantPast
@@ -860,8 +860,8 @@ final class AppModel {
         if request.domain == .system {
             guard usingDaemon, canControlSystem, let source = daemonSource else {
                 let message = usingDaemon
-                    ? "The daemon is not running as root; system services are read-only."
-                    : "Install the root daemon to control system services."
+                    ? String(localized: "The daemon is not running as root; system services are read-only.", comment: "Daemon action message")
+                    : String(localized: "Install the root daemon to control system services.", comment: "Daemon action message")
                 daemonActionMessage = message
                 return KBDaemonActionResult(ok: false, message: message)
             }
@@ -896,12 +896,12 @@ final class AppModel {
         if signalingKeys.contains(process.id) {
             return ProcessKillAvailability(
                 status: .disabled,
-                reason: "A kill request is already in progress.")
+                reason: String(localized: "A kill request is already in progress.", comment: "Process kill availability"))
         }
         if process.startTimeUS == 0 {
             return ProcessKillAvailability(
                 status: .disabled,
-                reason: "Process identity is unavailable; wait for the next refresh.")
+                reason: String(localized: "Process identity is unavailable; wait for the next refresh.", comment: "Process kill availability"))
         }
         let context = KBProcessSignalContext(
             localUID: isRoot ? 0 : UInt32(getuid()),
@@ -919,17 +919,16 @@ final class AppModel {
 #if APP_STORE
             return ProcessKillAvailability(
                 status: .disabled,
-                reason: "Killing another user's process is unavailable in the Mac App Store version.")
+                reason: String(localized: "Killing another user's process is unavailable in the Mac App Store version.", comment: "Process kill availability"))
 #else
             guard usingDaemon, daemonSupportsKill, daemonIsRoot else {
                 return ProcessKillAvailability(
                     status: .disabled,
-                    reason: "Killing another user's or a root process requires the "
-                          + "root background daemon (enable it in System status).")
+                    reason: String(localized: "Killing another user's or a root process requires the root background daemon (enable it in System status).", comment: "Process kill availability"))
             }
             return ProcessKillAvailability(
                 status: .needsAdministrator,
-                reason: "macOS will ask for an administrator password.")
+                reason: String(localized: "macOS will ask for an administrator password.", comment: "Process kill availability"))
 #endif
         }
     }
@@ -957,7 +956,7 @@ final class AppModel {
                   let source = daemonSource else {
                 return KBProcessSignalResult(
                     ok: false, code: KBProcessSignalCode.daemon,
-                    message: "The root background daemon is required.",
+                    message: String(localized: "The root background daemon is required.", comment: "Process signal message"),
                     pid: process.pid, startTimeUS: process.startTimeUS)
             }
             NSApp.activate(ignoringOtherApps: true)
@@ -969,7 +968,7 @@ final class AppModel {
                 } catch ProcessKillAuthorizationError.canceled {
                     return KBProcessSignalResult(
                         ok: false, code: KBProcessSignalCode.canceled,
-                        message: "Authorization was canceled.",
+                        message: String(localized: "Authorization was canceled.", comment: "Process signal message"),
                         pid: request.pid, startTimeUS: request.startTimeUS)
                 } catch {
                     return KBProcessSignalResult(
@@ -1061,7 +1060,7 @@ final class AppModel {
                     self.daemonSupportsTrash = false
                     self.daemonSupportsKill = false
                     self.daemonSupportsUnlock = false
-                    self.daemonConnectionError = "Daemon connection closed."
+                    self.daemonConnectionError = String(localized: "Daemon connection closed.", comment: "Daemon connection message")
                     KBLog.warning("daemon XPC disconnected", category: .xpc)
                 }
             }
@@ -1197,7 +1196,7 @@ final class AppModel {
         daemonUpdateRestartInFlight = true
         defer { daemonUpdateRestartInFlight = false }
         daemonNeedsUpdate = true
-        daemonUpdateMessage = "Updating the background service…"
+        daemonUpdateMessage = String(localized: "Updating the background service…", comment: "Daemon update message")
 
         for _ in 0..<2 {
             let previous = daemonSource
@@ -1215,7 +1214,7 @@ final class AppModel {
                     UserDefaults.standard.set(daemonFingerprint,
                                               forKey: Self.daemonFingerprintKey)
                     daemonNeedsUpdate = false
-                    daemonUpdateMessage = "Background service updated."
+                    daemonUpdateMessage = String(localized: "Background service updated.", comment: "Daemon update message")
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(500))
@@ -1239,7 +1238,7 @@ final class AppModel {
         }
 
         daemonNeedsUpdate = false
-        daemonUpdateMessage = "The background service could not be updated. Restart your Mac."
+        daemonUpdateMessage = String(localized: "The background service could not be updated. Restart your Mac.", comment: "Daemon update message")
         serviceError = daemonUpdateMessage
         logger.error("daemon still stale after update restart attempts")
     }

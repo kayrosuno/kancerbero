@@ -9,15 +9,15 @@ enum DaemonServiceType: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .daemon: return "Daemons"
-        case .agent: return "Agents"
+        case .daemon: return String(localized: "Daemons", comment: "Service type, plural")
+        case .agent: return String(localized: "Agents", comment: "Service type, plural")
         }
     }
 
     var singularTitle: String {
         switch self {
-        case .daemon: return "Daemon"
-        case .agent: return "Agent"
+        case .daemon: return String(localized: "Daemon", comment: "Service type")
+        case .agent: return String(localized: "Agent", comment: "Service type")
         }
     }
 
@@ -42,10 +42,10 @@ enum DaemonScope: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .system: return "System"
-        case .global: return "Global"
-        case .user: return "User"
-        case .runtime: return "Runtime"
+        case .system: return String(localized: "System", comment: "Service scope")
+        case .global: return String(localized: "Global", comment: "Service scope")
+        case .user: return String(localized: "User", comment: "Service scope")
+        case .runtime: return String(localized: "Runtime", comment: "Service scope")
         }
     }
 
@@ -69,9 +69,9 @@ enum DaemonOrigin: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .apple: return "Apple"
-        case .custom: return "Custom"
-        case .unknown: return "Unknown"
+        case .apple: return String(localized: "Apple", comment: "Service origin")
+        case .custom: return String(localized: "Custom", comment: "Service origin")
+        case .unknown: return String(localized: "Unknown", comment: "Service origin")
         }
     }
 }

@@ -76,7 +76,7 @@ struct HomebrewGroupTable: View {
             .monospacedDigit()
             .accessibilityElement(children: .combine)
             .accessibilityLabel(
-                "\(title): \(totalCount) installed, \(outdatedCount) outdated"
+                String(localized: "\(title): \(totalCount) installed, \(outdatedCount) outdated", comment: "Homebrew group summary")
             )
         }
         .padding(.horizontal, 12)
@@ -87,7 +87,7 @@ struct HomebrewGroupTable: View {
         if isFiltering, totalCount > 0 {
             return "No matches."
         }
-        return "No Homebrew \(title.lowercased()) installed."
+        return String(localized: "No Homebrew \(title.lowercased()) installed.", comment: "Homebrew empty state")
     }
 
     private func row(_ package: KBHomebrewPackage, shaded: Bool) -> some View {
@@ -183,7 +183,9 @@ struct HomebrewGroupTable: View {
     private func badges(for package: KBHomebrewPackage) -> some View {
         HStack(spacing: 4) {
             if package.kind == .cask {
-                badge(package.isApplication ? "Application" : "CLI",
+                badge(package.isApplication
+                      ? String(localized: "Application", comment: "Homebrew package kind")
+                      : String(localized: "CLI", comment: "Homebrew package kind"),
                       color: package.isApplication ? tint : .secondary)
             }
             if package.isPinned {

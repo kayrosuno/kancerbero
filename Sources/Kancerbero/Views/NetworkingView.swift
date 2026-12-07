@@ -151,8 +151,8 @@ struct NetworkingView: View {
                 || !ui.networking.interfaceSearch
                     .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             return active
-                ? "\(interfaces.count) of \(total) interfaces"
-                : "\(total) interfaces"
+                ? String(localized: "\(interfaces.count) of \(total) interfaces", comment: "Networking context label")
+                : String(localized: "\(total) interfaces", comment: "Networking context label")
         case .connections:
             let total = model.sources.count
             let active = ui.networking.focus != nil
@@ -161,8 +161,8 @@ struct NetworkingView: View {
                 || !ui.networking.connectionSearch
                     .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             return active
-                ? "\(sources.count) of \(total) connections"
-                : "\(total) connections"
+                ? String(localized: "\(sources.count) of \(total) connections", comment: "Networking context label")
+                : String(localized: "\(total) connections", comment: "Networking context label")
         case .processes:
             let total = model.processInventory.count
             let active = ui.networking.focus != nil
@@ -170,16 +170,18 @@ struct NetworkingView: View {
                 || !ui.networking.processSearch
                     .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             return active
-                ? "\(processes.count) of \(total) networked processes"
-                : "\(total) networked processes"
+                ? String(localized: "\(processes.count) of \(total) networked processes", comment: "Networking context label")
+                : String(localized: "\(total) networked processes", comment: "Networking context label")
         case .dns:
             let total = filterModel.dnsQueries.count
             let shown = filterModel.filteredDNSQueries(search: ui.dns.search).count
             return shown != total
-                ? "\(shown) of \(total) queries"
-                : "\(total) queries · \(filterModel.dnsUniqueDomains) domains"
+                ? String(localized: "\(shown) of \(total) queries", comment: "Networking context label")
+                : String(localized: "\(total) queries · \(filterModel.dnsUniqueDomains) domains", comment: "Networking context label")
         case .filter:
-            return "\(filterModel.flows.count) observed flows · \(filterModel.watchedCount) watched"
+            return String(
+                localized: "\(filterModel.flows.count) observed flows · \(filterModel.watchedCount) watched",
+                comment: "Networking context label")
         }
     }
 

@@ -58,7 +58,7 @@ enum TrashCoordinator {
             for (item, index) in pending where results[index] == nil {
                 results[index] = KBTrashResult(path: item.path, ok: false,
                                                code: "daemon",
-                                               message: "the root daemon is required")
+                                               message: String(localized: "the root daemon is required", comment: "Trash error"))
             }
             return items.indices.compactMap { results[$0] }
         }
@@ -120,7 +120,7 @@ enum TrashCoordinator {
                 continue
             }
             results[index] = KBTrashResult(path: path, ok: false, code: "daemon",
-                                           message: "no result from the daemon")
+                                           message: String(localized: "no result from the daemon", comment: "Trash error"))
         }
         return items.indices.compactMap { results[$0] }
     }

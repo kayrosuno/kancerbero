@@ -26,8 +26,8 @@ struct TrafficModeSelector: View {
 /// type. Liquid Glass on macOS 26 and later; segmented control before that.
 struct GraphModeSelector<Mode: GraphModeOption>: View {
     @Binding var mode: Mode
-    var accessibilityLabel: String
-    var help: String
+    var accessibilityLabel: LocalizedStringKey
+    var help: LocalizedStringKey
     var legacyWidth: CGFloat = 124
 
     var body: some View {
@@ -55,8 +55,8 @@ struct GraphModeSelector<Mode: GraphModeOption>: View {
 @available(macOS 26.0, *)
 private struct GlassModeSelector<Mode: GraphModeOption>: View {
     @Binding var mode: Mode
-    var accessibilityLabel: String
-    var help: String
+    var accessibilityLabel: LocalizedStringKey
+    var help: LocalizedStringKey
 
     var body: some View {
         GlassEffectContainer(spacing: 0) {

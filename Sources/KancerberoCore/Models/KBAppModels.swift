@@ -9,17 +9,17 @@ public enum KBAppKind: String, Codable, Sendable, CaseIterable, Hashable, Identi
 
     public var title: String {
         switch self {
-        case .application: return "Application"
-        case .widget: return "Widget"
-        case .plugin: return "Plugin"
+        case .application: return String(localized: "Application", comment: "App kind")
+        case .widget: return String(localized: "Widget", comment: "App kind")
+        case .plugin: return String(localized: "Plugin", comment: "App kind")
         }
     }
 
     public var pluralTitle: String {
         switch self {
-        case .application: return "Applications"
-        case .widget: return "Widgets"
-        case .plugin: return "Plugins"
+        case .application: return String(localized: "Applications", comment: "App kind, plural")
+        case .widget: return String(localized: "Widgets", comment: "App kind, plural")
+        case .plugin: return String(localized: "Plugins", comment: "App kind, plural")
         }
     }
 }
@@ -35,8 +35,8 @@ public enum KBAppScope: String, Codable, Sendable, CaseIterable, Hashable, Ident
 
     public var title: String {
         switch self {
-        case .user: return "User"
-        case .system: return "System"
+        case .user: return String(localized: "User", comment: "App install scope")
+        case .system: return String(localized: "System", comment: "App install scope")
         }
     }
 }
@@ -66,25 +66,25 @@ public enum KBLeftoverKind: String, Codable, Sendable, CaseIterable, Hashable {
 
     public var title: String {
         switch self {
-        case .preferences: return "Preferences"
-        case .byHost: return "Preferences (ByHost)"
-        case .syncedPreferences: return "Synced Preferences"
-        case .appSupport: return "Application Support"
-        case .cache: return "Caches"
-        case .cookie: return "Cookies"
-        case .httpStorage: return "HTTP Storage"
-        case .webKit: return "WebKit"
-        case .container: return "Containers"
-        case .groupContainer: return "Group Containers"
-        case .appScripts: return "Application Scripts"
-        case .savedState: return "Saved Application State"
-        case .launchAgent: return "Launch Agents"
-        case .launchDaemon: return "Launch Daemons"
-        case .log: return "Logs"
-        case .safariExtension: return "Safari Extensions"
-        case .service: return "Services"
-        case .shared: return "Shared"
-        case .other: return "Other"
+        case .preferences: return String(localized: "Preferences", comment: "Leftover file category")
+        case .byHost: return String(localized: "Preferences (ByHost)", comment: "Leftover file category")
+        case .syncedPreferences: return String(localized: "Synced Preferences", comment: "Leftover file category")
+        case .appSupport: return String(localized: "Application Support", comment: "Leftover file category")
+        case .cache: return String(localized: "Caches", comment: "Leftover file category")
+        case .cookie: return String(localized: "Cookies", comment: "Leftover file category")
+        case .httpStorage: return String(localized: "HTTP Storage", comment: "Leftover file category")
+        case .webKit: return String(localized: "WebKit", comment: "Leftover file category")
+        case .container: return String(localized: "Containers", comment: "Leftover file category")
+        case .groupContainer: return String(localized: "Group Containers", comment: "Leftover file category")
+        case .appScripts: return String(localized: "Application Scripts", comment: "Leftover file category")
+        case .savedState: return String(localized: "Saved Application State", comment: "Leftover file category")
+        case .launchAgent: return String(localized: "Launch Agents", comment: "Leftover file category")
+        case .launchDaemon: return String(localized: "Launch Daemons", comment: "Leftover file category")
+        case .log: return String(localized: "Logs", comment: "Leftover file category")
+        case .safariExtension: return String(localized: "Safari Extensions", comment: "Leftover file category")
+        case .service: return String(localized: "Services", comment: "Leftover file category")
+        case .shared: return String(localized: "Shared", comment: "Leftover file category")
+        case .other: return String(localized: "Other", comment: "Leftover file category")
         }
     }
 

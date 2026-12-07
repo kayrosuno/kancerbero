@@ -116,22 +116,27 @@ struct DiskView: View {
         case .volumes:
             let disks = disk.inventory?.items.count ?? 0
             let volumes = disk.inventory?.mountedVolumes.count ?? 0
-            return "\(disks) disk\(disks == 1 ? "" : "s") · "
-                + "\(volumes) mounted volume\(volumes == 1 ? "" : "s")"
+            return String(localized: "\(disks) disks", comment: "Disk tab summary")
+                + " · "
+                + String(localized: "\(volumes) mounted volumes", comment: "Disk tab summary")
         case .filesystems:
             let systemCount = disk.filesystemSnapshot?.filesystems.count ?? 0
-            return "\(systemCount) filesystems"
+            return String(localized: "\(systemCount) filesystems", comment: "Disk tab summary")
         case .analyzer:
             if disk.isScanning {
                 if let live = disk.liveSnapshot {
-                    return "\(KBFormat.bytes(live.root.allocatedBytes, units: unitSystem)) · \(KBFormat.compactCount(live.root.fileCount)) files"
+                    return String(
+                        localized: "\(KBFormat.bytes(live.root.allocatedBytes, units: unitSystem)) · \(KBFormat.compactCount(live.root.fileCount)) files",
+                        comment: "Disk analyzer summary")
                 }
-                return "Scanning…"
+                return String(localized: "Scanning…", comment: "Disk analyzer summary")
             }
             if let node = disk.currentNode {
-                return "\(KBFormat.bytes(node.allocatedBytes, units: unitSystem)) · \(KBFormat.compactCount(node.fileCount)) files"
+                return String(
+                    localized: "\(KBFormat.bytes(node.allocatedBytes, units: unitSystem)) · \(KBFormat.compactCount(node.fileCount)) files",
+                    comment: "Disk analyzer summary")
             }
-            return "Not scanned"
+            return String(localized: "Not scanned", comment: "Disk analyzer summary")
         case .io:
             return nil
         }

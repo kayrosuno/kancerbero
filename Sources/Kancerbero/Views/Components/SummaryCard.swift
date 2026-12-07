@@ -1,21 +1,21 @@
 import SwiftUI
 
 struct SummaryCard: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
-    let caption: String
+    let caption: LocalizedStringKey
     let systemImage: String
     let tint: Color
     var sparkline: [Double]? = nil
     var action: (() -> Void)? = nil
     var isSelected = false
-    var filterHint: String? = nil
+    var filterHint: LocalizedStringKey? = nil
     var fillsHeight = false
     /// Horizontal, shorter layout used by the Disk → Volumes cards.
     var compact = false
     /// Help shown after hovering the card. A click while it is visible runs
     /// the card's `action` too.
-    var helpText: String? = nil
+    var helpText: LocalizedStringKey? = nil
     /// Single-line strip: icon, title, value and caption share one row.
     var singleLine = false
 
@@ -40,14 +40,14 @@ struct SummaryCard: View {
                 Button(action: action) { card }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(title): \(value), \(caption)")
+                    .accessibilityLabel(Text("\(Text(title)): \(value), \(Text(caption))"))
                     .accessibilityHint(filterHint ?? "Toggle filter")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
             } else {
                 card
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(title): \(value), \(caption)")
+                    .accessibilityLabel(Text("\(Text(title)): \(value), \(Text(caption))"))
             }
         }
     }

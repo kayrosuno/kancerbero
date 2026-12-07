@@ -15,23 +15,23 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
 
     var title: String {
         switch self {
-        case .networkExtension: return "How to activate the network extension"
-        case .backgroundService: return "How to activate the background service"
-        case .fullDiskAccess: return "How to activate Full Disk Access"
+        case .networkExtension:
+            return String(localized: "How to activate the network extension", comment: "Activation guide title")
+        case .backgroundService:
+            return String(localized: "How to activate the background service", comment: "Activation guide title")
+        case .fullDiskAccess:
+            return String(localized: "How to activate Full Disk Access", comment: "Activation guide title")
         }
     }
 
     var intro: String {
         switch self {
         case .networkExtension:
-            return "macOS manages system extensions under Login Items & Extensions, "
-                + "not inside Kancerbero."
+            return String(localized: "macOS manages system extensions under Login Items & Extensions, not inside Kancerbero.", comment: "Activation guide intro")
         case .backgroundService:
-            return "macOS manages background helpers under Login Items & Extensions, "
-                + "not inside Kancerbero."
+            return String(localized: "macOS manages background helpers under Login Items & Extensions, not inside Kancerbero.", comment: "Activation guide intro")
         case .fullDiskAccess:
-            return "macOS manages Full Disk Access under Privacy & Security, "
-                + "not inside Kancerbero."
+            return String(localized: "macOS manages Full Disk Access under Privacy & Security, not inside Kancerbero.", comment: "Activation guide intro")
         }
     }
 
@@ -47,26 +47,25 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
         switch self {
         case .networkExtension:
             return [
-                "Open System Settings → General.",
-                "Choose Login Items & Extensions.",
-                "Under “Network Extensions”, turn on Kancerbero Filter.",
-                "Return to Kancerbero. This status turns green within a few seconds."
+                String(localized: "Open System Settings → General.", comment: "Activation guide step"),
+                String(localized: "Choose Login Items & Extensions.", comment: "Activation guide step"),
+                String(localized: "Under “Network Extensions”, turn on Kancerbero Filter.", comment: "Activation guide step"),
+                String(localized: "Return to Kancerbero. This status turns green within a few seconds.", comment: "Activation guide step")
             ]
         case .backgroundService:
             return [
-                "Open System Settings → General.",
-                "Choose Login Items & Extensions.",
-                "Under “Allow in the Background”, turn on Kancerbero.",
-                "Return to Kancerbero and click Retry connection."
+                String(localized: "Open System Settings → General.", comment: "Activation guide step"),
+                String(localized: "Choose Login Items & Extensions.", comment: "Activation guide step"),
+                String(localized: "Under “Allow in the Background”, turn on Kancerbero.", comment: "Activation guide step"),
+                String(localized: "Return to Kancerbero and click Retry connection.", comment: "Activation guide step")
             ]
         case .fullDiskAccess:
             return [
-                "Open System Settings → Privacy & Security.",
-                "Choose Full Disk Access.",
-                "Turn on Kancerbero. If it is not listed, click + and add Kancerbero from /Applications.",
-                "Quit Kancerbero completely (⌘Q) and reopen it so macOS applies the new "
-                    + "authorization. The background helper uses the same grant.",
-                "Open System status. The row should read Granted; if not, click Check again."
+                String(localized: "Open System Settings → Privacy & Security.", comment: "Activation guide step"),
+                String(localized: "Choose Full Disk Access.", comment: "Activation guide step"),
+                String(localized: "Turn on Kancerbero. If it is not listed, click + and add Kancerbero from /Applications.", comment: "Activation guide step"),
+                String(localized: "Quit Kancerbero completely (⌘Q) and reopen it so macOS applies the new authorization. The background helper uses the same grant.", comment: "Activation guide step"),
+                String(localized: "Open System status. The row should read Granted; if not, click Check again.", comment: "Activation guide step")
             ]
         }
     }
@@ -112,8 +111,7 @@ struct ActivationGuideView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("System Settings → Privacy & Security → Full Disk Access")
                     .font(.system(size: 11, weight: .semibold))
-                Text("Find Kancerbero in the app list and turn it on. "
-                     + "macOS remembers the grant for the background helper too.")
+                Text("Find Kancerbero in the app list and turn it on. macOS remembers the grant for the background helper too.")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -199,7 +197,7 @@ struct ActivationGuideView: View {
         switch guide {
         case .networkExtension:
             if filter.controller.requiresReboot {
-                return ("Pending restart", .orange)
+                return (String(localized: "Pending restart", comment: "Activation guide state"), .orange)
             }
             let health = filter.filterHealth
             return (health.systemValue, health.tint)
@@ -207,18 +205,20 @@ struct ActivationGuideView: View {
             switch model.serviceStatus {
             case .enabled:
                 if model.usingDaemon {
-                    return ("Connected", .green)
+                    return (String(localized: "Connected", comment: "Activation guide state"), .green)
                 }
-                return (model.daemonProcessRunning ? "Daemon not answering"
-                        : "Registered, daemon not running", .orange)
+                return (model.daemonProcessRunning
+                        ? String(localized: "Daemon not answering", comment: "Activation guide state")
+                        : String(localized: "Registered, daemon not running", comment: "Activation guide state"),
+                        .orange)
             case .requiresApproval:
-                return ("Needs approval", .orange)
+                return (String(localized: "Needs approval", comment: "Activation guide state"), .orange)
             case .notRegistered:
-                return ("Not registered", .orange)
+                return (String(localized: "Not registered", comment: "Activation guide state"), .orange)
             case .notFound:
-                return ("Unavailable", .red)
+                return (String(localized: "Unavailable", comment: "Activation guide state"), .red)
             @unknown default:
-                return ("Unknown", .secondary)
+                return (String(localized: "Unknown", comment: "Activation guide state"), .secondary)
             }
         case .fullDiskAccess:
             return (model.fullDiskAccessValue, model.fullDiskAccessTint)
@@ -271,28 +271,33 @@ struct ActivationGuideView: View {
         case .networkExtension:
             switch filter.filterHealth {
             case .notInstalled, .requiresApproval:
-                return ("Install filter extension", { Task { await filter.enableFilter() } })
+                return (String(localized: "Install filter extension", comment: "Activation guide action"),
+                        { Task { await filter.enableFilter() } })
             case .configuredNotRunning:
-                return ("Retry connection", { Task { await filter.connect() } })
+                return (String(localized: "Retry connection", comment: "Activation guide action"),
+                        { Task { await filter.connect() } })
             case .failed:
-                return ("Retry", { Task { await filter.enableFilter() } })
+                return (String(localized: "Retry", comment: "Activation guide action"),
+                        { Task { await filter.enableFilter() } })
             case .running, .disabled, .activating, .unsupported:
                 return nil
             }
         case .backgroundService:
             if model.serviceStatus == .notRegistered {
-                return ("Enable background service",
+                return (String(localized: "Enable background service", comment: "Activation guide action"),
                         { Task { await model.registerDaemonService() } })
             }
             if !model.usingDaemon {
-                return ("Retry connection", { model.retryDaemonConnection() })
+                return (String(localized: "Retry connection", comment: "Activation guide action"),
+                        { model.retryDaemonConnection() })
             }
             return nil
         case .fullDiskAccess:
             if model.fullDiskAccess == .granted {
                 return nil
             }
-            return ("Check again", { model.refreshFullDiskAccess(force: true) })
+            return (String(localized: "Check again", comment: "Activation guide action"),
+                    { model.refreshFullDiskAccess(force: true) })
         }
     }
 }
@@ -312,7 +317,7 @@ struct SettingsMockupView: View {
 
     private struct SidebarRow {
         let icon: String
-        let title: String
+        let title: LocalizedStringKey
         let selected: Bool
     }
 
@@ -348,11 +353,9 @@ struct SettingsMockupView: View {
     private var accessibilityDescription: String {
         switch highlight {
         case .allowInTheBackground:
-            return "Illustration of System Settings, Login Items & Extensions, "
-                + "with Allow in the Background highlighted."
+            return String(localized: "Illustration of System Settings, Login Items & Extensions, with Allow in the Background highlighted.", comment: "Settings mockup accessibility")
         case .networkExtensions:
-            return "Illustration of System Settings, Login Items & Extensions, "
-                + "with Network Extensions highlighted."
+            return String(localized: "Illustration of System Settings, Login Items & Extensions, with Network Extensions highlighted.", comment: "Settings mockup accessibility")
         }
     }
 
@@ -388,7 +391,7 @@ struct SettingsMockupView: View {
             }
             .padding(.vertical, 2)
 
-            ForEach(sidebarRows, id: \.title) { row in
+            ForEach(sidebarRows, id: \.icon) { row in
                 HStack(spacing: 5) {
                     Image(systemName: row.icon)
                         .font(.system(size: 7, weight: .semibold))
@@ -444,8 +447,7 @@ struct SettingsMockupView: View {
             }
 
             section(title: "Allow in the Background",
-                    subtitle: "Applications add background items to perform tasks when "
-                        + "the application isn’t open.") {
+                    subtitle: "Applications add background items to perform tasks when the application isn’t open.") {
                 listBackground {
                     itemRow(name: "Kancerbero",
                             detail: "1 item · 1 item affects all users",
@@ -474,8 +476,8 @@ struct SettingsMockupView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func section<Content: View>(title: String,
-                                        subtitle: String,
+    private func section<Content: View>(title: LocalizedStringKey,
+                                        subtitle: LocalizedStringKey,
                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
@@ -496,7 +498,7 @@ struct SettingsMockupView: View {
     }
 
     private func itemRow(name: String,
-                         detail: String,
+                         detail: LocalizedStringKey,
                          toggleOn: Bool,
                          highlighted: Bool,
                          useAppIcon: Bool,

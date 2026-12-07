@@ -121,9 +121,12 @@ struct CPUHistoryChart: View {
         let latest = slices
         guard let user = latest.user.last,
               let system = latest.system.last,
-              let nice = latest.nice.last else { return "Collecting" }
+              let nice = latest.nice.last else {
+            return String(localized: "Collecting", comment: "Chart accessibility value")
+        }
         let free = max(0, 100 - user - system - nice)
-        return String(format: "System %.1f percent, user %.1f percent, nice %.1f percent, free %.1f percent",
-                      system, user, nice, free)
+        return String(
+            localized: "System \(system, format: .number.precision(.fractionLength(1))) percent, user \(user, format: .number.precision(.fractionLength(1))) percent, nice \(nice, format: .number.precision(.fractionLength(1))) percent, free \(free, format: .number.precision(.fractionLength(1))) percent",
+            comment: "CPU chart accessibility value")
     }
 }

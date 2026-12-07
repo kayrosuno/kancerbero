@@ -37,8 +37,9 @@ enum ProcessKillClient {
         }
         defer { AuthorizationFree(authRef, []) }
 
-        let prompt = "Kancerbero needs administrator authorization to signal "
-            + "\(sanitize(processName)) (PID \(request.pid))."
+        let prompt = String(
+            localized: "Kancerbero needs administrator authorization to signal \(sanitize(processName)) (PID \(request.pid)).",
+            comment: "Authorization prompt")
         var promptBytes = Array(prompt.utf8)
 
         return try promptBytes.withUnsafeMutableBufferPointer { buffer in

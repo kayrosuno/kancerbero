@@ -23,12 +23,12 @@ public enum KBProcessState: String, Codable, Sendable, Hashable {
 
     public var displayName: String {
         switch self {
-        case .idle: return "Idle"
-        case .running: return "Running"
-        case .sleeping: return "Sleeping"
-        case .stopped: return "Stopped"
-        case .zombie: return "Zombie"
-        case .unknown: return "Unknown"
+        case .idle: return String(localized: "Idle", comment: "Process state")
+        case .running: return String(localized: "Running", comment: "Process state")
+        case .sleeping: return String(localized: "Sleeping", comment: "Process state")
+        case .stopped: return String(localized: "Stopped", comment: "Process state")
+        case .zombie: return String(localized: "Zombie", comment: "Process state")
+        case .unknown: return String(localized: "Unknown", comment: "Process state")
         }
     }
 }
@@ -254,10 +254,10 @@ public struct KBMemoryStats: Codable, Sendable, Hashable {
 
     public var pressureLabel: String {
         switch pressureBand {
-        case .low: return "Low"
-        case .medium: return "Medium"
-        case .high: return "High"
-        case .unknown: return "Unknown"
+        case .low: return String(localized: "Low", comment: "Memory pressure")
+        case .medium: return String(localized: "Medium", comment: "Memory pressure")
+        case .high: return String(localized: "High", comment: "Memory pressure")
+        case .unknown: return String(localized: "Unknown", comment: "Memory pressure")
         }
     }
 

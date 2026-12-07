@@ -153,7 +153,7 @@ struct PhysicalMemoryCard: View {
     }
 
     /// Prominent figure for the Activity Monitor detail card.
-    private func headlineMetric(_ label: String,
+    private func headlineMetric(_ label: LocalizedStringKey,
                                 _ value: String,
                                 detail: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -181,7 +181,7 @@ struct PhysicalMemoryCard: View {
         }
     }
 
-    private func metric(_ label: String, _ value: String) -> some View {
+    private func metric(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
                 .font(.system(size: 9))

@@ -48,7 +48,7 @@ public final class DiskInventoryCollector: @unchecked Sendable {
                 ?? identifier
             let name = kind == .apfsContainer
                 && (rawName == "AppleAPFSMedia" || rawName.isEmpty)
-                ? "APFS Container"
+                ? String(localized: "APFS Container", comment: "APFS container fallback name")
                 : rawName
             let fileSystem = kind == .apfsContainer
                 ? "APFS"

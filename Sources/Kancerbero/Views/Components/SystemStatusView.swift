@@ -111,7 +111,7 @@ struct SystemStatusView: View {
 
 #if APP_STORE
                 AppStoreLimitationNotice(
-                    text: "This is the sandboxed Mac App Store build: no background service, privileged actions or unrestricted disk scanning.")
+                    text: String(localized: "This is the sandboxed Mac App Store build: no background service, privileged actions or unrestricted disk scanning.", comment: "App Store limitation"))
 #endif
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -209,7 +209,7 @@ struct SystemStatusView: View {
     /// Full-width rail button: compact enough for the 190 pt panel and easy to
     /// scan as a vertical action list.
     @ViewBuilder
-    private func railAction(_ title: String,
+    private func railAction(_ title: LocalizedStringKey,
                             prominent: Bool = false,
                             action: @escaping () -> Void) -> some View {
         if prominent {
@@ -229,7 +229,7 @@ struct SystemStatusView: View {
         }
     }
 
-    private func railActionLabel(_ title: String) -> some View {
+    private func railActionLabel(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 10, weight: .medium))
             .lineLimit(1)
@@ -253,7 +253,7 @@ struct SystemStatusView: View {
         }
     }
 
-    private func railVersionRow(icon: String, label: String, value: String) -> some View {
+    private func railVersionRow(icon: String, label: LocalizedStringKey, value: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 9, weight: .semibold))
@@ -285,8 +285,12 @@ struct SystemStatusView: View {
     }
 
     private var railDaemonLabel: String {
-        guard model.usingDaemon else { return "Local mode" }
-        return model.daemonIsRoot ? "Daemon root" : "Daemon user"
+        guard model.usingDaemon else {
+            return String(localized: "Local mode", comment: "System status rail")
+        }
+        return model.daemonIsRoot
+            ? String(localized: "Daemon root", comment: "System status rail")
+            : String(localized: "Daemon user", comment: "System status rail")
     }
 
     private var railDaemonTint: Color {
@@ -350,47 +354,49 @@ struct SystemStatusView: View {
         if !model.daemonHelperPresent || !model.daemonPlistPresent {
             return OverallState(
                 level: .error,
-                title: "Background helper missing",
-                message: "This app bundle is incomplete. Replace it with a complete signed build in /Applications.")
+                title: String(localized: "Background helper missing", comment: "System status"),
+                message: String(localized: "This app bundle is incomplete. Replace it with a complete signed build in /Applications.", comment: "System status"))
         }
         if model.serviceStatus == .notFound {
             return OverallState(
                 level: .error,
-                title: "Background service unavailable",
-                message: "macOS cannot find the service registration. Repair it or reinstall a signed, notarized build.")
+                title: String(localized: "Background service unavailable", comment: "System status"),
+                message: String(localized: "macOS cannot find the service registration. Repair it or reinstall a signed, notarized build.", comment: "System status"))
         }
         if model.serviceStatus == .requiresApproval {
             return OverallState(
                 level: .warning,
-                title: "Approval required",
-                message: "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background.")
+                title: String(localized: "Approval required", comment: "System status"),
+                message: String(localized: "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background.", comment: "System status"))
         }
         if model.serviceNeedsApproval {
             return OverallState(
                 level: .error,
-                title: "Background item disabled",
+                title: String(localized: "Background item disabled", comment: "System status"),
                 message: model.serviceError
-                    ?? "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.",
-                actionTitle: "Open Login Items",
+                    ?? String(localized: "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.", comment: "System status"),
+                actionTitle: String(localized: "Open Login Items", comment: "System status"),
                 action: { model.openLoginItemsSettings() })
         }
         if model.serviceStatus == .enabled && model.isConnectingToDaemon {
             return OverallState(
                 level: .info,
-                title: "Connecting to background service",
-                message: "The service is registered. Waiting for the daemon to answer.")
+                title: String(localized: "Connecting to background service", comment: "System status"),
+                message: String(localized: "The service is registered. Waiting for the daemon to answer.", comment: "System status"))
         }
         if model.serviceStatus == .enabled && !model.usingDaemon {
             if model.daemonProcessRunning {
+                let handshake = model.daemonConnectionError
+                    ?? String(localized: "Try Retry connection.", comment: "System status")
                 return OverallState(
                     level: .warning,
-                    title: "Daemon not answering",
-                    message: "The background helper process is running but the XPC handshake failed. \(model.daemonConnectionError ?? "Try Retry connection.")")
+                    title: String(localized: "Daemon not answering", comment: "System status"),
+                    message: String(localized: "The background helper process is running but the XPC handshake failed. \(handshake)", comment: "System status"))
             }
             return OverallState(
                 level: .error,
-                title: "Service registered, daemon not running",
-                message: "macOS has the service registered but is not launching the daemon. This usually means its code signature was rejected (AMFI launch constraint). Install the signed, notarized build and use Repair.")
+                title: String(localized: "Service registered, daemon not running", comment: "System status"),
+                message: String(localized: "macOS has the service registered but is not launching the daemon. This usually means its code signature was rejected (AMFI launch constraint). Install the signed, notarized build and use Repair.", comment: "System status"))
         }
         // A healthy daemon is not the whole story: a missing or inactive
         // network extension is a degraded system, so it must not be reported as
@@ -401,25 +407,25 @@ struct SystemStatusView: View {
         if model.usingDaemon && model.daemonIsRoot {
             return OverallState(
                 level: .ok,
-                title: "Full access",
-                message: "The background daemon is connected. Other users' processes, sockets and system services are available.")
+                title: String(localized: "Full access", comment: "System status"),
+                message: String(localized: "The background daemon is connected. Other users' processes, sockets and system services are available.", comment: "System status"))
         }
         if model.isRoot {
             return OverallState(
                 level: .ok,
-                title: "Full access (root)",
-                message: "Kancerbero is running as root; all users' data is available without the background daemon.")
+                title: String(localized: "Full access (root)", comment: "System status"),
+                message: String(localized: "Kancerbero is running as root; all users' data is available without the background daemon.", comment: "System status"))
         }
         if model.usingDaemon {
             return OverallState(
                 level: .warning,
-                title: "Limited daemon access",
-                message: "The daemon is connected but is not running as root. Some protected data stays restricted.")
+                title: String(localized: "Limited daemon access", comment: "System status"),
+                message: String(localized: "The daemon is connected but is not running as root. Some protected data stays restricted.", comment: "System status"))
         }
         return OverallState(
             level: .warning,
-            title: "Running in local mode",
-            message: "Kancerbero can only see your user's processes and sockets. Enable and approve the background service for full access.")
+            title: String(localized: "Running in local mode", comment: "System status"),
+            message: String(localized: "Kancerbero can only see your user's processes and sockets. Enable and approve the background service for full access.", comment: "System status"))
     }
 
     /// Overall state contributed by the network filter. Returns `nil` when the
@@ -430,38 +436,38 @@ struct SystemStatusView: View {
         case .configuredNotRunning:
             return OverallState(
                 level: .warning,
-                title: "Network extension not active",
-                message: "The filter is configured in macOS, but the network extension is not running. Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.",
-                actionTitle: "How to activate…",
+                title: String(localized: "Network extension not active", comment: "System status"),
+                message: String(localized: "The filter is configured in macOS, but the network extension is not running. Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.", comment: "System status"),
+                actionTitle: String(localized: "How to activate…", comment: "System status"),
                 action: { guide = .networkExtension })
         case .requiresApproval, .notInstalled:
             return OverallState(
                 level: .warning,
-                title: "Network extension not active",
-                message: "Install and approve the network extension in System Settings → General → Login Items & Extensions → Network Extensions.",
-                actionTitle: "How to activate…",
+                title: String(localized: "Network extension not active", comment: "System status"),
+                message: String(localized: "Install and approve the network extension in System Settings → General → Login Items & Extensions → Network Extensions.", comment: "System status"),
+                actionTitle: String(localized: "How to activate…", comment: "System status"),
                 action: { guide = .networkExtension })
         case .failed(let message):
             return OverallState(
                 level: .warning,
-                title: "Network extension unavailable",
+                title: String(localized: "Network extension unavailable", comment: "System status"),
                 message: [message, filter.controller.failureGuidance]
                     .compactMap { $0 }
                     .joined(separator: " "),
-                actionTitle: "How to activate…",
+                actionTitle: String(localized: "How to activate…", comment: "System status"),
                 action: { guide = .networkExtension })
         case .unsupported:
             return OverallState(
                 level: .warning,
-                title: "Network extension unavailable",
-                message: "This build cannot host the filter system extension. Use a signed, notarized build installed in /Applications.",
-                actionTitle: "How to activate…",
+                title: String(localized: "Network extension unavailable", comment: "System status"),
+                message: String(localized: "This build cannot host the filter system extension. Use a signed, notarized build installed in /Applications.", comment: "System status"),
+                actionTitle: String(localized: "How to activate…", comment: "System status"),
                 action: { guide = .networkExtension })
         case .activating:
             return OverallState(
                 level: .info,
-                title: "Activating network extension",
-                message: "Waiting for macOS to activate the system extension.")
+                title: String(localized: "Activating network extension", comment: "System status"),
+                message: String(localized: "Waiting for macOS to activate the system extension.", comment: "System status"))
         case .running, .disabled:
             return nil
         }
@@ -529,7 +535,7 @@ struct SystemStatusView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func card<Content: View>(_ title: String,
+    private func card<Content: View>(_ title: LocalizedStringKey,
                                      version: String? = nil,
                                      versionLevel: StatusLevel = .info,
                                      @ViewBuilder content: () -> Content) -> some View {
@@ -642,12 +648,16 @@ struct SystemStatusView: View {
         let location = Bundle.main.bundleURL.deletingLastPathComponent().lastPathComponent
         return statusRow(
             inApplications ? .ok : .info,
-            title: "Application",
-            value: inApplications ? "Running" : "Development build",
+            title: String(localized: "Application", comment: "System status"),
+            value: inApplications
+                ? String(localized: "Running", comment: "System status")
+                : String(localized: "Development build", comment: "System status"),
             detail: inApplications
-                ? "Installed in /Applications."
-                : "Development build in \(location).\nInstall in /Applications for production use.",
-            actionTitle: inApplications ? nil : "Reveal",
+                ? String(localized: "Installed in /Applications.", comment: "System status")
+                : String(localized: "Development build in \(location).\nInstall in /Applications for production use.", comment: "System status"),
+            actionTitle: inApplications
+                ? nil
+                : String(localized: "Reveal", comment: "System status"),
             action: { model.revealAppInFinder() }
         )
         .help(model.appBundlePath)
@@ -655,7 +665,9 @@ struct SystemStatusView: View {
 
     /// Version reported by the daemon process through the XPC handshake.
     private var backgroundVersion: String {
-        model.usingDaemon ? (model.daemonVersion ?? "unknown") : "Not running"
+        model.usingDaemon
+            ? (model.daemonVersion ?? String(localized: "unknown", comment: "System status"))
+            : String(localized: "Not running", comment: "System status")
     }
 
     private var backgroundVersionLevel: StatusLevel {
@@ -665,7 +677,9 @@ struct SystemStatusView: View {
 
     /// Version reported by the running system extension.
     private var filterRunningVersion: String {
-        filter.isConnected ? (filter.status?.version ?? "unknown") : "Not running"
+        filter.isConnected
+            ? (filter.status?.version ?? String(localized: "unknown", comment: "System status"))
+            : String(localized: "Not running", comment: "System status")
     }
 
     private var filterVersionLevel: StatusLevel {
@@ -682,20 +696,20 @@ struct SystemStatusView: View {
         let present = model.daemonHelperPresent && model.daemonPlistPresent
         let value: String
         if present {
-            value = "Present"
+            value = String(localized: "Present", comment: "System status")
         } else if model.daemonHelperPresent || model.daemonPlistPresent {
-            value = "Incomplete"
+            value = String(localized: "Incomplete", comment: "System status")
         } else {
-            value = "Missing"
+            value = String(localized: "Missing", comment: "System status")
         }
         return statusRow(
             present ? .ok : .error,
-            title: "Bundle helper",
+            title: String(localized: "Bundle helper", comment: "System status"),
             value: value,
             detail: present
-                ? "Daemon executable and launchd plist are present."
-                : "The app bundle is missing the daemon executable or plist. Kancerbero cannot reinstall itself; replace the app in /Applications with a complete signed build.",
-            actionTitle: "Reveal",
+                ? String(localized: "Daemon executable and launchd plist are present.", comment: "System status")
+                : String(localized: "The app bundle is missing the daemon executable or plist. Kancerbero cannot reinstall itself; replace the app in /Applications with a complete signed build.", comment: "System status"),
+            actionTitle: String(localized: "Reveal", comment: "System status"),
             action: { model.revealAppInFinder() }
         )
     }
@@ -705,27 +719,27 @@ struct SystemStatusView: View {
         var detail: String
         if model.isRoot && !model.usingDaemon {
             level = .ok
-            detail = "The app is running as root; all users' data is visible."
+            detail = String(localized: "The app is running as root; all users' data is visible.", comment: "System status")
         } else if model.usingDaemon && model.daemonIsRoot {
             level = .ok
-            detail = "The root daemon is collecting all users' processes, sockets and CPU/memory."
+            detail = String(localized: "The root daemon is collecting all users' processes, sockets and CPU/memory.", comment: "System status")
         } else if model.usingDaemon {
             level = .warning
-            detail = "The daemon is connected without root; only your user's data is visible."
+            detail = String(localized: "The daemon is connected without root; only your user's data is visible.", comment: "System status")
         } else if model.mode == .localFullNStat {
             level = model.lastError == nil ? .ok : .warning
-            detail = "Local NetworkStatistics. Only your user's processes and sockets are visible."
+            detail = String(localized: "Local NetworkStatistics. Only your user's processes and sockets are visible.", comment: "System status")
         } else if model.mode == .localDegraded {
             level = .warning
-            detail = "NetworkStatistics is unavailable. Some connection data may be missing."
+            detail = String(localized: "NetworkStatistics is unavailable. Some connection data may be missing.", comment: "System status")
         } else {
             level = .info
-            detail = "Waiting for the first collection sample."
+            detail = String(localized: "Waiting for the first collection sample.", comment: "System status")
         }
         if let error = model.lastError {
             detail += "\n\(error)"
         }
-        return statusRow(level, title: "Data collection",
+        return statusRow(level, title: String(localized: "Data collection", comment: "System status"),
                          value: model.modeDescription, detail: detail)
     }
 
@@ -737,7 +751,7 @@ struct SystemStatusView: View {
         default: level = .info
         }
         return statusRow(level,
-                         title: "Per-process traffic",
+                         title: String(localized: "Per-process traffic", comment: "System status"),
                          value: model.trafficAccessValue,
                          detail: model.trafficAccessDetail)
     }
@@ -746,15 +760,17 @@ struct SystemStatusView: View {
         let full = model.hasFullDataAccess
         let detail: String
         if model.isRoot && !model.usingDaemon {
-            detail = "The app is running as root; protected data from other users is visible."
+            detail = String(localized: "The app is running as root; protected data from other users is visible.", comment: "System status")
         } else if full {
-            detail = "Processes, CPU/memory counters and protected data owned by other users are visible."
+            detail = String(localized: "Processes, CPU/memory counters and protected data owned by other users are visible.", comment: "System status")
         } else {
-            detail = "Data owned by other users is hidden. Enable and approve the background service to unlock it."
+            detail = String(localized: "Data owned by other users is hidden. Enable and approve the background service to unlock it.", comment: "System status")
         }
         return statusRow(full ? .ok : .warning,
-                         title: "Privileged data",
-                         value: full ? "Full access" : "Your user only",
+                         title: String(localized: "Privileged data", comment: "System status"),
+                         value: full
+                             ? String(localized: "Full access", comment: "System status")
+                             : String(localized: "Your user only", comment: "System status"),
                          detail: detail)
     }
 
@@ -766,20 +782,20 @@ struct SystemStatusView: View {
         switch model.fullDiskAccess {
         case .granted:
             level = .ok
-            actionTitle = "Open Settings"
+            actionTitle = String(localized: "Open Settings", comment: "System status action")
             action = { model.openFullDiskAccessSettings() }
         case .denied:
             level = .warning
-            actionTitle = "How to activate…"
+            actionTitle = String(localized: "How to activate…", comment: "System status action")
             action = { guide = .fullDiskAccess }
         case .unknown:
             level = .info
-            actionTitle = "Open Settings"
+            actionTitle = String(localized: "Open Settings", comment: "System status action")
             action = { model.openFullDiskAccessSettings() }
         }
 
         return statusRow(level,
-                         title: "Full Disk Access",
+                         title: String(localized: "Full Disk Access", comment: "System status"),
                          value: model.fullDiskAccessValue,
                          detail: model.fullDiskAccessDetail,
                          actionTitle: actionTitle,
@@ -796,55 +812,55 @@ struct SystemStatusView: View {
         switch model.serviceStatus {
         case .enabled:
             level = model.daemonProcessRunning ? .ok : .warning
-            value = "Registered"
+            value = String(localized: "Registered", comment: "System status")
             detail = model.daemonProcessRunning
-                ? "macOS has the background helper registered and its process is running."
-                : "macOS has the background helper registered, but no daemon process is running."
-            actionTitle = "Open Login Items"
+                ? String(localized: "macOS has the background helper registered and its process is running.", comment: "System status")
+                : String(localized: "macOS has the background helper registered, but no daemon process is running.", comment: "System status")
+            actionTitle = String(localized: "Open Login Items", comment: "System status action")
             action = { model.openLoginItemsSettings() }
         case .requiresApproval:
             level = .warning
-            value = "Needs approval"
-            detail = "Approve Kancerbero in Login Items → Allow in the Background."
-            actionTitle = "How to activate…"
+            value = String(localized: "Needs approval", comment: "System status")
+            detail = String(localized: "Approve Kancerbero in Login Items → Allow in the Background.", comment: "System status")
+            actionTitle = String(localized: "How to activate…", comment: "System status action")
             action = { guide = .backgroundService }
             actionDisabled = model.serviceActionInFlight
         case .notRegistered:
             if model.serviceNeedsApproval {
                 level = .error
-                value = "Disabled"
-                detail = "macOS has disabled the background item. Enable Kancerbero in Login Items and try again."
-                actionTitle = "Open Login Items"
+                value = String(localized: "Disabled", comment: "System status")
+                detail = String(localized: "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.", comment: "System status")
+                actionTitle = String(localized: "Open Login Items", comment: "System status action")
                 action = { model.openLoginItemsSettings() }
             } else {
                 level = .warning
-                value = "Not registered"
-                detail = "Enable it to collect other users and control system services."
-                actionTitle = "How to activate…"
+                value = String(localized: "Not registered", comment: "System status")
+                detail = String(localized: "Enable it to collect other users and control system services.", comment: "System status")
+                actionTitle = String(localized: "How to activate…", comment: "System status action")
                 action = { guide = .backgroundService }
             }
             actionDisabled = model.serviceActionInFlight
         case .notFound:
             level = .error
-            value = "Unavailable"
-            detail = "The helper or plist is missing, or the app cannot register the service."
+            value = String(localized: "Unavailable", comment: "System status")
+            detail = String(localized: "The helper or plist is missing, or the app cannot register the service.", comment: "System status")
             if model.daemonHelperPresent && model.daemonPlistPresent {
-                actionTitle = "Repair…"
+                actionTitle = String(localized: "Repair…", comment: "System status action")
                 action = { showRepairConfirmation = true }
                 actionDisabled = actionDisabled
                     || model.isConnectingToDaemon
             } else {
-                actionTitle = "Reveal"
+                actionTitle = String(localized: "Reveal", comment: "System status action")
                 action = { model.revealAppInFinder() }
                 actionDisabled = false
             }
         @unknown default:
             level = .info
-            value = "Unknown"
-            detail = "macOS reported an unfamiliar service state."
+            value = String(localized: "Unknown", comment: "System status")
+            detail = String(localized: "macOS reported an unfamiliar service state.", comment: "System status")
         }
 
-        return statusRow(level, title: "Background service",
+        return statusRow(level, title: String(localized: "Background service", comment: "System status"),
                          value: value, detail: detail,
                          actionTitle: actionTitle,
                          actionDisabled: actionDisabled,
@@ -858,28 +874,28 @@ struct SystemStatusView: View {
         switch model.serviceStatus {
         case .enabled:
             level = .ok
-            value = "Approved"
-            detail = "Kancerbero is allowed to run in the background."
+            value = String(localized: "Approved", comment: "System status")
+            detail = String(localized: "Kancerbero is allowed to run in the background.", comment: "System status")
         case .requiresApproval:
             level = .warning
-            value = "Pending"
-            detail = "Turn on Kancerbero under Allow in the Background in Login Items."
+            value = String(localized: "Pending", comment: "System status")
+            detail = String(localized: "Turn on Kancerbero under Allow in the Background in Login Items.", comment: "System status")
         case .notRegistered:
             level = .info
-            value = "Not requested"
-            detail = "Register the background service first; macOS will ask for approval afterwards."
+            value = String(localized: "Not requested", comment: "System status")
+            detail = String(localized: "Register the background service first; macOS will ask for approval afterwards.", comment: "System status")
         case .notFound:
             level = .error
-            value = "Unavailable"
-            detail = "The service cannot be registered, so there is nothing to approve yet."
+            value = String(localized: "Unavailable", comment: "System status")
+            detail = String(localized: "The service cannot be registered, so there is nothing to approve yet.", comment: "System status")
         @unknown default:
             level = .info
-            value = "Unknown"
-            detail = "macOS reported an unfamiliar approval state."
+            value = String(localized: "Unknown", comment: "System status")
+            detail = String(localized: "macOS reported an unfamiliar approval state.", comment: "System status")
         }
-        return statusRow(level, title: "Login Items approval",
+        return statusRow(level, title: String(localized: "Login Items approval", comment: "System status"),
                          value: value, detail: detail,
-                         actionTitle: "Open Login Items",
+                         actionTitle: String(localized: "Open Login Items", comment: "System status"),
                          actionDisabled: model.serviceActionInFlight,
                          action: { model.openLoginItemsSettings() })
     }
@@ -892,31 +908,36 @@ struct SystemStatusView: View {
         let detail: String
         if connected {
             level = model.daemonIsRoot ? .ok : .warning
-            value = "Connected"
-            detail = "Daemon \(model.daemonVersion ?? "unknown") · \(model.daemonIsRoot ? "root" : "non-root")."
+            value = String(localized: "Connected", comment: "System status")
+            let version = model.daemonVersion
+                ?? String(localized: "unknown", comment: "System status")
+            let role = model.daemonIsRoot
+                ? String(localized: "root", comment: "System status")
+                : String(localized: "non-root", comment: "System status")
+            detail = String(localized: "Daemon \(version) · \(role).", comment: "System status")
         } else if connecting {
             level = .info
-            value = "Connecting…"
-            detail = "Waiting for the background service to answer."
+            value = String(localized: "Connecting…", comment: "System status")
+            detail = String(localized: "Waiting for the background service to answer.", comment: "System status")
         } else if model.serviceStatus == .enabled {
             level = .warning
-            value = "Not connected"
+            value = String(localized: "Not connected", comment: "System status")
             if model.daemonProcessRunning {
                 detail = model.daemonConnectionError
-                    ?? "The daemon process is running but the app is not receiving data. Try Retry connection."
+                    ?? String(localized: "The daemon process is running but the app is not receiving data. Try Retry connection.", comment: "System status")
             } else {
-                detail = "The service is registered but no daemon process is running. Repair the registration after installing a signed build."
+                detail = String(localized: "The service is registered but no daemon process is running. Repair the registration after installing a signed build.", comment: "System status")
             }
         } else {
             level = .info
-            value = "Not connected"
-            detail = "The app is collecting data locally."
+            value = String(localized: "Not connected", comment: "System status")
+            detail = String(localized: "The app is collecting data locally.", comment: "System status")
         }
         let canRetry = !connected && !connecting && !model.serviceActionInFlight
             && model.serviceStatus == .enabled
-        return statusRow(level, title: "Daemon connection",
+        return statusRow(level, title: String(localized: "Daemon connection", comment: "System status"),
                          value: value, detail: detail,
-                         actionTitle: "Retry",
+                         actionTitle: String(localized: "Retry", comment: "System status"),
                          actionDisabled: !canRetry,
                          action: { model.retryDaemonConnection() })
     }
@@ -928,17 +949,21 @@ struct SystemStatusView: View {
         let value: String
         let detail: String
         if running {
-            value = model.daemonProcessPID.map { "Running (pid \($0))" } ?? "Running"
-            detail = "The background helper process is visible in the process table."
+            value = model.daemonProcessPID.map {
+                String(localized: "Running (pid \($0))", comment: "System status")
+            } ?? String(localized: "Running", comment: "System status")
+            detail = String(localized: "The background helper process is visible in the process table.", comment: "System status")
         } else if enabled {
-            value = "Not running"
-            detail = "Registered but no KancerberoDaemon process was found. launchd or AMFI may have rejected the executable; reinstall the signed, notarized build and repair the registration."
+            value = String(localized: "Not running", comment: "System status")
+            detail = String(localized: "Registered but no KancerberoDaemon process was found. launchd or AMFI may have rejected the executable; reinstall the signed, notarized build and repair the registration.", comment: "System status")
         } else {
-            value = "Unknown"
-            detail = "Register the background service first."
+            value = String(localized: "Unknown", comment: "System status")
+            detail = String(localized: "Register the background service first.", comment: "System status")
         }
-        let actionTitle = enabled && !running ? "Repair…" : nil
-        return statusRow(level, title: "Daemon process",
+        let actionTitle = enabled && !running
+            ? String(localized: "Repair…", comment: "System status")
+            : nil
+        return statusRow(level, title: String(localized: "Daemon process", comment: "System status"),
                          value: value, detail: detail,
                          actionTitle: actionTitle,
                          actionDisabled: model.serviceActionInFlight,
@@ -947,10 +972,10 @@ struct SystemStatusView: View {
 
     private var processDataRow: some View {
         statusRow(.warning,
-                  title: "Process data",
-                  value: "Incomplete",
-                  detail: "The background daemon reports \(model.daemonReportedProcessCount) of \(model.daemonLocalProcessCount) processes. Install the current Kancerbero build and repair the background service to update it; CPU, memory and thread values for the remaining processes stay unavailable until then.",
-                  actionTitle: "Repair…",
+                  title: String(localized: "Process data", comment: "System status"),
+                  value: String(localized: "Incomplete", comment: "System status"),
+                  detail: String(localized: "The background daemon reports \(model.daemonReportedProcessCount) of \(model.daemonLocalProcessCount) processes. Install the current Kancerbero build and repair the background service to update it; CPU, memory and thread values for the remaining processes stay unavailable until then.", comment: "System status"),
+                  actionTitle: String(localized: "Repair…", comment: "System status"),
                   actionDisabled: !canRepair,
                   action: { showRepairConfirmation = true })
     }
@@ -960,7 +985,7 @@ struct SystemStatusView: View {
         let detail: String
         if filter.controller.isActivating,
            health == .running || health == .configuredNotRunning {
-            detail = "Repairing the system extension. macOS may ask you to approve it again."
+            detail = String(localized: "Repairing the system extension. macOS may ask you to approve it again.", comment: "System status")
         } else {
             detail = health.systemDetail(failureGuidance: filter.controller.failureGuidance)
         }
@@ -969,13 +994,13 @@ struct SystemStatusView: View {
         let action: (() -> Void)?
         switch health {
         case .notInstalled, .requiresApproval, .configuredNotRunning:
-            actionTitle = "How to activate…"
+            actionTitle = String(localized: "How to activate…", comment: "System status action")
             action = { guide = .networkExtension }
         case .disabled:
-            actionTitle = "Enable"
+            actionTitle = String(localized: "Enable", comment: "System status action")
             action = { Task { await filter.enableFilter() } }
         case .failed:
-            actionTitle = "Retry"
+            actionTitle = String(localized: "Retry", comment: "System status action")
             action = { Task { await filter.enableFilter() } }
         case .running, .activating, .unsupported:
             actionTitle = nil
@@ -983,7 +1008,7 @@ struct SystemStatusView: View {
         }
 
         return statusRow(StatusLevel(health.severity),
-                         title: "Filter extension",
+                         title: String(localized: "Filter extension", comment: "System status"),
                          value: health.systemValue,
                          detail: detail,
                          actionTitle: actionTitle,
@@ -1002,31 +1027,35 @@ struct SystemStatusView: View {
         switch health {
         case .running:
             level = .ok
-            value = "Enabled"
-            detail = "Watched processes ask for approval before each new connection. Other traffic is observed only."
+            value = String(localized: "Enabled", comment: "System status")
+            detail = String(localized: "Watched processes ask for approval before each new connection. Other traffic is observed only.", comment: "System status")
         case .configuredNotRunning:
             // Do not paint the saved configuration green while the extension
             // it belongs to is dead.
             level = .info
-            value = "Enabled (saved)"
-            detail = "The filter configuration is saved in macOS. This does not prove the extension was approved; see Filter extension above."
+            value = String(localized: "Enabled (saved)", comment: "System status")
+            detail = String(localized: "The filter configuration is saved in macOS. This does not prove the extension was approved; see Filter extension above.", comment: "System status")
         case .disabled:
             level = .info
-            value = "Disabled"
-            detail = "The filter is disabled; Kancerbero keeps monitoring with NetworkStatistics."
+            value = String(localized: "Disabled", comment: "System status")
+            detail = String(localized: "The filter is disabled; Kancerbero keeps monitoring with NetworkStatistics.", comment: "System status")
         default:
             level = .info
-            value = enabled ? "Enabled" : "Disabled"
+            value = enabled
+                ? String(localized: "Enabled", comment: "System status")
+                : String(localized: "Disabled", comment: "System status")
             detail = enabled
-                ? "Watched processes ask for approval before each new connection. Other traffic is observed only."
-                : "The filter is disabled; Kancerbero keeps monitoring with NetworkStatistics."
+                ? String(localized: "Watched processes ask for approval before each new connection. Other traffic is observed only.", comment: "System status")
+                : String(localized: "The filter is disabled; Kancerbero keeps monitoring with NetworkStatistics.", comment: "System status")
         }
 
         return statusRow(level,
-                         title: "Filter configuration",
+                         title: String(localized: "Filter configuration", comment: "System status"),
                          value: value,
                          detail: detail,
-                         actionTitle: enabled ? "Disable" : "Enable",
+                         actionTitle: enabled
+                             ? String(localized: "Disable", comment: "System status")
+                             : String(localized: "Enable", comment: "System status"),
                          actionDisabled: filter.isBusy || !filter.controller.isSupported,
                          action: {
                              Task {
@@ -1081,7 +1110,7 @@ struct SystemStatusView: View {
         }
     }
 
-    private func stepRow(_ number: Int, _ text: String, done: Bool) -> some View {
+    private func stepRow(_ number: Int, _ text: LocalizedStringKey, done: Bool) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
                 .font(.system(size: 11, weight: .semibold))
@@ -1115,8 +1144,8 @@ struct SystemStatusView: View {
                     }
                     .disabled(model.serviceActionInFlight || !model.canManageDaemonService)
                     .help(model.canManageDaemonService
-                          ? "Register the background helper with macOS."
-                          : "The background daemon can only be registered from the installed app in /Applications.")
+                          ? String(localized: "Register the background helper with macOS.", comment: "System status help")
+                          : String(localized: "The background daemon can only be registered from the installed app in /Applications.", comment: "System status help"))
                 }
             case .requiresApproval:
                 railAction("Open Login Items", prominent: true) {
@@ -1203,8 +1232,9 @@ struct SystemStatusView: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title.uppercased())
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .textCase(.uppercase)
             .font(.system(size: 9.5, weight: .bold))
             .tracking(0.7)
             .foregroundStyle(.secondary)

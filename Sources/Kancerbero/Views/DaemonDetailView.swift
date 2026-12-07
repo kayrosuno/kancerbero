@@ -92,7 +92,7 @@ struct DaemonDetailView: View {
         }
     }
 
-    private func stat(_ title: String, _ value: String) -> some View {
+    private func stat(_ title: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
                 .font(.system(size: 9, weight: .semibold))
@@ -116,8 +116,12 @@ struct DaemonDetailView: View {
             row("Program", service.program.isEmpty ? "—" : service.program)
             row("Arguments", service.arguments.isEmpty ? "—" : service.arguments)
             row("Plist", service.plistPath.isEmpty ? "—" : service.plistPath)
-            row("Run at load", service.runAtLoad ? "Yes" : "No")
-            row("Keep alive", service.keepAlive ? "Yes" : "No")
+            row("Run at load", service.runAtLoad
+                ? String(localized: "Yes", comment: "Boolean value")
+                : String(localized: "No", comment: "Boolean value"))
+            row("Keep alive", service.keepAlive
+                ? String(localized: "Yes", comment: "Boolean value")
+                : String(localized: "No", comment: "Boolean value"))
             if let interval = service.startInterval {
                 row("Start interval", "\(interval) s")
             }
@@ -133,7 +137,7 @@ struct DaemonDetailView: View {
         }
     }
 
-    private func row(_ title: String, _ value: String) -> some View {
+    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(title)
                 .font(.system(size: 10, weight: .medium))

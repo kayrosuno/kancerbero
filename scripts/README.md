@@ -26,6 +26,7 @@ Resumen:
 | `verify-release.sh` | Comprueba el feed publicado y que los assets responden 200. |
 | `release.sh` | Orquesta el release completo; con `--publish`, lo publica. |
 | `lib/version.sh` | Funciones compartidas de versiones (se hace `source`). |
+| `localize.sh` | Extrae las cadenas al catálogo, audita traducciones y sincroniza las claves del core (`extract`, `export-es`, `import-es`, `audit`, `sync-core`). |
 | `lib/dmg-background.swift` | Genera el PNG de fondo del DMG con AppKit. |
 
 ## Uso diario

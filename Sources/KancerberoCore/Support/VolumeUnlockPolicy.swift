@@ -88,14 +88,20 @@ public enum VolumeUnlockPolicy {
         case 0:
             return .success
         case -69589:
-            return KBVolumeUnlockOutcome(ok: true, code: .alreadyUnlocked,
-                                         message: "The volume is already unlocked.")
+            return KBVolumeUnlockOutcome(
+                ok: true, code: .alreadyUnlocked,
+                message: String(localized: "The volume is already unlocked.",
+                                comment: "Volume unlock result"))
         case -69591:
-            return KBVolumeUnlockOutcome(ok: false, code: .wrongPassphrase,
-                                         message: "The password was incorrect.")
+            return KBVolumeUnlockOutcome(
+                ok: false, code: .wrongPassphrase,
+                message: String(localized: "The password was incorrect.",
+                                comment: "Volume unlock result"))
         case -69593:
-            return KBVolumeUnlockOutcome(ok: false, code: .notEncrypted,
-                                         message: "The volume is not encrypted.")
+            return KBVolumeUnlockOutcome(
+                ok: false, code: .notEncrypted,
+                message: String(localized: "The volume is not encrypted.",
+                                comment: "Volume unlock result"))
         default:
             break
         }
@@ -132,7 +138,10 @@ public enum VolumeUnlockPolicy {
 
         return KBVolumeUnlockOutcome(
             ok: code == .alreadyUnlocked, code: code,
-            message: message.isEmpty ? "The volume could not be unlocked." : message)
+            message: message.isEmpty
+                ? String(localized: "The volume could not be unlocked.",
+                         comment: "Volume unlock result")
+                : message)
     }
 
     private static func plistInfo(_ data: Data)

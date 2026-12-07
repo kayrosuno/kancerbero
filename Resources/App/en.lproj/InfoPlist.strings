@@ -1,0 +1,1 @@
+"NSSystemExtensionUsageDescription" = "Kancerbero installs a network extension that observes connections and DNS queries, asks you before watched processes connect out, and relays DNS to your configured resolver. macOS will ask you to allow it in Login Items & Extensions.";

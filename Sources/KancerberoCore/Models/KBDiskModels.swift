@@ -251,11 +251,11 @@ public enum KBDiskItemKind: String, Sendable, Hashable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .physicalDisk: return "Physical disk"
-        case .partition: return "Partition"
-        case .apfsContainer: return "APFS container"
-        case .apfsVolume: return "APFS volume"
-        case .snapshot: return "Snapshot"
+        case .physicalDisk: return String(localized: "Physical disk", comment: "Disk item kind")
+        case .partition: return String(localized: "Partition", comment: "Disk item kind")
+        case .apfsContainer: return String(localized: "APFS container", comment: "Disk item kind")
+        case .apfsVolume: return String(localized: "APFS volume", comment: "Disk item kind")
+        case .snapshot: return String(localized: "Snapshot", comment: "Disk item kind")
         }
     }
 }

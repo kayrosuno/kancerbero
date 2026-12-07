@@ -19,16 +19,27 @@ private final class DiskCallback {
 
 private func diskFailureReason(_ status: DAReturn) -> String {
     switch status {
-    case DAReturn(truncatingIfNeeded: kDAReturnBusy): return "The volume is in use."
-    case DAReturn(truncatingIfNeeded: kDAReturnExclusiveAccess): return "The device is held for exclusive access."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotPrivileged): return "Insufficient privileges to perform this action."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotPermitted): return "The system does not permit this action."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotFound): return "The device is no longer available."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotMounted): return "The volume is no longer mounted."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotReady): return "The device is not ready."
-    case DAReturn(truncatingIfNeeded: kDAReturnNotWritable): return "The device is not writable."
-    case DAReturn(truncatingIfNeeded: kDAReturnUnsupported): return "The device does not support this action."
-    default: return "Disk Arbitration refused the operation (status \(status))."
+    case DAReturn(truncatingIfNeeded: kDAReturnBusy):
+        return String(localized: "The volume is in use.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnExclusiveAccess):
+        return String(localized: "The device is held for exclusive access.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotPrivileged):
+        return String(localized: "Insufficient privileges to perform this action.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotPermitted):
+        return String(localized: "The system does not permit this action.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotFound):
+        return String(localized: "The device is no longer available.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotMounted):
+        return String(localized: "The volume is no longer mounted.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotReady):
+        return String(localized: "The device is not ready.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnNotWritable):
+        return String(localized: "The device is not writable.", comment: "Disk operation error")
+    case DAReturn(truncatingIfNeeded: kDAReturnUnsupported):
+        return String(localized: "The device does not support this action.", comment: "Disk operation error")
+    default:
+        return String(localized: "Disk Arbitration refused the operation (status \(status)).",
+                      comment: "Disk operation error with Disk Arbitration status")
     }
 }
 

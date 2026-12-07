@@ -13,7 +13,7 @@ import SwiftUI
 /// dismisses the popover before the monitor runs, hence the click is detected
 /// by its location rather than by the popover's presented state.)
 struct HoverHelpPopover: ViewModifier {
-    let text: String
+    let text: Text
     var maxWidth: CGFloat = 260
     /// When false the popover stays closed; used so a card's click-detail
     /// popover and its hover help never present at the same time.
@@ -63,7 +63,7 @@ struct HoverHelpPopover: ViewModifier {
                 removeClickMonitor()
             }
             .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-                Text(text)
+                text
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
@@ -122,11 +122,22 @@ extension View {
     /// Shows a popover explanation after 400 ms of hover. The popover stays
     /// while the pointer is over the view and is dismissed when it leaves.
     /// A click on the card closes the help and runs `onActivate` exactly once.
-    func hoverHelpPopover(_ text: String,
+    func hoverHelpPopover(_ text: LocalizedStringKey,
                           maxWidth: CGFloat = 260,
                           isEnabled: Bool = true,
                           onActivate: (() -> Void)? = nil) -> some View {
-        modifier(HoverHelpPopover(text: text,
+        modifier(HoverHelpPopover(text: Text(text),
+                                  maxWidth: maxWidth,
+                                  isEnabled: isEnabled,
+                                  onActivate: onActivate))
+    }
+
+    /// Verbatim variant for already-localized or system-provided text.
+    func hoverHelpPopover(verbatim text: String,
+                          maxWidth: CGFloat = 260,
+                          isEnabled: Bool = true,
+                          onActivate: (() -> Void)? = nil) -> some View {
+        modifier(HoverHelpPopover(text: Text(verbatim: text),
                                   maxWidth: maxWidth,
                                   isEnabled: isEnabled,
                                   onActivate: onActivate))

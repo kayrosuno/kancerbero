@@ -313,7 +313,7 @@ private extension KBNStatSource {
     var stateDisplay: String {
         if !tcpState.isEmpty { return tcpState }
         switch connectionProtocol {
-        case .udp4, .udp6: return "Datagram"
+        case .udp4, .udp6: return String(localized: "Datagram", comment: "UDP connection state")
         default: return "—"
         }
     }
@@ -608,7 +608,9 @@ struct ProcessesView: View {
     }
 
     private func displayName(_ row: ProcessInventoryRow) -> String {
-        row.process.name.isEmpty ? "Process \(row.process.pid)" : row.process.name
+        row.process.name.isEmpty
+            ? String(localized: "Process \(row.process.pid)", comment: "Fallback process name")
+            : row.process.name
     }
 
 }
@@ -628,20 +630,26 @@ private extension ProcessInventoryRow {
     var socketTypeHelp: String {
         guard hasSocketData else {
             return restricted
-                ? "Socket details unavailable (permissions)"
-                : "Socket scan not available yet"
+                ? String(localized: "Socket details unavailable (permissions)", comment: "Socket details help")
+                : String(localized: "Socket scan not available yet", comment: "Socket details help")
         }
-        if restricted { return "Partial: some sockets were not readable" }
-        if truncated { return "Truncated at the per-process socket cap" }
+        if restricted {
+            return String(localized: "Partial: some sockets were not readable", comment: "Socket details help")
+        }
+        if truncated {
+            return String(localized: "Truncated at the per-process socket cap", comment: "Socket details help")
+        }
         if socketSignaturesTruncated {
-            return "\(socketCount) unique sockets; some distinct socket "
-                + "signatures were not recorded"
+            return String(
+                localized: "\(socketCount) unique sockets; some distinct socket signatures were not recorded",
+                comment: "Socket details help")
         }
         if socketSignatures == nil {
-            return "\(socketCount) unique sockets (signature detail "
-                + "unavailable; filters use aggregate counts)"
+            return String(
+                localized: "\(socketCount) unique sockets (signature detail unavailable; filters use aggregate counts)",
+                comment: "Socket details help")
         }
-        return "\(socketCount) unique sockets"
+        return String(localized: "\(socketCount) unique sockets", comment: "Socket details help")
     }
 }
 

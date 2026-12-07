@@ -70,8 +70,7 @@ struct ActivityCard: View {
                     icon: "bolt.fill",
                     tint: KBTheme.activeTint,
                     caption: "last \(activeWindowSeconds) s",
-                    hint: "Show connections that moved data in the last "
-                        + "\(activeWindowSeconds) seconds",
+                    hint: "Show connections that moved data in the last \(activeWindowSeconds) seconds",
                     isSelected: focus == .active,
                     valueSize: 20,
                     iconSize: 9,

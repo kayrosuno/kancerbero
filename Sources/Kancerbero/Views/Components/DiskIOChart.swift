@@ -8,8 +8,8 @@ enum DiskIOGraphMode: String, CaseIterable, Identifiable, Equatable {
 
     var title: String {
         switch self {
-        case .data: return "Data"
-        case .operations: return "Operations"
+        case .data: return String(localized: "Data", comment: "Disk graph mode")
+        case .operations: return String(localized: "Operations", comment: "Disk graph mode")
         }
     }
 

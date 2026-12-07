@@ -10,12 +10,12 @@ enum MetricTileLayout {
 
 struct MetricTile: View {
     let layout: MetricTileLayout
-    let title: String
+    let title: LocalizedStringKey
     let value: String
     let icon: String
     let tint: Color
-    var caption: String? = nil
-    var hint: String = ""
+    var caption: LocalizedStringKey? = nil
+    var hint: LocalizedStringKey = ""
     var isSelected = false
     var valueSize: CGFloat = 18
     /// Reserved width for the value so it does not resize (and rescale) when
@@ -178,10 +178,10 @@ struct MetricTile: View {
         isSelected || hovering ? 1.5 : 1
     }
 
-    private var accessibilityText: String {
+    private var accessibilityText: Text {
         if let caption {
-            return "\(title): \(value), \(caption)"
+            return Text("\(Text(title)): \(value), \(Text(caption))")
         }
-        return "\(title): \(value)"
+        return Text("\(Text(title)): \(value)")
     }
 }

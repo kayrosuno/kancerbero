@@ -133,7 +133,7 @@ final class DiskModel {
             guard let originalInventory,
                   let steps = operationPolicy?.steps(for: action, target: target),
                   Self.sameDevices(steps, before: originalInventory, after: fresh.0) else {
-                throw KBDiskOperationError(message: "The target changed, is protected, or no longer supports this action.")
+                throw KBDiskOperationError(message: String(localized: "The target changed, is protected, or no longer supports this action.", comment: "Disk operation error"))
             }
             // A Filesystems row disappears after unmount. Preserve the local
             // inventory identity so eject can continue after that refresh.
@@ -157,16 +157,16 @@ final class DiskModel {
                 guard let valid = operationPolicy?.steps(for: validationAction, target: executionTarget),
                       valid.contains(step),
                       Self.sameDevices(Array(steps[index...]), before: fresh.0, after: latest.0) else {
-                    throw KBDiskOperationError(message: "The device state or its protections changed during the operation.")
+                    throw KBDiskOperationError(message: String(localized: "The device state or its protections changed during the operation.", comment: "Disk operation error"))
                 }
                 updateOperationDialog(id: dialogID,
-                    phase: .running(progress: "\(step.action.rawValue) · \(step.device)…"))
+                    phase: .running(progress: step.action.progressText(step.device)))
                 try await operationService.execute(step)
             }
         } catch {
             var message = error.localizedDescription
             if action == .mount, item(for: target)?.isLocked == true {
-                message += " This volume can only be unlocked in Disk Utility."
+                message += " " + String(localized: "This volume can only be unlocked in Disk Utility.", comment: "Disk operation error")
             }
             failure = message
         }
@@ -282,7 +282,7 @@ final class DiskModel {
         guard let request = unlockRequest, !isUnlocking else { return }
         let data = Data(passphrase.utf8)
         guard VolumeUnlockPolicy.isValidPassphrase(data) else {
-            unlockError = "Enter the volume password."
+            unlockError = String(localized: "Enter the volume password.", comment: "Volume unlock error")
             return
         }
         // Resolve the live item so the device identity is revalidated before
@@ -290,7 +290,7 @@ final class DiskModel {
         guard let item = inventory?.allItems.first(where: {
             $0.deviceIdentifier == request.deviceIdentifier
         }) else {
-            unlockError = "The volume is no longer available."
+            unlockError = String(localized: "The volume is no longer available.", comment: "Volume unlock error")
             return
         }
         await attemptUnlock(item, passphrase: data, remember: remember,
@@ -756,5 +756,18 @@ final class DiskModel {
         guard let index = arguments.firstIndex(of: name),
               index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
+    }
+}
+
+private extension KBDiskAction {
+    func progressText(_ device: String) -> String {
+        switch self {
+        case .mount:
+            return String(localized: "Mounting \(device)…", comment: "Disk operation progress")
+        case .unmount:
+            return String(localized: "Unmounting \(device)…", comment: "Disk operation progress")
+        case .eject:
+            return String(localized: "Ejecting \(device)…", comment: "Disk operation progress")
+        }
     }
 }

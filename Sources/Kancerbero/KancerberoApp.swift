@@ -162,7 +162,9 @@ struct KancerberoApp: App {
                     }
                 }
                 .keyboardShortcut("r")
-                Button(model.isPaused ? "Resume" : "Pause") {
+                Button(model.isPaused
+                       ? LocalizedStringKey("Resume")
+                       : LocalizedStringKey("Pause")) {
                     model.isPaused.toggle()
                 }
                 .keyboardShortcut(.space, modifiers: [])

@@ -6,7 +6,7 @@ struct CapacityBar: View {
     var height: CGFloat = 6
     /// Optional hairline around the track for very light tints.
     var outline: Color? = nil
-    var accessibilityLabel = "Capacity used"
+    var accessibilityLabel: LocalizedStringKey = "Capacity used"
 
     var body: some View {
         GeometryReader { proxy in

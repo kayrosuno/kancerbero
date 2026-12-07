@@ -7,6 +7,12 @@ CURRENT_PROJECT_VERSION = $(KANCERBERO_BUILD_VERSION)
 GENERATE_INFOPLIST_FILE = NO
 INFOPLIST_FILE = Resources/App/Info.plist
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+// Localization: extract SwiftUI/Foundation strings into Localizable.xcstrings.
+SWIFT_EMIT_LOC_STRINGS = YES
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+// Keys are looked up by their English text; generated symbols would collide
+// for case-only variants ("Live"/"live", "Yes"/"yes").
+STRING_CATALOG_GENERATE_SYMBOLS = NO
 ENABLE_APP_SANDBOX = NO
 // Release only: Debug signs automatically with Apple Development and does not
 // use a provisioning profile specifier.

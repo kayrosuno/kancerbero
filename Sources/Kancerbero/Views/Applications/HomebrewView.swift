@@ -90,9 +90,9 @@ struct HomebrewView: View {
 
     private var refreshHelp: String {
         if let brewPath = model.brewPath {
-            return "Refresh Homebrew packages with \(brewPath)"
+            return String(localized: "Refresh Homebrew packages with \(brewPath)", comment: "Homebrew refresh help")
         }
-        return "Refresh Homebrew packages"
+        return String(localized: "Refresh Homebrew packages", comment: "Homebrew refresh help")
     }
 
     private var splitContent: some View {
@@ -111,7 +111,7 @@ struct HomebrewView: View {
 
             HStack(spacing: 0) {
                 HomebrewGroupTable(
-                    title: "Casks",
+                    title: String(localized: "Casks", comment: "Homebrew group"),
                     systemImage: "shippingbox.fill",
                     tint: caskTint,
                     packages: model.visibleCasks,
@@ -139,7 +139,7 @@ struct HomebrewView: View {
                 )
 
                 HomebrewGroupTable(
-                    title: "Formulae",
+                    title: String(localized: "Formulae", comment: "Homebrew group"),
                     systemImage: "terminal.fill",
                     tint: formulaTint,
                     packages: model.visibleFormulae,

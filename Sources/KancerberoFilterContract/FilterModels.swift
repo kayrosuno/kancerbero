@@ -39,17 +39,17 @@ public enum FilterPolicy: String, Codable, Sendable, CaseIterable, Identifiable 
 
     public var title: String {
         switch self {
-        case .ask: return "Ask"
-        case .allow: return "Allow"
-        case .deny: return "Deny"
+        case .ask: return String(localized: "Ask", comment: "Network filter policy")
+        case .allow: return String(localized: "Allow", comment: "Network filter policy")
+        case .deny: return String(localized: "Deny", comment: "Network filter policy")
         }
     }
 
     public var detail: String {
         switch self {
-        case .ask: return "Ask before each new connection"
-        case .allow: return "Always allow this process"
-        case .deny: return "Always block this process"
+        case .ask: return String(localized: "Ask before each new connection", comment: "Network filter policy detail")
+        case .allow: return String(localized: "Always allow this process", comment: "Network filter policy detail")
+        case .deny: return String(localized: "Always block this process", comment: "Network filter policy detail")
         }
     }
 }

@@ -76,7 +76,7 @@ struct SidebarView: View {
                             .foregroundStyle(.white)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("kancerbero")
+                        Text(verbatim: "kancerbero")
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
                         Text("System Monitor")
                             .font(.caption2)
@@ -170,15 +170,21 @@ struct SidebarView: View {
     }
 
     private var daemonStatusText: String {
-        guard model.usingDaemon else { return "Local mode" }
-        return model.daemonIsRoot ? "Daemon connected (root)" : "Daemon connected (user)"
+        guard model.usingDaemon else {
+            return String(localized: "Local mode", comment: "Sidebar footer")
+        }
+        return model.daemonIsRoot
+            ? String(localized: "Daemon connected (root)", comment: "Sidebar footer")
+            : String(localized: "Daemon connected (user)", comment: "Sidebar footer")
     }
 
     private var daemonAccessibilityLabel: String {
-        guard model.usingDaemon else { return "System status: local mode" }
+        guard model.usingDaemon else {
+            return String(localized: "System status: local mode", comment: "Sidebar accessibility label")
+        }
         return model.daemonIsRoot
-            ? "System status: daemon connected as root"
-            : "System status: daemon connected without root"
+            ? String(localized: "System status: daemon connected as root", comment: "Sidebar accessibility label")
+            : String(localized: "System status: daemon connected without root", comment: "Sidebar accessibility label")
     }
 
     private var statusTint: Color {
@@ -201,7 +207,7 @@ private struct SidebarSettingsButton: View {
                 Image(systemName: "gearshape")
                     .font(.system(size: 11, weight: .semibold))
                     .frame(width: 22, height: 22)
-                Text("Settings")
+                Text(verbatim: "Settings")
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
             }
@@ -218,8 +224,8 @@ private struct SidebarSettingsButton: View {
         .onHover { value in
             withAnimation(.easeOut(duration: 0.12)) { hovering = value }
         }
-        .help("Open Settings")
-        .accessibilityLabel("Settings")
+        .help(Text(verbatim: "Open Settings"))
+        .accessibilityLabel(Text(verbatim: "Settings"))
         .accessibilityHint("Opens the Kancerbero settings window")
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)

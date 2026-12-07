@@ -21,13 +21,13 @@ final class DNSProxyController {
 
         var title: String {
             switch self {
-            case .unsupported: return "Unsupported"
-            case .notInstalled: return "Not running"
-            case .requiresApproval: return "Approval required"
-            case .activating: return "Activating…"
-            case .disabled: return "Off"
-            case .enabled: return "Capturing"
-            case .failed: return "Failed"
+            case .unsupported: return String(localized: "Unsupported", comment: "DNS proxy state")
+            case .notInstalled: return String(localized: "Not running", comment: "DNS proxy state")
+            case .requiresApproval: return String(localized: "Approval required", comment: "DNS proxy state")
+            case .activating: return String(localized: "Activating…", comment: "DNS proxy state")
+            case .disabled: return String(localized: "Off", comment: "DNS proxy state")
+            case .enabled: return String(localized: "Capturing", comment: "DNS proxy state")
+            case .failed: return String(localized: "Failed", comment: "DNS proxy state")
             }
         }
 
@@ -114,7 +114,7 @@ final class DNSProxyController {
             lastError = nil
             applyState()
         } catch {
-            fail(error, context: "Could not read DNS capture settings")
+            fail(error, context: String(localized: "Could not read DNS capture settings", comment: "DNS capture error"))
         }
     }
 
@@ -139,7 +139,7 @@ final class DNSProxyController {
                 providerProtocol.providerConfiguration = ["version": 1]
             }
             manager.providerProtocol = providerProtocol
-            manager.localizedDescription = "Kancerbero DNS Capture"
+            manager.localizedDescription = String(localized: "Kancerbero DNS Capture", comment: "DNS proxy description")
             manager.isEnabled = true
             try await withNetworkExtensionTimeout { completion in
                 manager.saveToPreferences(completionHandler: completion)
@@ -151,7 +151,7 @@ final class DNSProxyController {
             applyState()
             return true
         } catch {
-            fail(error, context: "Could not enable DNS capture")
+            fail(error, context: String(localized: "Could not enable DNS capture", comment: "DNS capture error"))
             return false
         }
     }
@@ -175,7 +175,7 @@ final class DNSProxyController {
             applyState()
             return true
         } catch {
-            fail(error, context: "Could not disable DNS capture")
+            fail(error, context: String(localized: "Could not disable DNS capture", comment: "DNS capture error"))
             return false
         }
     }
@@ -201,7 +201,7 @@ final class DNSProxyController {
             managerError = nil
             applyState()
         } catch {
-            fail(error, context: "Could not remove DNS capture settings")
+            fail(error, context: String(localized: "Could not remove DNS capture settings", comment: "DNS capture error"))
         }
     }
 

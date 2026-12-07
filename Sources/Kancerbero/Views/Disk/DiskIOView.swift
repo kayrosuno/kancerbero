@@ -119,7 +119,7 @@ struct DiskIOView: View {
         }
     }
 
-    private func legend(_ label: String, value: String, color: Color) -> some View {
+    private func legend(_ label: LocalizedStringKey, value: String, color: Color) -> some View {
         HStack(spacing: 5) {
             Circle()
                 .fill(color)
@@ -169,7 +169,9 @@ struct DiskIOView: View {
             Spacer(minLength: 4)
             LiveDot(isLive: model.isLive)
                 .accessibilityHidden(true)
-            Text(model.isLive ? "live" : "paused")
+            Text(model.isLive
+                 ? LocalizedStringKey("live")
+                 : LocalizedStringKey("paused"))
                 .font(.system(size: 8, weight: .medium))
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
@@ -177,7 +179,9 @@ struct DiskIOView: View {
         .frame(height: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Disk statistics")
-        .accessibilityValue(model.isLive ? "Live" : "Paused")
+        .accessibilityValue(model.isLive
+                            ? LocalizedStringKey("Live")
+                            : LocalizedStringKey("Paused"))
     }
 
     private var heroRows: some View {
@@ -195,7 +199,7 @@ struct DiskIOView: View {
         }
     }
 
-    private func throughputRow(title: String,
+    private func throughputRow(title: LocalizedStringKey,
                                systemImage: String,
                                bytesPerSecond: Double,
                                opsPerSecond: Double,
@@ -233,7 +237,7 @@ struct DiskIOView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(rate), \(ops) operations per second")
-        .help("\(title): \(rate) · \(ops) ops/s")
+        .help(Text("\(Text(title)): \(rate) · \(ops) ops/s"))
     }
 
     private var totalsFooter: some View {
@@ -241,12 +245,12 @@ struct DiskIOView: View {
             HStack(spacing: 10) {
                 totalMetric("Reads in",
                             value: KBFormat.compactTotal(model.diskReadOperationsTotal),
-                            exact: "\(KBFormat.count(model.diskReadOperationsTotal)) operations",
+                            exact: String(localized: "\(KBFormat.count(model.diskReadOperationsTotal)) operations", comment: "Disk operations"),
                             icon: "arrow.up.to.line",
                             tint: readTint)
                 totalMetric("Writes out",
                             value: KBFormat.compactTotal(model.diskWriteOperationsTotal),
-                            exact: "\(KBFormat.count(model.diskWriteOperationsTotal)) operations",
+                            exact: String(localized: "\(KBFormat.count(model.diskWriteOperationsTotal)) operations", comment: "Disk operations"),
                             icon: "arrow.down.to.line",
                             tint: writeTint)
             }
@@ -269,7 +273,7 @@ struct DiskIOView: View {
         }
     }
 
-    private func totalMetric(_ label: String, value: String, exact: String,
+    private func totalMetric(_ label: LocalizedStringKey, value: String, exact: String,
                              icon: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 3) {

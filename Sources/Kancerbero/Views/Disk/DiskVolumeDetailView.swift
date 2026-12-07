@@ -152,7 +152,7 @@ struct DiskVolumeDetailView: View {
         }
     }
 
-    private var capacityTitle: String {
+    private var capacityTitle: LocalizedStringKey {
         switch item.kind {
         case .physicalDisk: return "Disk capacity"
         case .partition: return "Partition capacity"
@@ -188,24 +188,24 @@ struct DiskVolumeDetailView: View {
         case .apfsContainer:
             let volumes = containerVolumes
             if volumes.isEmpty {
-                notes.append("No volumes in this container.")
+                notes.append(String(localized: "No volumes in this container.", comment: "Disk volume detail note"))
             } else {
-                notes.append("Shared with \(volumes.count) volume\(volumes.count == 1 ? "" : "s")")
+                notes.append(String(localized: "Shared with \(volumes.count) volumes", comment: "Disk volume detail note"))
             }
         case .apfsVolume, .snapshot:
             if let container = inventory?.apfsContainer(enclosing: item) {
                 let others = siblingVolumes(of: container)
                 if others.isEmpty {
-                    notes.append("Shared with \(container.deviceIdentifier)")
+                    notes.append(String(localized: "Shared with \(container.deviceIdentifier)", comment: "Disk volume detail note"))
                 } else {
-                    notes.append("Shared with \(container.deviceIdentifier) and \(others.count) other volume\(others.count == 1 ? "" : "s")")
+                    notes.append(String(localized: "Shared with \(container.deviceIdentifier) and \(others.count) other volumes", comment: "Disk volume detail note"))
                 }
             }
         case .physicalDisk, .partition:
             break
         }
         if usage.isPartial && !containerSpaceUnknown {
-            notes.append("Usage is partial: some volumes are not mounted.")
+            notes.append(String(localized: "Usage is partial: some volumes are not mounted.", comment: "Disk volume detail note"))
         }
         return notes
     }

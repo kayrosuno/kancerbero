@@ -191,7 +191,8 @@ struct EnergyView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(topEnergyProcess?.process.path ?? "Energy history")
+                .help(topEnergyProcess?.process.path
+                      ?? String(localized: "Energy history", comment: "Energy help"))
 
             if model.energyUsageHistory.count > 1 {
                 ChartWithTimeAxis(span: model.interval * 60) {
@@ -256,7 +257,8 @@ struct EnergyView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(topWakeupProcess?.process.path ?? "Idle wake-ups")
+                .help(topWakeupProcess?.process.path
+                      ?? String(localized: "Idle wake-ups", comment: "Energy help"))
 
             if model.wakeupHistory.count > 1 {
                 ChartWithTimeAxis(span: model.interval * 60) {
@@ -276,7 +278,7 @@ struct EnergyView: View {
         .cardHighlight(wakeupTint)
     }
 
-    private func metric(_ label: String, _ value: String) -> some View {
+    private func metric(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
                 .font(.system(size: 9))
@@ -368,19 +370,23 @@ struct EnergyView: View {
     }
 
     private func powerLabel(_ power: KBPowerStats) -> String {
-        if power.isCharging { return "Charging" }
-        if power.isCharged { return "Charged" }
-        return power.isPluggedIn ? "AC power" : "On battery"
+        if power.isCharging { return String(localized: "Charging", comment: "Power state") }
+        if power.isCharged { return String(localized: "Charged", comment: "Power state") }
+        return power.isPluggedIn
+            ? String(localized: "AC power", comment: "Power state")
+            : String(localized: "On battery", comment: "Power state")
     }
 
     private func timeRemainingText(_ power: KBPowerStats) -> String {
-        if power.isCharged { return "Fully charged" }
+        if power.isCharged { return String(localized: "Fully charged", comment: "Power estimate") }
         if power.isCharging {
-            guard let minutes = power.timeRemainingMinutes else { return "Calculating…" }
-            return "Full in \(minutes / 60)h \(minutes % 60)m"
+            guard let minutes = power.timeRemainingMinutes else {
+                return String(localized: "Calculating…", comment: "Power estimate")
+            }
+            return String(localized: "Full in \(minutes / 60)h \(minutes % 60)m", comment: "Power estimate")
         }
         guard let minutes = power.timeRemainingMinutes else { return "—" }
-        return "\(minutes / 60)h \(minutes % 60)m left"
+        return String(localized: "\(minutes / 60)h \(minutes % 60)m left", comment: "Power estimate")
     }
 
     /// How long the Mac has been on its current power source
@@ -396,13 +402,18 @@ struct EnergyView: View {
             start = entry.0
         }
         let total = Int(max(0, start))
-        return (current.1 ? "Time on AC" : "Time on Battery",
+        return (current.1
+                    ? String(localized: "Time on AC", comment: "Power source duration")
+                    : String(localized: "Time on Battery", comment: "Power source duration"),
                 "\(total / 3600)h \((total % 3600) / 60)m")
     }
 
     private func timeOnPowerLine(_ power: KBPowerStats) -> some View {
         let info = timeOnPower
-        let label = info?.label ?? (power.isPluggedIn ? "Time on AC" : "Time on Battery")
+        let label = info?.label
+            ?? (power.isPluggedIn
+                ? String(localized: "Time on AC", comment: "Power source duration")
+                : String(localized: "Time on Battery", comment: "Power source duration"))
         let value = info?.value ?? "—"
         return HStack(spacing: 4) {
             Text(label)
@@ -444,7 +455,9 @@ struct EnergyView: View {
                     Text(power.chargePercent.map { "\($0)%" } ?? "—")
                         .font(.system(size: 34, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                    Text(power.isPluggedIn ? "Plugged in" : "On battery")
+                    Text(power.isPluggedIn
+                         ? LocalizedStringKey("Plugged in")
+                         : LocalizedStringKey("On battery"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }

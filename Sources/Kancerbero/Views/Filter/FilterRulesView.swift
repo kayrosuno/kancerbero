@@ -73,8 +73,7 @@ struct FilterRulesView: View {
             }
             Button("Cancel", role: .cancel) { rulePendingDeletion = nil }
         } message: { rule in
-            Text("\(rule.displayName) stops being watched and its Always "
-                 + "allow/deny decisions are removed.")
+            Text("\(rule.displayName) stops being watched and its Always allow/deny decisions are removed.")
         }
     }
 
@@ -176,8 +175,7 @@ struct FilterRulesView: View {
                 .help("Delete the selected rule and its remembered decisions")
             }
             if filter.rules.isEmpty {
-                emptyState("No rules yet. Watch a process from Processes "
-                           + "(shield button or context menu).")
+                emptyState("No rules yet. Watch a process from Processes (shield button or context menu).")
             } else {
                 rulesTable
             }
@@ -288,8 +286,7 @@ struct FilterRulesView: View {
         VStack(alignment: .leading, spacing: 6) {
             sectionHeader("Remembered decisions", detail: "\(filter.remembered.count)")
             if filter.remembered.isEmpty {
-                emptyState("No remembered decisions. Approve a flow with "
-                           + "“Always allow/deny” to add one.")
+                emptyState("No remembered decisions. Approve a flow with “Always allow/deny” to add one.")
             } else {
                 rememberedTable
             }
@@ -342,7 +339,7 @@ struct FilterRulesView: View {
         return name.isEmpty ? item.executablePath : name
     }
 
-    private func sectionHeader(_ title: String, detail: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringKey, detail: String) -> some View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
@@ -353,7 +350,7 @@ struct FilterRulesView: View {
         }
     }
 
-    private func emptyState(_ message: String) -> some View {
+    private func emptyState(_ message: LocalizedStringKey) -> some View {
         Text(message)
             .font(.system(size: 11))
             .foregroundStyle(.secondary)

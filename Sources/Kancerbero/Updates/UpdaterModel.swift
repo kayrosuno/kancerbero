@@ -9,7 +9,7 @@ import Observation
 @Observable
 final class UpdaterModel {
     private(set) var canCheckForUpdates = false
-    private(set) var statusText = "Updates are delivered by the Mac App Store."
+    private(set) var statusText = String(localized: "Updates are delivered by the Mac App Store.", comment: "Updater status")
     private(set) var lastError: String?
     private(set) var updateAvailable: String?
     private(set) var automaticallyChecksForUpdates = false
@@ -89,7 +89,7 @@ final class UpdaterModel {
 
     func checkForUpdates() {
         guard isEnabled, canCheckForUpdates else { return }
-        statusText = "Checking for updates…"
+        statusText = String(localized: "Checking for updates…", comment: "Updater status")
         lastError = nil
         controller.updater.checkForUpdates()
     }
@@ -113,19 +113,19 @@ final class UpdaterModel {
 
     func noteUpdateFound(_ version: String) {
         updateAvailable = version
-        statusText = "Update available: \(version)"
+        statusText = String(localized: "Update available: \(version)", comment: "Updater status")
         lastError = nil
     }
 
     func noteUpToDate() {
         updateAvailable = nil
-        statusText = "You're up to date."
+        statusText = String(localized: "You're up to date.", comment: "Updater status")
         lastError = nil
     }
 
     func noteFailure(_ error: Error?) {
         lastError = error?.localizedDescription
-        statusText = error == nil ? "Unable to check for updates." : "Unable to check for updates."
+        statusText = String(localized: "Unable to check for updates.", comment: "Updater status")
     }
 
     private static var isDebugBuild: Bool {

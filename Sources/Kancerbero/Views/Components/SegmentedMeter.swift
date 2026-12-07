@@ -19,7 +19,7 @@ struct MeterSegment: Identifiable {
 struct SegmentedMeter: View {
     let segments: [MeterSegment]
     var height: CGFloat = 8
-    var accessibilityLabel = "Usage"
+    var accessibilityLabel: LocalizedStringKey = "Usage"
 
     private var total: Double {
         segments.reduce(0) { $0 + $1.value }
@@ -55,14 +55,12 @@ struct SegmentedMeter: View {
     }
 }
 
-struct MeterLegendItem: Identifiable {
-    let id: String
-    let label: String
+struct MeterLegendItem {
+    let label: LocalizedStringKey
     let value: String
     let color: Color
 
-    init(_ label: String, value: String, color: Color) {
-        self.id = label
+    init(_ label: LocalizedStringKey, value: String, color: Color) {
         self.label = label
         self.value = value
         self.color = color
@@ -82,7 +80,7 @@ struct MeterLegend: View {
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 5) {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(item.color)

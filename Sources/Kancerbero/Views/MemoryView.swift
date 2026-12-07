@@ -301,7 +301,7 @@ struct MemoryView: View {
         .cardHighlight(memoryTint)
     }
 
-    private func metric(_ label: String, _ value: String) -> some View {
+    private func metric(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
                 .font(.system(size: 9))

@@ -229,41 +229,38 @@ final class HomebrewModel {
         switch error {
         case HomebrewError.notInstalled:
             return HomebrewFailure(
-                title: "Homebrew not found",
-                message: "Install Homebrew or check that brew is available at "
-                    + "/opt/homebrew/bin/brew or /usr/local/bin/brew.",
+                title: String(localized: "Homebrew not found", comment: "Homebrew failure"),
+                message: String(localized: "Install Homebrew or check that brew is available at /opt/homebrew/bin/brew or /usr/local/bin/brew.", comment: "Homebrew failure"),
                 detail: nil,
                 isBrewMissing: true
             )
         case let HomebrewError.timedOut(seconds):
             return HomebrewFailure(
-                title: "Homebrew timed out",
-                message: "brew info did not finish within \(seconds) seconds.",
+                title: String(localized: "Homebrew timed out", comment: "Homebrew failure"),
+                message: String(localized: "brew info did not finish within \(seconds) seconds.", comment: "Homebrew failure"),
                 detail: nil
             )
         case HomebrewError.unsupportedJSON:
             return HomebrewFailure(
-                title: "Homebrew is too old",
-                message: "This Homebrew version does not support JSON output. "
-                    + "Run brew update in Terminal, then refresh.",
+                title: String(localized: "Homebrew is too old", comment: "Homebrew failure"),
+                message: String(localized: "This Homebrew version does not support JSON output. Run brew update in Terminal, then refresh.", comment: "Homebrew failure"),
                 detail: nil
             )
         case let HomebrewError.commandFailed(status, stderr):
             return HomebrewFailure(
-                title: "Could not read Homebrew packages",
-                message: "brew exited with status \(status).",
+                title: String(localized: "Could not read Homebrew packages", comment: "Homebrew failure"),
+                message: String(localized: "brew exited with status \(status).", comment: "Homebrew failure"),
                 detail: Self.truncated(stderr)
             )
         case let HomebrewError.malformedJSON(message):
             return HomebrewFailure(
-                title: "Unreadable Homebrew data",
-                message: "Homebrew returned data Kancerbero could not read. "
-                    + "Update Homebrew and try again.",
+                title: String(localized: "Unreadable Homebrew data", comment: "Homebrew failure"),
+                message: String(localized: "Homebrew returned data Kancerbero could not read. Update Homebrew and try again.", comment: "Homebrew failure"),
                 detail: Self.truncated(message)
             )
         default:
             return HomebrewFailure(
-                title: "Could not read Homebrew packages",
+                title: String(localized: "Could not read Homebrew packages", comment: "Homebrew failure"),
                 message: error.localizedDescription,
                 detail: nil
             )

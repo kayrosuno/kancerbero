@@ -21,20 +21,18 @@ struct TrashFailureReport: Identifiable {
     }
 
     var title: String {
-        failures.count == 1
-            ? "1 item could not be removed"
-            : "\(failures.count) items could not be removed"
+        String(localized: "\(failures.count) items could not be removed", comment: "Trash failure title")
     }
 
     var summary: String {
-        "\(movedCount) moved to the Trash · \(failures.count) failed"
+        String(localized: "\(movedCount) moved to the Trash · \(failures.count) failed", comment: "Trash report summary")
     }
 
     /// Full copyable report: header, summary, every failure in result order and
     /// the Full Disk Access guidance when applicable.
     var text: String {
         var lines: [String] = [
-            "Kancerbero · Removal report",
+            String(localized: "Kancerbero · Removal report", comment: "Trash report header"),
             createdAt.formatted(date: .abbreviated, time: .standard),
             summary,
             ""
@@ -42,9 +40,9 @@ struct TrashFailureReport: Identifiable {
         for (index, failure) in failures.enumerated() {
             lines.append("\(index + 1). \(failure.path)")
             let message = (failure.message?.isEmpty == false ? failure.message : nil)
-                ?? "Unknown error"
-            lines.append("   Error: \(message)")
-            lines.append("   Code: \(failure.code ?? "—")")
+                ?? String(localized: "Unknown error", comment: "Trash report error")
+            lines.append(String(localized: "   Error: \(message)", comment: "Trash report line"))
+            lines.append(String(localized: "   Code: \(failure.code ?? "—")", comment: "Trash report line"))
             lines.append("")
         }
         if let fullDiskAccessGuidance {

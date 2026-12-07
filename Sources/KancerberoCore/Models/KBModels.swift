@@ -97,14 +97,14 @@ public enum KBInterfaceKind: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .wifi: return "Wi-Fi"
-        case .wired: return "Ethernet"
-        case .cellular: return "Cellular"
-        case .loopback: return "Loopback"
-        case .tunnel: return "Tunnel"
-        case .bridge: return "Bridge"
-        case .virtual: return "Virtual"
-        case .other: return "Other"
+        case .wifi: return String(localized: "Wi-Fi", comment: "Interface kind")
+        case .wired: return String(localized: "Ethernet", comment: "Interface kind")
+        case .cellular: return String(localized: "Cellular", comment: "Interface kind")
+        case .loopback: return String(localized: "Loopback", comment: "Interface kind")
+        case .tunnel: return String(localized: "Tunnel", comment: "Interface kind")
+        case .bridge: return String(localized: "Bridge", comment: "Interface kind")
+        case .virtual: return String(localized: "Virtual", comment: "Interface kind")
+        case .other: return String(localized: "Other", comment: "Interface kind")
         }
     }
 }

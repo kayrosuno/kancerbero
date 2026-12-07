@@ -18,15 +18,15 @@ enum DockIconStyle: String, CaseIterable, Identifiable, Equatable {
 
     var title: String {
         switch self {
-        case .applicationIcon: return "Show Application Icon"
-        case .cpuUsage: return "Show CPU Usage"
-        case .cpuHistory: return "Show CPU History"
-        case .networkUsage: return "Show Network Usage"
-        case .diskActivity: return "Show Disk Activity"
-        case .memoryUsage: return "Show Memory Usage"
-        case .memoryPressure: return "Show Memory Pressure"
-        case .gpuUsage: return "Show GPU Usage"
-        case .energyUsage: return "Show Energy Usage"
+        case .applicationIcon: return String(localized: "Show Application Icon", comment: "Dock icon style")
+        case .cpuUsage: return String(localized: "Show CPU Usage", comment: "Dock icon style")
+        case .cpuHistory: return String(localized: "Show CPU History", comment: "Dock icon style")
+        case .networkUsage: return String(localized: "Show Network Usage", comment: "Dock icon style")
+        case .diskActivity: return String(localized: "Show Disk Activity", comment: "Dock icon style")
+        case .memoryUsage: return String(localized: "Show Memory Usage", comment: "Dock icon style")
+        case .memoryPressure: return String(localized: "Show Memory Pressure", comment: "Dock icon style")
+        case .gpuUsage: return String(localized: "Show GPU Usage", comment: "Dock icon style")
+        case .energyUsage: return String(localized: "Show Energy Usage", comment: "Dock icon style")
         }
     }
 

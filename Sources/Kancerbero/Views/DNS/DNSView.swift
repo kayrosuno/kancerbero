@@ -123,12 +123,11 @@ struct DNSView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("DoH and DoT traffic is not captured")
-        .hoverHelpPopover(doHExplanation)
+        .hoverHelpPopover(verbatim: doHExplanation)
     }
 
     private var doHExplanation: String {
-        "DoH and DoT wrap DNS queries in encrypted HTTPS/TLS connections (ports 443 and 853), "
-            + "so they never pass through the system DNS proxy and cannot be observed."
+        String(localized: "DoH and DoT wrap DNS queries in encrypted HTTPS/TLS connections (ports 443 and 853), so they never pass through the system DNS proxy and cannot be observed.", comment: "DNS DoH explanation")
     }
 
     // MARK: - Summary
@@ -160,7 +159,7 @@ struct DNSView: View {
         }
     }
 
-    private func summaryMetric(_ label: String, _ value: String,
+    private func summaryMetric(_ label: LocalizedStringKey, _ value: String,
                                tint: Color? = nil) -> some View {
         HStack(spacing: 4) {
             Text(label)
@@ -237,7 +236,8 @@ struct DNSView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .help(record.resolver?.display ?? "No resolver recorded")
+                    .help(record.resolver?.display
+                          ?? String(localized: "No resolver recorded", comment: "DNS resolver"))
             }
             .width(min: 90, ideal: 130, max: 180)
         }
@@ -286,34 +286,34 @@ struct DNSView: View {
 
     private var shortStateLabel: String {
         switch filter.dns.state {
-        case .unsupported: return "Unavailable"
-        case .notInstalled: return "Waiting"
-        case .requiresApproval: return "Approve"
-        case .activating: return "Activating"
-        case .disabled: return "Off"
-        case .enabled: return "Capturing"
-        case .failed: return "Error"
+        case .unsupported: return String(localized: "Unavailable", comment: "DNS state")
+        case .notInstalled: return String(localized: "Waiting", comment: "DNS state")
+        case .requiresApproval: return String(localized: "Approve", comment: "DNS state")
+        case .activating: return String(localized: "Activating", comment: "DNS state")
+        case .disabled: return String(localized: "Off", comment: "DNS state")
+        case .enabled: return String(localized: "Capturing", comment: "DNS state")
+        case .failed: return String(localized: "Error", comment: "DNS state")
         }
     }
 
     private var note: String {
         switch filter.dns.state {
         case .unsupported:
-            return "DNS capture needs the network extension entitlement."
+            return String(localized: "DNS capture needs the network extension entitlement.", comment: "DNS note")
         case .disabled:
-            return "DNS capture is off. Queries are kept in memory only; DNS over HTTPS is not visible."
+            return String(localized: "DNS capture is off. Queries are kept in memory only; DNS over HTTPS is not visible.", comment: "DNS note")
         case .requiresApproval:
-            return "Approve the extension in Login Items & Extensions."
+            return String(localized: "Approve the extension in Login Items & Extensions.", comment: "DNS note")
         case .activating:
-            return "Activating the network extension…"
+            return String(localized: "Activating the network extension…", comment: "DNS note")
         case .notInstalled:
             return filter.extensionNeedsUpdate
-                ? "The running extension is an older build."
-                : "Waiting for the extension."
+                ? String(localized: "The running extension is an older build.", comment: "DNS note")
+                : String(localized: "Waiting for the extension.", comment: "DNS note")
         case .failed(let message):
             return message
         case .enabled:
-            return "Capturing DNS queries. Session only; DNS over HTTPS is not visible."
+            return String(localized: "Capturing DNS queries. Session only; DNS over HTTPS is not visible.", comment: "DNS note")
         }
     }
 
@@ -346,23 +346,23 @@ struct DNSView: View {
         case .unsupported:
             placeholderContent(
                 icon: "network.slash",
-                title: "DNS capture unavailable",
-                message: "This build does not carry the DNS proxy entitlement for the system extension. Sign with Config/Signing.local.xcconfig (Developer ID + provisioning profiles); see docs/verification.md."
+                title: String(localized: "DNS capture unavailable", comment: "DNS placeholder"),
+                message: String(localized: "This build does not carry the DNS proxy entitlement for the system extension. Sign with Config/Signing.local.xcconfig (Developer ID + provisioning profiles); see docs/verification.md.", comment: "DNS placeholder")
             )
         case .disabled:
             placeholderContent(
                 icon: "globe",
-                title: "DNS capture is off",
-                message: "Enable DNS capture to observe the queries and responses the system extension relays. It runs independently of the content filter.",
-                actionTitle: "Enable DNS Capture",
+                title: String(localized: "DNS capture is off", comment: "DNS placeholder"),
+                message: String(localized: "Enable DNS capture to observe the queries and responses the system extension relays. It runs independently of the content filter.", comment: "DNS placeholder"),
+                actionTitle: String(localized: "Enable DNS Capture", comment: "DNS action"),
                 action: { Task { await filter.enableDNSCapture() } }
             )
         case .requiresApproval:
             placeholderContent(
                 icon: "hand.raised",
-                title: "Approval required",
-                message: "Approve the Kancerbero network extension in System Settings → General → Login Items & Extensions, then try again.",
-                actionTitle: "How to approve",
+                title: String(localized: "Approval required", comment: "DNS placeholder"),
+                message: String(localized: "Approve the Kancerbero network extension in System Settings → General → Login Items & Extensions, then try again.", comment: "DNS placeholder"),
+                actionTitle: String(localized: "How to approve", comment: "DNS action"),
                 action: { showGuide = true }
             )
         case .activating:
@@ -377,12 +377,14 @@ struct DNSView: View {
             placeholderContent(
                 icon: filter.extensionNeedsUpdate ? "exclamationmark.triangle" : "globe",
                 title: filter.extensionNeedsUpdate
-                    ? "The running extension is an older build"
-                    : "Waiting for the extension",
+                    ? String(localized: "The running extension is an older build", comment: "DNS placeholder")
+                    : String(localized: "Waiting for the extension", comment: "DNS placeholder"),
                 message: filter.extensionNeedsUpdate
-                    ? "The DNS provider is missing from the running system extension. Update or reactivate it."
-                    : "The DNS proxy is enabled but the extension has not started yet.",
-                actionTitle: filter.extensionNeedsUpdate ? "Update Extension" : "Enable DNS Capture",
+                    ? String(localized: "The DNS provider is missing from the running system extension. Update or reactivate it.", comment: "DNS placeholder")
+                    : String(localized: "The DNS proxy is enabled but the extension has not started yet.", comment: "DNS placeholder"),
+                actionTitle: filter.extensionNeedsUpdate
+                    ? String(localized: "Update Extension", comment: "DNS action")
+                    : String(localized: "Enable DNS Capture", comment: "DNS action"),
                 action: {
                     if filter.extensionNeedsUpdate {
                         filter.updateExtension()
@@ -394,16 +396,16 @@ struct DNSView: View {
         case .failed(let message):
             placeholderContent(
                 icon: "exclamationmark.triangle",
-                title: "DNS capture failed",
+                title: String(localized: "DNS capture failed", comment: "DNS placeholder"),
                 message: message,
-                actionTitle: "Retry",
+                actionTitle: String(localized: "Retry", comment: "DNS action"),
                 action: { Task { await filter.retryDNSConnection() } }
             )
         case .enabled:
             placeholderContent(
                 icon: "globe",
-                title: "Waiting for DNS traffic",
-                message: "Capture is on. Run a lookup or open a website and queries will appear here. DNS over HTTPS and DNS over TLS are not visible."
+                title: String(localized: "Waiting for DNS traffic", comment: "DNS placeholder"),
+                message: String(localized: "Capture is on. Run a lookup or open a website and queries will appear here. DNS over HTTPS and DNS over TLS are not visible.", comment: "DNS placeholder")
             )
         }
     }
@@ -440,19 +442,22 @@ struct DNSView: View {
         case .unsupported, .activating, .requiresApproval:
             return nil
         case .disabled, .notInstalled:
-            return "Enable"
+            return String(localized: "Enable", comment: "DNS action")
         case .enabled:
-            return "Turn Off"
+            return String(localized: "Turn Off", comment: "DNS action")
         case .failed:
-            return "Retry"
+            return String(localized: "Retry", comment: "DNS action")
         }
     }
 
     private var actionHelp: String {
         switch filter.dns.state {
-        case .enabled: return "Stop capturing DNS queries"
-        case .failed: return "Retry the DNS proxy connection"
-        default: return "Enable DNS capture"
+        case .enabled:
+            return String(localized: "Stop capturing DNS queries", comment: "DNS action help")
+        case .failed:
+            return String(localized: "Retry the DNS proxy connection", comment: "DNS action help")
+        default:
+            return String(localized: "Enable DNS capture", comment: "DNS action help")
         }
     }
 
