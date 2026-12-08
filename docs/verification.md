@@ -1817,6 +1817,29 @@ para no reintroducirlo en el build Mac App Store.
      `systemextensionsctl list` puede mostrar la copia anterior como «terminated waiting to
      uninstall on reboot»: reiniciar para que la nueva arranque y el proveedor pueda conectar
      por XPC.
+9. **Robustez del filtro**:
+   - Tests standalone:
+     ```sh
+     xcrun swiftc -parse-as-library \
+       Sources/KancerberoFilter/FlowEviction.swift \
+       Tests/KancerberoTests/FlowEvictionTests.swift \
+       -o "$TMPDIR/kancerbero-flow-eviction-tests" && "$TMPDIR/kancerbero-flow-eviction-tests"
+     xcrun swiftc -parse-as-library \
+       Sources/KancerberoFilterContract/FilterPushSequence.swift \
+       Tests/KancerberoTests/FilterPushSequenceTests.swift \
+       -o "$TMPDIR/kancerbero-push-sequence-tests" && "$TMPDIR/kancerbero-push-sequence-tests"
+     ```
+   - **Aprobación al detener el proveedor**: con captura DNS activa (el listener XPC sigue
+     vivo), dejar una petición Ask pendiente y desactivar el proveedor desde Ajustes del
+     Sistema. La hoja debe cerrarse, `pausedFlows` llegar a 0 y el flujo quedar
+     `DENIED (filter stopped)`. Repetir con el bloqueo global como regresión.
+   - **Historial tras reconectar**: generar varias denegaciones, reiniciar la app y comprobar
+     que **Recent blocks** muestra primero las más recientes. Repetir con varios flujos
+     cerrados dentro del mismo flush de 250 ms.
+   - **Resync**: en actividad normal no deben aparecer mensajes de hueco de secuencia ni
+     flicker por snapshots repetidos. Reiniciar la extensión debe producir como máximo un
+     resync, sin bucles. Contra una extensión antigua, `sequence` es nil, no hay mensajes de
+     hueco y Filter/DNS siguen actualizándose.
 
 ### Desinstalación
 

@@ -311,6 +311,10 @@ public struct FilterSnapshot: Codable, Sendable, Equatable {
     /// Recent DNS queries captured by the DNS proxy. Optional so an app can
     /// talk to an extension that predates the DNS feature.
     public var dnsQueries: [DNSQueryRecord]?
+    /// Last push sequence included in this snapshot. Optional for compatibility
+    /// with older extensions; lets the app reject a snapshot that is older than
+    /// a push it already applied.
+    public var sequence: UInt64?
 
     public init(status: FilterStatus,
                 rules: [FilterRule],
@@ -318,7 +322,8 @@ public struct FilterSnapshot: Codable, Sendable, Equatable {
                 flows: [FlowRecord],
                 pending: [FilterRequest],
                 history: [FlowRecord],
-                dnsQueries: [DNSQueryRecord]? = nil) {
+                dnsQueries: [DNSQueryRecord]? = nil,
+                sequence: UInt64? = nil) {
         self.status = status
         self.rules = rules
         self.remembered = remembered
@@ -326,6 +331,7 @@ public struct FilterSnapshot: Codable, Sendable, Equatable {
         self.pending = pending
         self.history = history
         self.dnsQueries = dnsQueries
+        self.sequence = sequence
     }
 }
 

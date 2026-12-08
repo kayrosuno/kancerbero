@@ -31,6 +31,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private var newHistory: [FlowRecord] = []
     private var startedAt: Date?
     private var lastError: String?
+    /// Monotonic counter for broadcast pushes. The app uses a gap to request a
+    /// fresh snapshot after a lost push.
+    private var pushSequence: UInt64 = 0
 
     private var listener: NSXPCListener?
     private var listenerDelegate: FilterListenerDelegate?
@@ -58,8 +61,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     func stopFilter() {
         queue.sync {
-            self.dropAllPausedLocked(reason: "filter stopped")
+            let dropped = self.dropAllPausedLocked(reason: "filter stopped")
             self.filterProvider = nil
+            self.flushLocked(resolved: dropped)
             self.deactivateLockedIfIdle()
             self.log.info("filter provider detached")
         }
@@ -147,13 +151,23 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             var verdict: NEFilterNewFlowVerdict
 
             func remember(_ record: inout FlowRecord) {
-                if flows.count < maxFlows || flows[flowID] != nil {
-                    record.state = state
-                    record.deniedReason = reason
-                    record.ruleID = blockAllNewConnections ? nil : rule?.id
-                    flows[flowID] = record
-                    dirtyFlows.insert(flowID)
+                if flows[flowID] == nil {
+                    while flows.count >= maxFlows {
+                        // Every slot is held by an approval-paused flow.
+                        // Unreachable with maxPaused << maxFlows, but keeps the
+                        // old fallback and avoids an infinite loop.
+                        guard evictOldestFlowLocked() else {
+                            log.error("not recording flow \(flowID.uuidString, privacy: .public): flow table full with no evictable flow")
+                            return
+                        }
+                    }
                 }
+                record.state = state
+                record.deniedReason = reason
+                record.ruleID = blockAllNewConnections ? nil : rule?.id
+                flows[flowID] = record
+                dirtyFlows.insert(flowID)
+                removedFlows.remove(flowID)
             }
 
             if isOwnRelay {
@@ -309,11 +323,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
                 // Arming the global block resolves any flow already paused for
                 // approval; the resolved IDs let the app close its sheet.
-                var dropped: [UUID] = []
-                if blockAllNewConnections, !paused.isEmpty {
-                    dropped = Array(paused.keys)
-                    dropAllPausedLocked(reason: "block all")
-                }
+                let dropped = blockAllNewConnections
+                    ? dropAllPausedLocked(reason: "block all")
+                    : []
                 flushLocked(resolved: dropped)
                 // The message lets the app detect a stale extension build. Old
                 // extensions report their marketing version (or nothing), so a
@@ -352,7 +364,8 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                        flows: Array(flows.values),
                        pending: pending.values.sorted { $0.startedAt < $1.startedAt },
                        history: history,
-                       dnsQueries: dns.snapshot(limit: 500))
+                       dnsQueries: dns.snapshot(limit: 500),
+                       sequence: pushSequence)
     }
 
     // MARK: - Decisions
@@ -443,7 +456,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         flushLocked(resolved: [id])
     }
 
-    private func dropAllPausedLocked(reason: String) {
+    @discardableResult
+    private func dropAllPausedLocked(reason: String) -> [UUID] {
+        let dropped = Array(paused.keys)
         for (id, flow) in paused {
             let verdict: NEFilterNewFlowVerdict = .drop()
             verdict.shouldReport = true
@@ -458,6 +473,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         }
         paused.removeAll()
         pending.removeAll()
+        return dropped
     }
 
     // MARK: - Flows and statistics
@@ -475,6 +491,26 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             record.bytesOut += outbound >= last.outbound ? outbound - last.outbound : outbound
         }
         lastReport[record.id] = (inbound, outbound)
+    }
+
+    /// Makes room in the bounded flow table by dropping the oldest flow that
+    /// is not waiting for approval. The ID travels to the app through
+    /// `removedFlows` so the row disappears; only closed flows go to `history`.
+    private func evictOldestFlowLocked() -> Bool {
+        guard let id = FlowEviction.oldestEvictable(
+            in: flows,
+            startedAt: { $0.startedAt },
+            protecting: Set(paused.keys)
+        ) else {
+            log.error("flow table at cap with no evictable flow")
+            return false
+        }
+        flows.removeValue(forKey: id)
+        lastReport.removeValue(forKey: id)
+        dirtyFlows.remove(id)
+        removedFlows.insert(id)
+        log.debug("evicted flow \(id.uuidString, privacy: .public) at the \(self.maxFlows, privacy: .public)-flow cap")
+        return true
     }
 
     // MARK: - Push
@@ -521,7 +557,16 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     }
 
     private func deliverLocked(_ push: FilterPush) {
-        guard let payload = try? FilterCodec.encode(push) else { return }
+        guard !clients.isEmpty else { return }
+        // Consume the number even if encoding fails: the next successful push
+        // then shows a gap and the app refetches a snapshot.
+        pushSequence &+= 1
+        var sequenced = push
+        sequenced.sequence = pushSequence
+        guard let payload = try? FilterCodec.encode(sequenced) else {
+            log.error("push \(self.pushSequence, privacy: .public) failed to encode; next push will report a gap")
+            return
+        }
         let envelope = FilterCodec.envelope(.push, payload: payload)
         for connection in clients.values {
             (connection.remoteObjectProxy as? KancerberoFilterClientXPC)?.receive(envelope)

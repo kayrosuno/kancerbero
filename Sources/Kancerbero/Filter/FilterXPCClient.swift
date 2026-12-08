@@ -13,13 +13,16 @@ final class FilterXPCClient {
     private var proxy: FilterClientProxy?
     private var onPush: (FilterPush) -> Void = { _ in }
     private var onConnectionChange: (Bool) -> Void = { _ in }
+    private var onDecodeFailure: () -> Void = {}
 
     private(set) var isConnected = false
 
     func configure(onPush: @escaping (FilterPush) -> Void,
-                   onConnectionChange: @escaping (Bool) -> Void) {
+                   onConnectionChange: @escaping (Bool) -> Void,
+                   onDecodeFailure: @escaping () -> Void = {}) {
         self.onPush = onPush
         self.onConnectionChange = onConnectionChange
+        self.onDecodeFailure = onDecodeFailure
     }
 
     func connect() async -> Bool {
@@ -104,6 +107,7 @@ final class FilterXPCClient {
         guard let envelope = try? FilterCodec.decodeEnvelope(data),
               envelope.kind == .push,
               let push = try? FilterCodec.decodePayload(FilterPush.self, from: envelope) else {
+            onDecodeFailure()
             return
         }
         onPush(push)
