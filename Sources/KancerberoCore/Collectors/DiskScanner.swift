@@ -1,4 +1,5 @@
 import Darwin
+import Dispatch
 import Foundation
 
 /// Directory-size scanner built on `getattrlistbulk`, the same mechanism Disk
@@ -20,6 +21,116 @@ public enum DiskScanner {
         ".dictionary", ".xcodeproj", ".playground", ".docset", ".prefpane",
         ".qlgenerator", ".mdimporter", ".saver"
     ]
+
+    struct DiskEntry: Sendable {
+        let name: String
+        let flags: UInt32
+        let mountStatus: UInt32
+        let totalSize: UInt64
+        let allocSize: UInt64
+        let stFlags: UInt32
+
+        init(_ entry: kb_disk_entry) {
+            name = KBInterop.string(entry.name)
+            flags = entry.flags
+            mountStatus = entry.mount_status
+            totalSize = entry.total_size
+            allocSize = entry.alloc_size
+            stFlags = entry.st_flags
+        }
+
+        init(name: String,
+             flags: UInt32,
+             mountStatus: UInt32 = 0,
+             totalSize: UInt64,
+             allocSize: UInt64,
+             stFlags: UInt32 = 0) {
+            self.name = name
+            self.flags = flags
+            self.mountStatus = mountStatus
+            self.totalSize = totalSize
+            self.allocSize = allocSize
+            self.stFlags = stFlags
+        }
+    }
+
+    enum CloudListResult: Sendable {
+        case success([DiskEntry])
+        case failure(Int32)
+    }
+
+    typealias CloudLister = @Sendable (String) -> CloudListResult
+    typealias MountClassifier = @Sendable (String) -> KBDiskMountCategory?
+
+    private enum CloudListingOutcome {
+        case entries([DiskEntry])
+        case failure(Int32)
+        case timedOut
+        case budgetExhausted
+        case frozen
+        case cancelled
+    }
+
+    private struct DirectoryListing {
+        let entries: [DiskEntry]?
+        let base: UnsafeMutablePointer<kb_disk_entry>?
+        let count: Int
+        let error: Int32?
+        let cloudOutcome: CloudListingOutcome?
+
+        func entry(at index: Int) -> DiskEntry {
+            if let entries { return entries[index] }
+            return DiskEntry(base![index])
+        }
+
+        func free() {
+            if let base { kb_disk_entries_free(base) }
+        }
+    }
+
+    private final class CloudCallGate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var busy = false
+
+        func tryBegin() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !busy else { return false }
+            busy = true
+            return true
+        }
+
+        func end() {
+            lock.lock()
+            busy = false
+            lock.unlock()
+        }
+    }
+
+    private final class CloudListingBox: @unchecked Sendable {
+        let semaphore = DispatchSemaphore(value: 0)
+        private let lock = NSLock()
+        private var result: CloudListResult?
+
+        func store(_ value: CloudListResult) {
+            lock.lock()
+            result = value
+            lock.unlock()
+            semaphore.signal()
+        }
+
+        func take() -> CloudListResult? {
+            lock.lock()
+            defer { lock.unlock() }
+            let value = result
+            result = nil
+            return value
+        }
+    }
+
+    private static let cloudQueue = DispatchQueue(
+        label: "uno.kayros.kancerbero.disk-cloud", qos: .utility)
+    private static let cloudGate = CloudCallGate()
 
     private struct CountTotals {
         var allocated: UInt64 = 0
@@ -48,6 +159,7 @@ public enum DiskScanner {
         var folderCount: Int = 0
         var accessDenied: Bool = false
         var truncated: Bool = false
+        var skipReason: KBDiskNodeSkipReason?
         var listed: Bool = false
         var children: [KBDiskNode] = []
         var pending: [Frame] = []
@@ -92,11 +204,49 @@ public enum DiskScanner {
         return true
     }
 
+    private static func nanoseconds(_ seconds: TimeInterval) -> UInt64 {
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        let maxSeconds = Double(UInt64.max / 1_000_000_000)
+        return UInt64(min(seconds, maxSeconds) * 1_000_000_000)
+    }
+
+    private static func copyCloudEntries(_ path: String) -> CloudListResult {
+        var pointer: UnsafeMutablePointer<kb_disk_entry>?
+        var count = 0
+        let code = kb_disk_list_directory(path, &pointer, &count)
+        guard code == 0 else { return .failure(code) }
+        guard let base = pointer, count > 0 else { return .success([]) }
+        defer { kb_disk_entries_free(base) }
+
+        var entries: [DiskEntry] = []
+        entries.reserveCapacity(count)
+        for index in 0..<count {
+            entries.append(DiskEntry(base[index]))
+        }
+        return .success(entries)
+    }
+
     public static func scan(
         rootPath: String,
         options: KBDiskScanOptions,
         partial: @escaping @Sendable (KBDiskScanSnapshot) -> Void = { _ in },
         progress: @escaping @Sendable (KBDiskScanProgress) -> Void
+    ) -> KBDiskScanSnapshot {
+        scan(rootPath: rootPath,
+             options: options,
+             partial: partial,
+             progress: progress,
+             cloudLister: nil,
+             mountClassifier: nil)
+    }
+
+    static func scan(
+        rootPath: String,
+        options: KBDiskScanOptions,
+        partial: @escaping @Sendable (KBDiskScanSnapshot) -> Void = { _ in },
+        progress: @escaping @Sendable (KBDiskScanProgress) -> Void,
+        cloudLister: CloudLister?,
+        mountClassifier: MountClassifier?
     ) -> KBDiskScanSnapshot {
         let startedAt = Date()
         let startedUptime = DispatchTime.now().uptimeNanoseconds
@@ -105,6 +255,67 @@ public enum DiskScanner {
         let rootName = normalizedRoot == "/"
             ? "/"
             : (normalizedRoot as NSString).lastPathComponent
+
+        let extraCloudRoots = options.cloudRootPaths
+        let cloudWalkEnabled = options.includeCloudStorage
+            || DiskCloudPolicy.isInCloud(normalizedRoot, extraRoots: extraCloudRoots)
+        var cloudSummary = KBDiskCloudSummary.none
+        var mountSummary = KBDiskMountSummary.none
+        var cloudFrozen = false
+        var cloudDeadlineNanos: UInt64?
+
+        var cloudSkippedItems: Int {
+            cloudSummary.skippedRootCount
+                + cloudSummary.datalessFileCount
+                + cloudSummary.datalessDirectoryCount
+                + cloudSummary.skippedDirectoryCount
+        }
+
+        func classifyMount(_ path: String) -> KBDiskMountCategory? {
+            if let mountClassifier { return mountClassifier(path) }
+            guard let info = DiskMountPolicy.mountInfo(at: path) else { return nil }
+            return DiskMountPolicy.category(path: path,
+                                            fileSystemType: info.fileSystemType,
+                                            flags: info.flags)
+        }
+
+        func mountAllowed(_ category: KBDiskMountCategory?) -> Bool {
+            guard let category else { return options.crossMountPoints }
+            if options.includeNetworkMounts || options.includeExternalMounts {
+                switch category {
+                case .network:
+                    return options.includeNetworkMounts
+                case .external, .other:
+                    return options.includeExternalMounts
+                case .system:
+                    return false
+                }
+            }
+            return options.crossMountPoints
+        }
+
+        func recordSkippedMount(_ path: String, category: KBDiskMountCategory?) {
+            switch category {
+            case .network:
+                mountSummary.skippedNetworkCount += 1
+                if mountSummary.skippedNetworkPaths.count < 50 {
+                    mountSummary.skippedNetworkPaths.append(path)
+                }
+                if mountClassifier == nil,
+                   let info = DiskMountPolicy.mountInfo(at: path) {
+                    mountSummary.networkFileSystemTypes.insert(info.fileSystemType)
+                }
+            case .external, .other:
+                mountSummary.skippedExternalCount += 1
+                if mountSummary.skippedExternalPaths.count < 50 {
+                    mountSummary.skippedExternalPaths.append(path)
+                }
+            case .system, .none:
+                break
+            }
+        }
+
+        mountSummary.rootCategory = classifyMount(normalizedRoot)
 
         var stack: [Frame] = [Frame(
             name: rootName,
@@ -135,6 +346,122 @@ public enum DiskScanner {
         var lastProgress = startedUptime
         var lastPartial = startedUptime
 
+        func timedCloudList(_ path: String) -> CloudListingOutcome {
+            if Task.isCancelled { return .cancelled }
+            if cloudFrozen { return .frozen }
+
+            let timeout = options.cloudDirectoryTimeout.isFinite
+                ? max(0, options.cloudDirectoryTimeout)
+                : 2.0
+            if timeout == 0 {
+                cloudFrozen = true
+                cloudSummary.frozen = true
+                return .timedOut
+            }
+
+            if options.cloudTimeBudget.isFinite {
+                if options.cloudTimeBudget <= 0 {
+                    cloudFrozen = true
+                    cloudSummary.frozen = true
+                    cloudSummary.budgetExhausted = true
+                    return .budgetExhausted
+                }
+                let now = DispatchTime.now().uptimeNanoseconds
+                if cloudDeadlineNanos == nil {
+                    cloudDeadlineNanos = now &+ Self.nanoseconds(options.cloudTimeBudget)
+                }
+                if now >= cloudDeadlineNanos! {
+                    cloudFrozen = true
+                    cloudSummary.frozen = true
+                    cloudSummary.budgetExhausted = true
+                    return .budgetExhausted
+                }
+            }
+
+            guard Self.cloudGate.tryBegin() else {
+                cloudFrozen = true
+                cloudSummary.frozen = true
+                return .frozen
+            }
+
+            let box = CloudListingBox()
+            let start = DispatchTime.now().uptimeNanoseconds
+            let lister = cloudLister
+            Self.cloudQueue.async {
+                let result = lister?(path) ?? Self.copyCloudEntries(path)
+                // Release the gate before signalling: the scan thread can
+                // immediately start the next cloud directory after a success.
+                Self.cloudGate.end()
+                box.store(result)
+            }
+
+            let deadline = start &+ Self.nanoseconds(timeout)
+            while true {
+                if Task.isCancelled { return .cancelled }
+                let now = DispatchTime.now().uptimeNanoseconds
+                if now >= deadline {
+                    cloudSummary.listingTime += timeout
+                    cloudFrozen = true
+                    cloudSummary.frozen = true
+                    return .timedOut
+                }
+                let slice = min(deadline - now, 100_000_000)
+                if box.semaphore.wait(timeout: .now() + .nanoseconds(Int(slice))) == .success {
+                    cloudSummary.listingTime += Double(now &- start) / 1_000_000_000
+                    guard let result = box.take() else { return .failure(EIO) }
+                    switch result {
+                    case .success(let entries):
+                        return .entries(entries)
+                    case .failure(let code):
+                        return .failure(code)
+                    }
+                }
+            }
+        }
+
+        func listDirectory(_ path: String, inCloud: Bool) -> DirectoryListing {
+            if inCloud {
+                switch timedCloudList(path) {
+                case .entries(let entries):
+                    return DirectoryListing(entries: entries, base: nil,
+                                            count: entries.count,
+                                            error: nil, cloudOutcome: nil)
+                case .failure(let code):
+                    return DirectoryListing(entries: nil, base: nil,
+                                            count: 0, error: code,
+                                            cloudOutcome: nil)
+                case .timedOut:
+                    return DirectoryListing(entries: nil, base: nil,
+                                            count: 0, error: nil,
+                                            cloudOutcome: .timedOut)
+                case .budgetExhausted:
+                    return DirectoryListing(entries: nil, base: nil,
+                                            count: 0, error: nil,
+                                            cloudOutcome: .budgetExhausted)
+                case .frozen:
+                    return DirectoryListing(entries: nil, base: nil,
+                                            count: 0, error: nil,
+                                            cloudOutcome: .frozen)
+                case .cancelled:
+                    return DirectoryListing(entries: nil, base: nil,
+                                            count: 0, error: nil,
+                                            cloudOutcome: .cancelled)
+                }
+            }
+
+            var pointer: UnsafeMutablePointer<kb_disk_entry>?
+            var count = 0
+            let result = kb_disk_list_directory(path, &pointer, &count)
+            if result != 0 {
+                return DirectoryListing(entries: nil, base: nil,
+                                        count: 0, error: result,
+                                        cloudOutcome: nil)
+            }
+            return DirectoryListing(entries: nil, base: pointer,
+                                    count: count, error: nil,
+                                    cloudOutcome: nil)
+        }
+
         func reportProgress(path: String) {
             let now = DispatchTime.now().uptimeNanoseconds
             guard now &- lastProgress >= 100_000_000 else { return }
@@ -145,7 +472,9 @@ public enum DiskScanner {
                 folders: scannedFolders,
                 bytes: scannedBytes,
                 denied: deniedPaths.count,
-                elapsed: Double(now &- startedUptime) / 1_000_000_000
+                elapsed: Double(now &- startedUptime) / 1_000_000_000,
+                cloudSkippedItems: cloudSkippedItems,
+                cloudFrozen: cloudSummary.frozen
             ))
         }
 
@@ -218,7 +547,8 @@ public enum DiskScanner {
                 children: children,
                 aggregatedChildren: aggregatedChildren,
                 truncated: frame.truncated,
-                truncatedFileCount: frame.truncatedFileCount
+                truncatedFileCount: frame.truncatedFileCount,
+                skipReason: frame.skipReason
             )
         }
 
@@ -251,6 +581,18 @@ public enum DiskScanner {
             var reasons: Set<KBDiskTruncationReason> = []
             if nodeLimitTruncated { reasons.insert(.nodeLimit) }
             if depthLimitTruncated { reasons.insert(.depthLimit) }
+            if cloudSummary.skippedRootCount > 0 { reasons.insert(.cloudStorage) }
+            if cloudSummary.datalessFileCount + cloudSummary.datalessDirectoryCount > 0 {
+                reasons.insert(.cloudPlaceholders)
+            }
+            if cloudSummary.skippedDirectoryCount > 0
+                || cloudSummary.timedOutDirectoryCount > 0
+                || cloudSummary.budgetExhausted
+                || cloudSummary.frozen {
+                reasons.insert(.cloudTimeout)
+            }
+            if mountSummary.skippedNetworkCount > 0 { reasons.insert(.networkMounts) }
+            if mountSummary.skippedExternalCount > 0 { reasons.insert(.externalMounts) }
             return KBDiskScanTruncation(
                 treeTruncated: !reasons.isEmpty,
                 omittedSubtreeCount: omittedSubtreeCount,
@@ -275,7 +617,9 @@ public enum DiskScanner {
                 cancelled: false,
                 error: nil,
                 isPartial: true,
-                truncation: currentTruncation()
+                truncation: currentTruncation(),
+                cloud: cloudSummary,
+                mounts: mountSummary
             ))
         }
 
@@ -320,44 +664,102 @@ public enum DiskScanner {
                     continue
                 }
 
-                var pointer: UnsafeMutablePointer<kb_disk_entry>?
-                var count = 0
-                let result = kb_disk_list_directory(directory.path, &pointer, &count)
-                guard result == 0 else {
+                let inCloudListing = cloudWalkEnabled
+                    && DiskCloudPolicy.isInCloud(directory.path,
+                                                 extraRoots: extraCloudRoots)
+                let listing = listDirectory(directory.path, inCloud: inCloudListing)
+
+                if let outcome = listing.cloudOutcome {
+                    switch outcome {
+                    case .cancelled:
+                        cancelled = true
+                    case .timedOut, .budgetExhausted, .frozen:
+                        cloudSummary.skippedDirectoryCount += 1
+                        cloudSummary.frozen = true
+                        if case .timedOut = outcome {
+                            cloudSummary.timedOutDirectoryCount += 1
+                        }
+                        if case .budgetExhausted = outcome {
+                            cloudSummary.budgetExhausted = true
+                        }
+                    case .entries, .failure:
+                        break
+                    }
+                    if cancelled { break }
+                    if listing.count == 0 { continue }
+                }
+
+                if let result = listing.error {
                     denied(directory.path, code: result)
                     continue
                 }
-                guard let base = pointer, count > 0 else {
+                guard listing.count > 0 else {
                     reportProgress(path: directory.path)
                     emitPartial()
                     continue
                 }
-                defer { kb_disk_entries_free(base) }
+                defer { listing.free() }
 
-                for index in 0..<count {
+                for index in 0..<listing.count {
                     if index & 0x1FF == 0 && Task.isCancelled {
                         cancelled = true
                         break
                     }
 
-                    let entry = base[index]
-                    let name = KBInterop.string(entry.name)
+                    let entry = listing.entry(at: index)
+                    let name = entry.name
                     guard !name.isEmpty else { continue }
                     let childPath = join(directory.path, name)
                     let isDirectory = (entry.flags & EntryFlag.directory) != 0
                     let isMountPoint = (entry.flags & EntryFlag.mountPoint) != 0
+                    let isDataless = DiskCloudPolicy.isDataless(stFlags: entry.stFlags)
+                    let isCloudRootPath = DiskCloudPolicy.isCloudRoot(
+                        childPath, extraRoots: extraCloudRoots)
 
-                    scannedBytes &+= entry.alloc_size
+                    if inCloudListing && isDataless && !isCloudRootPath {
+                        if isDirectory {
+                            scannedFolders += 1
+                            totals.folders += 1
+                            cloudSummary.datalessDirectoryCount += 1
+                            totals.allocated &+= entry.allocSize
+                        } else {
+                            cloudSummary.datalessFileCount += 1
+                        }
+                        reportProgress(path: directory.path)
+                        emitPartial()
+                        continue
+                    }
+
+                    scannedBytes &+= entry.allocSize
 
                     if isDirectory {
                         scannedFolders += 1
                         totals.folders += 1
-                        if isMountPoint && !options.crossMountPoints {
-                            totals.allocated &+= entry.alloc_size
+
+                        if !cloudWalkEnabled && isCloudRootPath && childPath != normalizedRoot {
+                            cloudSummary.skippedRootCount += 1
+                            if cloudSummary.skippedRootPaths.count < 50 {
+                                cloudSummary.skippedRootPaths.append(childPath)
+                            }
+                            totals.allocated &+= entry.allocSize
+                            reportProgress(path: directory.path)
+                            emitPartial()
                             continue
                         }
+
+                        if isMountPoint {
+                            let category = classifyMount(childPath)
+                            if !mountAllowed(category) {
+                                recordSkippedMount(childPath, category: category)
+                                totals.allocated &+= entry.allocSize
+                                reportProgress(path: directory.path)
+                                emitPartial()
+                                continue
+                            }
+                        }
+
                         if directory.depth + 1 >= options.maxDepth {
-                            totals.allocated &+= entry.alloc_size
+                            totals.allocated &+= entry.allocSize
                             depthLimitTruncated = true
                             depthTruncatedLeafCount += 1
                             continue
@@ -365,17 +767,17 @@ public enum DiskScanner {
                         pending.append(CountDirectory(
                             path: childPath,
                             depth: directory.depth + 1,
-                            allocated: entry.alloc_size))
+                            allocated: entry.allocSize))
                     } else {
                         scannedFiles += 1
                         totals.files += 1
-                        totals.allocated &+= entry.alloc_size
-                        totals.logical &+= entry.total_size
+                        totals.allocated &+= entry.allocSize
+                        totals.logical &+= entry.totalSize
                         largestFiles.consider(KBDiskFile(
                             name: name,
                             path: childPath,
-                            allocatedBytes: entry.alloc_size,
-                            logicalBytes: entry.total_size,
+                            allocatedBytes: entry.allocSize,
+                            logicalBytes: entry.totalSize,
                             isHidden: name.hasPrefix(".")))
                     }
                     reportProgress(path: directory.path)
@@ -389,6 +791,7 @@ public enum DiskScanner {
         emitPartial(force: true)
 
         while let currentIndex = stack.indices.last {
+            if cancelled { break }
             if Task.isCancelled {
                 cancelled = true
                 break
@@ -405,11 +808,36 @@ public enum DiskScanner {
                     continue
                 }
 
-                var pointer: UnsafeMutablePointer<kb_disk_entry>?
-                var count = 0
-                let result = kb_disk_list_directory(frame.path, &pointer, &count)
+                let inCloudListing = cloudWalkEnabled
+                    && DiskCloudPolicy.isInCloud(frame.path,
+                                                 extraRoots: extraCloudRoots)
+                let listing = listDirectory(frame.path, inCloud: inCloudListing)
 
-                guard result == 0 else {
+                if let outcome = listing.cloudOutcome {
+                    switch outcome {
+                    case .cancelled:
+                        cancelled = true
+                        continue
+                    case .timedOut, .budgetExhausted, .frozen:
+                        cloudSummary.skippedDirectoryCount += 1
+                        cloudSummary.frozen = true
+                        if case .timedOut = outcome {
+                            cloudSummary.timedOutDirectoryCount += 1
+                        }
+                        if case .budgetExhausted = outcome {
+                            cloudSummary.budgetExhausted = true
+                        }
+                        stack[currentIndex].truncated = true
+                        stack[currentIndex].skipReason = .cloudTimeout
+                        reportProgress(path: frame.path)
+                        emitPartial()
+                        continue
+                    case .entries, .failure:
+                        break
+                    }
+                }
+
+                if let result = listing.error {
                     stack[currentIndex].accessDenied = true
                     stack[currentIndex].truncated = result != EACCES && result != EPERM
                     denied(frame.path, code: result)
@@ -419,57 +847,150 @@ public enum DiskScanner {
                     continue
                 }
 
-                guard let base = pointer, count > 0 else {
+                guard listing.count > 0 else {
                     reportProgress(path: frame.path)
                     emitPartial()
                     continue
                 }
-                defer { kb_disk_entries_free(base) }
+                defer { listing.free() }
 
                 stack[currentIndex].pending.removeAll(keepingCapacity: true)
 
-                for index in 0..<count {
+                for index in 0..<listing.count {
                     if index & 0x1FF == 0 && Task.isCancelled {
                         cancelled = true
                         break
                     }
 
-                    let entry = base[index]
-                    let name = KBInterop.string(entry.name)
+                    let entry = listing.entry(at: index)
+                    let name = entry.name
                     guard !name.isEmpty else { continue }
                     let childPath = join(frame.path, name)
                     let flags = entry.flags
                     let hidden = name.hasPrefix(".")
                     let isDirectory = (flags & EntryFlag.directory) != 0
                     let isMountPoint = (flags & EntryFlag.mountPoint) != 0
+                    let isDataless = DiskCloudPolicy.isDataless(stFlags: entry.stFlags)
+                    let isCloudRootPath = DiskCloudPolicy.isCloudRoot(
+                        childPath, extraRoots: extraCloudRoots)
 
-                    scannedBytes &+= entry.alloc_size
+                    if inCloudListing && isDataless && !isCloudRootPath {
+                        if isDirectory {
+                            scannedFolders += 1
+                            stack[currentIndex].folderCount += 1
+                            cloudSummary.datalessDirectoryCount += 1
+                            if retainedNodes < options.maxNodes {
+                                retainedNodes += 1
+                                let node = KBDiskNode(
+                                    name: name,
+                                    path: childPath,
+                                    isDirectory: true,
+                                    isPackage: isPackageName(name),
+                                    isHidden: hidden,
+                                    isMountPoint: isMountPoint,
+                                    accessDenied: false,
+                                    isAggregate: false,
+                                    allocatedBytes: entry.allocSize,
+                                    logicalBytes: 0,
+                                    fileCount: 0,
+                                    folderCount: 0,
+                                    children: [],
+                                    aggregatedChildren: 0,
+                                    truncated: true,
+                                    skipReason: .dataless
+                                )
+                                attach(node, to: currentIndex)
+                            } else {
+                                stack[currentIndex].allocated &+= entry.allocSize
+                            }
+                        } else {
+                            cloudSummary.datalessFileCount += 1
+                        }
+                        reportProgress(path: frame.path)
+                        emitPartial()
+                        continue
+                    }
+
+                    scannedBytes &+= entry.allocSize
 
                     if isDirectory {
                         scannedFolders += 1
                         let package = isPackageName(name)
 
-                        if isMountPoint && !options.crossMountPoints {
-                            let node = KBDiskNode(
-                                name: name,
-                                path: childPath,
-                                isDirectory: true,
-                                isPackage: package,
-                                isHidden: hidden,
-                                isMountPoint: true,
-                                accessDenied: false,
-                                isAggregate: false,
-                                allocatedBytes: entry.alloc_size,
-                                logicalBytes: 0,
-                                fileCount: 0,
-                                folderCount: 0,
-                                children: [],
-                                aggregatedChildren: 0,
-                                truncated: false
-                            )
+                        if !cloudWalkEnabled && isCloudRootPath && childPath != normalizedRoot {
                             stack[currentIndex].folderCount += 1
-                            attach(node, to: currentIndex)
+                            cloudSummary.skippedRootCount += 1
+                            if cloudSummary.skippedRootPaths.count < 50 {
+                                cloudSummary.skippedRootPaths.append(childPath)
+                            }
+                            if retainedNodes < options.maxNodes {
+                                retainedNodes += 1
+                                let node = KBDiskNode(
+                                    name: name,
+                                    path: childPath,
+                                    isDirectory: true,
+                                    isPackage: package,
+                                    isHidden: hidden,
+                                    isMountPoint: isMountPoint,
+                                    accessDenied: false,
+                                    isAggregate: false,
+                                    allocatedBytes: entry.allocSize,
+                                    logicalBytes: 0,
+                                    fileCount: 0,
+                                    folderCount: 0,
+                                    children: [],
+                                    aggregatedChildren: 0,
+                                    truncated: true,
+                                    skipReason: .cloudStorage
+                                )
+                                attach(node, to: currentIndex)
+                            } else {
+                                stack[currentIndex].allocated &+= entry.allocSize
+                            }
+                            reportProgress(path: frame.path)
+                            emitPartial()
                             continue
+                        }
+
+                        if isMountPoint {
+                            let category = classifyMount(childPath)
+                            if !mountAllowed(category) {
+                                stack[currentIndex].folderCount += 1
+                                recordSkippedMount(childPath, category: category)
+                                let reason: KBDiskNodeSkipReason?
+                                switch category {
+                                case .network: reason = .networkMount
+                                case .external, .other: reason = .externalMount
+                                case .system, .none: reason = .systemMount
+                                }
+                                if retainedNodes < options.maxNodes {
+                                    retainedNodes += 1
+                                    let node = KBDiskNode(
+                                        name: name,
+                                        path: childPath,
+                                        isDirectory: true,
+                                        isPackage: package,
+                                        isHidden: hidden,
+                                        isMountPoint: true,
+                                        accessDenied: false,
+                                        isAggregate: false,
+                                        allocatedBytes: entry.allocSize,
+                                        logicalBytes: 0,
+                                        fileCount: 0,
+                                        folderCount: 0,
+                                        children: [],
+                                        aggregatedChildren: 0,
+                                        truncated: true,
+                                        skipReason: reason
+                                    )
+                                    attach(node, to: currentIndex)
+                                } else {
+                                    stack[currentIndex].allocated &+= entry.allocSize
+                                }
+                                reportProgress(path: frame.path)
+                                emitPartial()
+                                continue
+                            }
                         }
 
                         if frame.depth + 1 >= options.maxDepth {
@@ -482,7 +1003,7 @@ public enum DiskScanner {
                                 isMountPoint: isMountPoint,
                                 accessDenied: false,
                                 isAggregate: false,
-                                allocatedBytes: entry.alloc_size,
+                                allocatedBytes: entry.allocSize,
                                 logicalBytes: 0,
                                 fileCount: 0,
                                 folderCount: 0,
@@ -505,7 +1026,7 @@ public enum DiskScanner {
                             let totals = scanCountOnly(
                                 path: childPath,
                                 depth: frame.depth + 1,
-                                ownAllocated: entry.alloc_size)
+                                ownAllocated: entry.allocSize)
                             foldCountOnly(totals, into: currentIndex)
                             if cancelled { break }
                             continue
@@ -520,18 +1041,18 @@ public enum DiskScanner {
                             isPackage: package,
                             isHidden: hidden,
                             isMountPoint: isMountPoint,
-                            allocated: entry.alloc_size
+                            allocated: entry.allocSize
                         ))
                     } else {
                         scannedFiles += 1
                         stack[currentIndex].fileCount += 1
-                        stack[currentIndex].allocated &+= entry.alloc_size
-                        stack[currentIndex].logical &+= entry.total_size
+                        stack[currentIndex].allocated &+= entry.allocSize
+                        stack[currentIndex].logical &+= entry.totalSize
                         let file = KBDiskFile(
                             name: name,
                             path: childPath,
-                            allocatedBytes: entry.alloc_size,
-                            logicalBytes: entry.total_size,
+                            allocatedBytes: entry.allocSize,
+                            logicalBytes: entry.totalSize,
                             isHidden: hidden
                         )
 
@@ -594,7 +1115,9 @@ public enum DiskScanner {
                     folders: scannedFolders,
                     bytes: scannedBytes,
                     denied: deniedPaths.count,
-                    elapsed: Date().timeIntervalSince(startedAt)
+                    elapsed: Date().timeIntervalSince(startedAt),
+                    cloudSkippedItems: cloudSkippedItems,
+                    cloudFrozen: cloudSummary.frozen
                 )
                 progress(finalProgress)
                 return KBDiskScanSnapshot(
@@ -607,7 +1130,9 @@ public enum DiskScanner {
                     cancelled: cancelled,
                     error: scanError,
                     filesByDirectory: filesByDirectory,
-                    truncation: currentTruncation()
+                    truncation: currentTruncation(),
+                    cloud: cloudSummary,
+                    mounts: mountSummary
                 )
             }
         }
@@ -651,7 +1176,9 @@ public enum DiskScanner {
             folders: scannedFolders,
             bytes: scannedBytes,
             denied: deniedPaths.count,
-            elapsed: Date().timeIntervalSince(startedAt)
+            elapsed: Date().timeIntervalSince(startedAt),
+            cloudSkippedItems: cloudSkippedItems,
+            cloudFrozen: cloudSummary.frozen
         ))
 
         return KBDiskScanSnapshot(
@@ -664,7 +1191,9 @@ public enum DiskScanner {
             cancelled: cancelled,
             error: scanError,
             filesByDirectory: filesByDirectory,
-            truncation: currentTruncation()
+            truncation: currentTruncation(),
+            cloud: cloudSummary,
+            mounts: mountSummary
         )
     }
 

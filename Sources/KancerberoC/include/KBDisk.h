@@ -21,13 +21,21 @@ enum {
     KB_DISK_FLAG_SYMLINK     = 1u << 1,
     KB_DISK_FLAG_MOUNT_POINT = 1u << 2,
     KB_DISK_FLAG_ERROR       = 1u << 3,
+    /* Derived from ATTR_CMN_FLAGS (st_flags). */
+    KB_DISK_FLAG_DATALESS    = 1u << 4,
+    KB_DISK_FLAG_FIRMLINK    = 1u << 5,
 };
+
+/* Public <sys/stat.h> flags mirrored for Swift and standalone tests. */
+#define KB_DISK_SF_DATALESS 0x40000000u
+#define KB_DISK_SF_FIRMLINK 0x00800000u
 
 typedef struct {
     char     name[256];
     uint32_t obj_type;
     uint32_t flags;
     uint32_t mount_status;
+    uint32_t st_flags;     /* ATTR_CMN_FLAGS: SF_DATALESS, SF_FIRMLINK, ... */
     uint64_t total_size;   /* ATTR_FILE_TOTALSIZE, 0 for directories */
     uint64_t alloc_size;   /* ATTR_FILE_ALLOCSIZE / ATTR_DIR_ALLOCSIZE */
 } kb_disk_entry;

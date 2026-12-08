@@ -32,11 +32,16 @@ struct DiskAnalyzerView: View {
         Binding(get: { disk.showPackageContents }, set: { disk.showPackageContents = $0 })
     }
 
-    private var crossMountsBinding: Binding<Bool> {
-        Binding(
-            get: { disk.scanOptions.crossMountPoints },
-            set: { disk.scanOptions.crossMountPoints = $0 }
-        )
+    private var cloudBinding: Binding<Bool> {
+        Binding(get: { disk.showCloudStorage }, set: { disk.showCloudStorage = $0 })
+    }
+
+    private var nasBinding: Binding<Bool> {
+        Binding(get: { disk.showNAS }, set: { disk.showNAS = $0 })
+    }
+
+    private var usbBinding: Binding<Bool> {
+        Binding(get: { disk.showUSB }, set: { disk.showUSB = $0 })
     }
 
     var body: some View {
@@ -67,8 +72,16 @@ struct DiskAnalyzerView: View {
                 }
                 if !snapshot.isPartial, !snapshot.cancelled,
                    snapshot.truncation.treeTruncated {
+                    let cloudOnly = snapshot.truncation.reasons.isSubset(
+                        of: [.cloudStorage, .cloudPlaceholders, .cloudTimeout,
+                             .networkMounts, .externalMounts])
                     banner(truncationMessage(snapshot),
-                           icon: "square.stack.3d.down.right", tint: .yellow)
+                           icon: cloudOnly ? "icloud" : "square.stack.3d.down.right",
+                           tint: cloudOnly ? .blue : .yellow)
+                }
+                if !snapshot.isPartial, snapshot.mounts.rootCategory == .network {
+                    banner("Scanning a network volume; this can be slow.",
+                           icon: "wifi", tint: .orange)
                 }
                 HStack(spacing: 12) {
                     mapCard(snapshot)
@@ -151,11 +164,15 @@ struct DiskAnalyzerView: View {
             Toggle("Packages", isOn: packagesBinding)
                 .toggleStyle(.checkbox)
                 .help("Allow drilling into application bundles and other packages")
-#if !APP_STORE
-            Toggle("Cross mounts", isOn: crossMountsBinding)
+            Toggle("Cloud", isOn: cloudBinding)
                 .toggleStyle(.checkbox)
-                .help("Follow mount points into other file systems")
-#endif
+                .help("Scan iCloud Drive and cloud storage; items that are not downloaded are skipped and a time limit prevents stalls")
+            Toggle("NAS", isOn: nasBinding)
+                .toggleStyle(.checkbox)
+                .help("Follow network volumes (SMB, AFP, NFS, WebDAV)")
+            Toggle("USB", isOn: usbBinding)
+                .toggleStyle(.checkbox)
+                .help("Follow USB and other external volumes")
         }
     }
 
@@ -173,6 +190,15 @@ struct DiskAnalyzerView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                    if progress.cloudFrozen {
+                        Text("cloud paused")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.orange)
+                    } else if progress.cloudSkippedItems > 0 {
+                        Text("\(KBFormat.compactCount(progress.cloudSkippedItems)) cloud skipped")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     Text("Starting…")
                         .font(.system(size: 10))
@@ -502,6 +528,33 @@ struct DiskAnalyzerView: View {
         if truncation.reasons.contains(.depthLimit) {
             parts.append(String(
                 localized: "Folders deeper than the configured depth limit are not expanded, so their contents are not included in the totals.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.cloudStorage) {
+            parts.append(String(
+                localized: "\(snapshot.cloud.skippedRootCount) cloud storage folders were skipped because their contents may not be stored on this Mac. Turn on Cloud to scan them.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.cloudPlaceholders) {
+            let skipped = snapshot.cloud.datalessFileCount
+                + snapshot.cloud.datalessDirectoryCount
+            parts.append(String(
+                localized: "\(skipped) cloud placeholders were skipped because they are not downloaded.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.cloudTimeout) {
+            parts.append(String(
+                localized: "Cloud storage stopped responding; \(snapshot.cloud.skippedDirectoryCount) folders were not expanded and their contents are not included.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.networkMounts) {
+            parts.append(String(
+                localized: "\(snapshot.mounts.skippedNetworkCount) NAS volumes were skipped. Turn on NAS to scan them.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.externalMounts) {
+            parts.append(String(
+                localized: "\(snapshot.mounts.skippedExternalCount) USB or external volumes were skipped. Turn on USB to scan them.",
                 comment: "Disk analyzer truncation banner"))
         }
         return parts.joined(separator: " ")

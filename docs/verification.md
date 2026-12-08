@@ -1385,6 +1385,25 @@ du -skx "$HOME/Documents"     # KB; multiplicar por 1024 para bytes
   `--max-nodes 1000` añade `truncated=true reasons=[nodeLimit]`, `omittedSubtrees>0` y un árbol
   visible acotado. `--max-depth 5` debe reportar `reasons=[depthLimit]` y no contar lo que queda
   por debajo.
+- **Cloud y montajes**:
+  ```bash
+  TREE="$TMPDIR/kb-cloud-tree"
+  rm -rf "$TREE"
+  mkdir -p "$TREE/Library/Mobile Documents/com~apple~CloudDocs" \
+           "$TREE/Library/CloudStorage/Provider"
+  echo local > "$TREE/local.bin"
+  dd if=/dev/zero of="$TREE/Library/Mobile Documents/com~apple~CloudDocs/cloud.bin" bs=1024 count=64
+  dd if=/dev/zero of="$TREE/Library/CloudStorage/Provider/cloud2.bin" bs=1024 count=32
+
+  "$PROBE" disk scan "$TREE" --top 20
+  # files=1 folders=3, reasons=[cloudStorage], skippedRoots=2
+  "$PROBE" disk scan "$TREE" --top 20 --include-cloud
+  # files=3, sin cloudStorage
+  "$PROBE" disk scan "$TREE" --top 20 --include-cloud --cloud-budget 0
+  # frozen=true, budgetExhausted=true, reasons=[cloudTimeout]
+  ```
+  Con un USB/NAS real: con el toggle apagado no se desciende y el banner lo lista; con el toggle
+  encendido se recorre. El `root=` del resumen de montajes debe ser `network` al escanear un SMB.
 - Test standalone del escáner:
   ```bash
   clang -c -I Sources/KancerberoC/include \
@@ -1394,6 +1413,8 @@ du -skx "$HOME/Documents"     # KB; multiplicar por 1024 para bytes
     -I Sources/KancerberoC/include \
     Sources/KancerberoCore/Models/KBDiskModels.swift \
     Sources/KancerberoCore/Models/KBDiskSpaceUsage.swift \
+    Sources/KancerberoCore/Collectors/DiskCloudPolicy.swift \
+    Sources/KancerberoCore/Collectors/DiskMountPolicy.swift \
     Sources/KancerberoCore/Collectors/DiskScanner.swift \
     Tests/KancerberoTests/DiskScannerTestSupport.swift \
     Tests/KancerberoTests/DiskScannerTruncationTests.swift \
@@ -1418,6 +1439,10 @@ Capturas:
   --disk-path="$HOME/Documents" --disk-scan --disk-max-nodes 1000 \
   --screenshot-delay 8
 ./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
+  --screenshot /tmp/kb-disk-cloud.png --section disk --disk-tab analyzer \
+  --disk-path="$TMPDIR/kb-cloud-tree" --disk-scan --disk-include-cloud 1 \
+  --screenshot-delay 8
+./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   --screenshot /tmp/kb-disk-io.png --section disk --disk-tab io \
   --screenshot-delay 6
 ```
@@ -1425,6 +1450,9 @@ Capturas:
 - En la captura `kb-disk-truncated.png` debe verse el banner de árbol limitado, los totales
   completos (Files/Folders incluyen el modo solo conteo) y el residual del volumen raíz como
   **Free / not attributed**. Sin tope alcanzado, el banner no aparece.
+- En `kb-disk-cloud.png` deben verse los toggles Cloud/NAS/USB, el banner/estado cloud y los
+  totales sin los placeholders; con `--disk-include-cloud 0` las carpetas cloud aparecen como
+  hojas “cloud”.
 - En la captura de I/O, copiar un archivo grande mientras la pestaña está abierta: el gráfico
   (barras espejadas, lecturas arriba y escrituras abajo) y las tasas Read/Write deben moverse;
   la escala vertical se ajusta al mayor valor visible; al pasar el ratón, una línea vertical y un

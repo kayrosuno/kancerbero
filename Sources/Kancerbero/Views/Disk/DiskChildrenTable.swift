@@ -216,6 +216,15 @@ struct DiskChildrenTable: View {
         if child.accessDenied { values.append("denied") }
         if child.truncated { values.append("truncated") }
         if child.isAggregate { values.append("grouped") }
+        switch child.skipReason {
+        case .cloudStorage: values.append("cloud")
+        case .cloudTimeout: values.append("cloud timeout")
+        case .dataless: values.append("placeholder")
+        case .networkMount: values.append("network")
+        case .externalMount: values.append("usb")
+        case .systemMount: values.append("system")
+        case nil: break
+        }
         return values.isEmpty ? "—" : values.joined(separator: ", ")
     }
 

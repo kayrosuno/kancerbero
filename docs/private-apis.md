@@ -223,6 +223,25 @@ anuncia como “Disk Space Analyzer”) y de `/System/Applications/Utilities/Dis
 | Mayores archivos | Ignora hidden; los paquetes se tratan como hoja | `-[FolderSystemItem fillBiggestFilesArray:]` 0x10002adf4 |
 | Escala radial | Máximos por nivel (hasta 14) para los anillos | `-[FolderSystemItem calcTotalSizeWithMaxSizes:withCurLevel:]` 0x10002ac40 |
 
+#### Cloud storage y placeholders
+
+- `FileSystemItem isCloudStored` (0x100028538) y el parámetro `isCloud` de
+  `initWithPathSize…isCloud:`; el flag se calcula comparando tamaño asignado y lógico y se usa
+  como marca de UI (icono/mensaje “stored in the cloud”), no como skip de recorrido.
+- `NKPathsManager.mobileDataPath` = `~/Library/Mobile Documents`; el
+  `LimitedTimePerformerController` guarda también `cloudStoragePath` = `~/Library/CloudStorage`.
+- El escaneo de esas rutas pasa por
+  `+[LimitedTimePerformerBridge performWithMaxTime:logMessage:scanItemId:block:]` y
+  `-[LimitedTimePerformerController performWithMaxTime:identifier:scanItemId:block:]`. Bajo
+  `~/Library` y especialmente bajo `mobileDataPath`/`cloudStoragePath` usa un
+  `mobileDataPerformer` protegido por `mobileDataFreezed`: si una operación cloud agota su tiempo,
+  congela el resto del trabajo cloud/móvil y devuelve un valor por defecto en vez de bloquear.
+  `isScanStuck`, `forceShowAlert` y el menú/alert de safe mode avisan y permiten continuar.
+- Decisión de kancerbero: **no** usar el heurístico de ratio para traversal. Se saltan las dos
+  raíces cloud públicas por defecto, se detectan placeholders con `ATTR_CMN_FLAGS`/`SF_DATALESS`
+  y se acota el listado cloud con timeout por directorio y presupuesto total; al primer timeout se
+  congela la expansión cloud. Los montajes se clasifican aparte con `statfs` (NAS vs USB/externo).
+
 ### Disk Utility
 
 - `-[SUDiskInfo _buildPropertiesForDisk:]` (0x100001d34) construye el panel de información con:

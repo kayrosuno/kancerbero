@@ -17640,6 +17640,154 @@
           }
         }
       }
+    },
+    "Cloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nube"
+          }
+        }
+      }
+    },
+    "NAS": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NAS"
+          }
+        }
+      }
+    },
+    "cloud paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nube en pausa"
+          }
+        }
+      }
+    },
+    "%lld cloud skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de nube omitidos"
+          }
+        }
+      }
+    },
+    "Scan iCloud Drive and cloud storage; items that are not downloaded are skipped and a time limit prevents stalls": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanea iCloud Drive y el almacenamiento en la nube; los elementos no descargados se omiten y un límite de tiempo evita bloqueos"
+          }
+        }
+      }
+    },
+    "Follow network volumes (SMB, AFP, NFS, WebDAV)": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue volúmenes de red (SMB, AFP, NFS, WebDAV)"
+          }
+        }
+      }
+    },
+    "Follow USB and other external volumes": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue volúmenes USB y otros volúmenes externos"
+          }
+        }
+      }
+    },
+    "%lld cloud storage folders were skipped because their contents may not be stored on this Mac. Turn on Cloud to scan them.": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer truncation banner",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld carpetas de almacenamiento en la nube se omitieron porque su contenido puede no estar en este Mac. Activa Nube para escanearlas."
+          }
+        }
+      }
+    },
+    "%lld cloud placeholders were skipped because they are not downloaded.": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer truncation banner",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se omitieron %lld marcadores de nube porque no están descargados."
+          }
+        }
+      }
+    },
+    "Cloud storage stopped responding; %lld folders were not expanded and their contents are not included.": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer truncation banner",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El almacenamiento en la nube dejó de responder; %lld carpetas no se expandieron y su contenido no está incluido."
+          }
+        }
+      }
+    },
+    "%lld NAS volumes were skipped. Turn on NAS to scan them.": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer truncation banner",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se omitieron %lld volúmenes NAS. Activa NAS para escanearlos."
+          }
+        }
+      }
+    },
+    "%lld USB or external volumes were skipped. Turn on USB to scan them.": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer truncation banner",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se omitieron %lld volúmenes USB o externos. Activa USB para escanearlos."
+          }
+        }
+      }
+    },
+    "Scanning a network volume; this can be slow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escaneando un volumen de red; puede ser lento."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

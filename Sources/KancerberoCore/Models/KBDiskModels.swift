@@ -4,6 +4,8 @@ public struct KBDiskScanOptions: Sendable, Hashable {
     /// Descend into bundles and treat their contents as part of the bundle size.
     public var descendPackages: Bool
     /// Follow directories that are mount points of another file system.
+    /// Legacy master switch: when the category flags below are both off and
+    /// this is true, all mount points are followed (old behavior).
     public var crossMountPoints: Bool
     public var maxDepth: Int
     /// Children retained per directory; the rest are folded into an "Other" node.
@@ -20,6 +22,18 @@ public struct KBDiskScanOptions: Sendable, Hashable {
     public var maxFilesRetainedPerDirectory: Int
     /// Global cap on retained file rows across the whole scan.
     public var maxRetainedFiles: Int
+    /// Follow iCloud Drive and ~/Library/CloudStorage.
+    public var includeCloudStorage: Bool
+    /// Follow network mounts (SMB, AFP, NFS, WebDAV, ...).
+    public var includeNetworkMounts: Bool
+    /// Follow USB and other external/removable volumes.
+    public var includeExternalMounts: Bool
+    /// Per-directory timeout for cloud listings.
+    public var cloudDirectoryTimeout: TimeInterval
+    /// Total wall-clock budget for cloud listings.
+    public var cloudTimeBudget: TimeInterval
+    /// Additional cloud roots for unusual setups and tests.
+    public var cloudRootPaths: [String]
 
     public init(descendPackages: Bool = true,
                 crossMountPoints: Bool = false,
@@ -30,7 +44,13 @@ public struct KBDiskScanOptions: Sendable, Hashable {
                 includeHiddenInLargestFiles: Bool = false,
                 retainDirectoryFiles: Bool = true,
                 maxFilesRetainedPerDirectory: Int = 200,
-                maxRetainedFiles: Int = 100_000) {
+                maxRetainedFiles: Int = 100_000,
+                includeCloudStorage: Bool = false,
+                includeNetworkMounts: Bool = false,
+                includeExternalMounts: Bool = false,
+                cloudDirectoryTimeout: TimeInterval = 2.0,
+                cloudTimeBudget: TimeInterval = 10.0,
+                cloudRootPaths: [String] = []) {
         self.descendPackages = descendPackages
         self.crossMountPoints = crossMountPoints
         self.maxDepth = maxDepth
@@ -41,6 +61,89 @@ public struct KBDiskScanOptions: Sendable, Hashable {
         self.retainDirectoryFiles = retainDirectoryFiles
         self.maxFilesRetainedPerDirectory = maxFilesRetainedPerDirectory
         self.maxRetainedFiles = maxRetainedFiles
+        self.includeCloudStorage = includeCloudStorage
+        self.includeNetworkMounts = includeNetworkMounts
+        self.includeExternalMounts = includeExternalMounts
+        self.cloudDirectoryTimeout = cloudDirectoryTimeout
+        self.cloudTimeBudget = cloudTimeBudget
+        self.cloudRootPaths = cloudRootPaths
+    }
+}
+
+public enum KBDiskNodeSkipReason: String, Sendable, Hashable {
+    case cloudStorage
+    case cloudTimeout
+    case dataless
+    case networkMount
+    case externalMount
+    case systemMount
+}
+
+public struct KBDiskCloudSummary: Sendable, Hashable {
+    public var skippedRootCount: Int
+    public var skippedRootPaths: [String]
+    public var datalessFileCount: Int
+    public var datalessDirectoryCount: Int
+    public var skippedDirectoryCount: Int
+    public var timedOutDirectoryCount: Int
+    public var frozen: Bool
+    public var budgetExhausted: Bool
+    public var listingTime: TimeInterval
+
+    public init(skippedRootCount: Int = 0,
+                skippedRootPaths: [String] = [],
+                datalessFileCount: Int = 0,
+                datalessDirectoryCount: Int = 0,
+                skippedDirectoryCount: Int = 0,
+                timedOutDirectoryCount: Int = 0,
+                frozen: Bool = false,
+                budgetExhausted: Bool = false,
+                listingTime: TimeInterval = 0) {
+        self.skippedRootCount = skippedRootCount
+        self.skippedRootPaths = skippedRootPaths
+        self.datalessFileCount = datalessFileCount
+        self.datalessDirectoryCount = datalessDirectoryCount
+        self.skippedDirectoryCount = skippedDirectoryCount
+        self.timedOutDirectoryCount = timedOutDirectoryCount
+        self.frozen = frozen
+        self.budgetExhausted = budgetExhausted
+        self.listingTime = listingTime
+    }
+
+    public static let none = KBDiskCloudSummary()
+
+    public var hasSkips: Bool {
+        skippedRootCount > 0 || datalessFileCount > 0
+            || datalessDirectoryCount > 0 || skippedDirectoryCount > 0
+    }
+}
+
+public struct KBDiskMountSummary: Sendable, Hashable {
+    public var skippedNetworkCount: Int
+    public var skippedExternalCount: Int
+    public var skippedNetworkPaths: [String]
+    public var skippedExternalPaths: [String]
+    public var networkFileSystemTypes: Set<String>
+    public var rootCategory: KBDiskMountCategory?
+
+    public init(skippedNetworkCount: Int = 0,
+                skippedExternalCount: Int = 0,
+                skippedNetworkPaths: [String] = [],
+                skippedExternalPaths: [String] = [],
+                networkFileSystemTypes: Set<String> = [],
+                rootCategory: KBDiskMountCategory? = nil) {
+        self.skippedNetworkCount = skippedNetworkCount
+        self.skippedExternalCount = skippedExternalCount
+        self.skippedNetworkPaths = skippedNetworkPaths
+        self.skippedExternalPaths = skippedExternalPaths
+        self.networkFileSystemTypes = networkFileSystemTypes
+        self.rootCategory = rootCategory
+    }
+
+    public static let none = KBDiskMountSummary()
+
+    public var hasSkips: Bool {
+        skippedNetworkCount > 0 || skippedExternalCount > 0
     }
 }
 
@@ -66,6 +169,8 @@ public struct KBDiskNode: Sendable, Identifiable {
     /// in count-only mode and therefore have no child node. They are not
     /// direct files of this directory.
     public let truncatedFileCount: Int
+    /// Why this node was not traversed even though it exists.
+    public let skipReason: KBDiskNodeSkipReason?
 
     public init(name: String,
                 path: String,
@@ -82,7 +187,8 @@ public struct KBDiskNode: Sendable, Identifiable {
                 children: [KBDiskNode],
                 aggregatedChildren: Int,
                 truncated: Bool,
-                truncatedFileCount: Int = 0) {
+                truncatedFileCount: Int = 0,
+                skipReason: KBDiskNodeSkipReason? = nil) {
         self.name = name
         self.path = path
         self.isDirectory = isDirectory
@@ -99,6 +205,7 @@ public struct KBDiskNode: Sendable, Identifiable {
         self.aggregatedChildren = aggregatedChildren
         self.truncated = truncated
         self.truncatedFileCount = truncatedFileCount
+        self.skipReason = skipReason
     }
 
     /// Depth-first lookup by path. The tree is pruned, so a missing path means
@@ -184,21 +291,31 @@ public struct KBDiskScanProgress: Sendable, Hashable {
     public let bytes: UInt64
     public let denied: Int
     public let elapsed: TimeInterval
+    public let cloudSkippedItems: Int
+    public let cloudFrozen: Bool
 
     public init(path: String, files: Int, folders: Int, bytes: UInt64,
-                denied: Int, elapsed: TimeInterval) {
+                denied: Int, elapsed: TimeInterval,
+                cloudSkippedItems: Int = 0, cloudFrozen: Bool = false) {
         self.path = path
         self.files = files
         self.folders = folders
         self.bytes = bytes
         self.denied = denied
         self.elapsed = elapsed
+        self.cloudSkippedItems = cloudSkippedItems
+        self.cloudFrozen = cloudFrozen
     }
 }
 
 public enum KBDiskTruncationReason: String, Sendable, Hashable, CaseIterable {
     case nodeLimit
     case depthLimit
+    case cloudStorage
+    case cloudPlaceholders
+    case cloudTimeout
+    case networkMounts
+    case externalMounts
 }
 
 /// Describes what a scan could not represent in the visible tree. With a node
@@ -244,6 +361,8 @@ public struct KBDiskScanSnapshot: Sendable {
     /// copy on every later insertion.
     public let filesByDirectory: [String: [KBDiskFile]]
     public let truncation: KBDiskScanTruncation
+    public let cloud: KBDiskCloudSummary
+    public let mounts: KBDiskMountSummary
 
     public init(root: KBDiskNode,
                 largestFiles: [KBDiskFile],
@@ -255,7 +374,9 @@ public struct KBDiskScanSnapshot: Sendable {
                 error: String?,
                 isPartial: Bool = false,
                 filesByDirectory: [String: [KBDiskFile]] = [:],
-                truncation: KBDiskScanTruncation = .none) {
+                truncation: KBDiskScanTruncation = .none,
+                cloud: KBDiskCloudSummary = .none,
+                mounts: KBDiskMountSummary = .none) {
         self.root = root
         self.largestFiles = largestFiles
         self.deniedPaths = deniedPaths
@@ -267,6 +388,8 @@ public struct KBDiskScanSnapshot: Sendable {
         self.isPartial = isPartial
         self.filesByDirectory = filesByDirectory
         self.truncation = truncation
+        self.cloud = cloud
+        self.mounts = mounts
     }
 
     /// Direct files retained for `directory` (empty when the cap was reached
