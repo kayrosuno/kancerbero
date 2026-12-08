@@ -1,0 +1,441 @@
+<title>Three Wolves at the Gate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Design plan: a field-notebook reading page. Cool paper neutrals, pine ink,
+     oxide accent, a live-traffic riff under the hero. Archivo for display,
+     Source Serif 4 for reading, IBM Plex Mono for instrumentation labels. */
+  :root {
+    --bg: #F1F4F0;
+    --surface: #FAFBF8;
+    --ink: #15211D;
+    --muted: #5C6B64;
+    --rule: #D3DCD4;
+    --accent: #AF452E;
+    --accent-soft: #EEDDD5;
+    --pine: #2E5C52;
+    --pine-soft: #DCE7E1;
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --measure: 42rem;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101613;
+      --surface: #161F1B;
+      --ink: #E7ECE7;
+      --muted: #98A69F;
+      --rule: #293631;
+      --accent: #E27A63;
+      --accent-soft: #3A241F;
+      --pine: #7FB3A6;
+      --pine-soft: #1E302B;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101613;
+    --surface: #161F1B;
+    --ink: #E7ECE7;
+    --muted: #98A69F;
+    --rule: #293631;
+    --accent: #E27A63;
+    --accent-soft: #3A241F;
+    --pine: #7FB3A6;
+    --pine-soft: #1E302B;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 1.125rem;
+    line-height: 1.72;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 4rem;
+  }
+
+  .page {
+    max-width: 60rem;
+    margin: 0 auto;
+  }
+
+  /* Masthead */
+  .masthead {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding-block: 1.2rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .masthead .mark { color: var(--ink); font-weight: 500; }
+  .masthead .bar {
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
+  .masthead .tag { color: var(--accent); }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    padding-block: clamp(3rem, 8vw, 5.5rem) clamp(2rem, 4vw, 3rem);
+    max-width: var(--measure);
+    margin-inline: auto;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: -2rem -6rem 0 -6rem;
+    background-image: radial-gradient(var(--rule) 1px, transparent 1px);
+    background-size: 22px 22px;
+    opacity: 0.55;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hero > * { position: relative; z-index: 1; }
+
+  .kicker {
+    margin: 0 0 1.35rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(2.9rem, 8.5vw, 5.4rem);
+    line-height: 0.94;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 1.4rem 0 0;
+    max-width: 34rem;
+    font-size: clamp(1.12rem, 2.2vw, 1.32rem);
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .byline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1.9rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .byline .dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* Traffic riff */
+  .signal {
+    display: block;
+    width: 100%;
+    max-width: 26rem;
+    height: auto;
+    margin-top: 2.4rem;
+    overflow: visible;
+  }
+  .signal .up { fill: var(--accent); }
+  .signal .down { fill: var(--pine); }
+  .signal .axis { stroke: var(--rule); stroke-width: 1; }
+
+  /* Article */
+  article { display: block; }
+  .body {
+    max-width: var(--measure);
+    margin-inline: auto;
+    padding-top: 1rem;
+  }
+  .body p { margin: 0 0 1.35rem; }
+  .body > p:first-of-type::first-letter {
+    float: left;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 3.9rem;
+    line-height: 0.82;
+    padding: 0.16em 0.12em 0 0;
+    color: var(--accent);
+  }
+  .body h2 {
+    margin: 3.2rem 0 1.2rem;
+    padding-top: 1.3rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.45rem, 3.4vw, 1.8rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .body strong {
+    font-weight: 600;
+  }
+  .body code {
+    font-family: var(--mono);
+    font-size: 0.82em;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.08em 0.34em;
+    white-space: nowrap;
+  }
+  .body a, .outro a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    padding-bottom: 0.5px;
+  }
+  .body a:hover, .outro a:hover { border-bottom-color: var(--accent); }
+  .body a:focus-visible, .outro a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  em { font-style: italic; }
+
+  blockquote {
+    max-width: var(--measure);
+    margin: 3rem auto;
+    padding: 1.5rem 0 1.5rem 1.5rem;
+    border-left: 3px solid var(--accent);
+    font-size: clamp(1.35rem, 3vw, 1.7rem);
+    line-height: 1.35;
+    font-style: italic;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  /* Outro */
+  .outro {
+    max-width: var(--measure);
+    margin: 3.5rem auto 0;
+    padding-top: 1.6rem;
+    border-top: 1px solid var(--rule);
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .outro p { margin: 0 0 1rem; }
+  .outro .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.4rem;
+    margin: 0 0 1.6rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .outro .links a {
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 1px solid var(--accent);
+    padding-bottom: 2px;
+  }
+  .outro .links a:hover { color: var(--accent); }
+  .fine {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    line-height: 1.8;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .fine .accent { color: var(--accent); }
+
+  @media (max-width: 640px) {
+    body { font-size: 1.06rem; line-height: 1.68; }
+    .hero::before { inset: -2rem -1.5rem 0 -1.5rem; }
+    .body > p:first-of-type::first-letter { font-size: 3.2rem; }
+    .masthead .tag { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <span class="mark">Kancerbero</span>
+    <span class="bar" aria-hidden="true"></span>
+    <span class="tag">An origin story</span>
+    <span>macOS</span>
+  </header>
+
+  <article>
+    <header class="hero">
+      <p class="kicker">Why I built a network monitor</p>
+      <h1>Three Wolves at the Gate</h1>
+      <p class="dek">Why I built Kancerbero, a native macOS monitor that shows which process is talking to the network — and lets me say no.</p>
+      <div class="byline">
+        <span>Notes from the developer</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>7 min read</span>
+      </div>
+
+      <svg class="signal" viewBox="0 0 312 48" role="img" aria-label="Decorative mirrored traffic graph">
+        <line class="axis" x1="0" y1="24" x2="312" y2="24"></line>
+        <g class="up">
+          <rect x="0" y="18" width="6" height="6"></rect>
+          <rect x="12" y="12" width="6" height="12"></rect>
+          <rect x="24" y="16" width="6" height="8"></rect>
+          <rect x="36" y="7" width="6" height="17"></rect>
+          <rect x="48" y="13" width="6" height="11"></rect>
+          <rect x="60" y="19" width="6" height="5"></rect>
+          <rect x="72" y="9" width="6" height="15"></rect>
+          <rect x="84" y="4" width="6" height="20"></rect>
+          <rect x="96" y="14" width="6" height="10"></rect>
+          <rect x="108" y="10" width="6" height="14"></rect>
+          <rect x="120" y="17" width="6" height="7"></rect>
+          <rect x="132" y="6" width="6" height="18"></rect>
+          <rect x="144" y="13" width="6" height="11"></rect>
+          <rect x="156" y="20" width="6" height="4"></rect>
+          <rect x="168" y="8" width="6" height="16"></rect>
+          <rect x="180" y="5" width="6" height="19"></rect>
+          <rect x="192" y="15" width="6" height="9"></rect>
+          <rect x="204" y="11" width="6" height="13"></rect>
+          <rect x="216" y="18" width="6" height="6"></rect>
+          <rect x="228" y="7" width="6" height="17"></rect>
+          <rect x="240" y="12" width="6" height="12"></rect>
+          <rect x="252" y="19" width="6" height="5"></rect>
+          <rect x="264" y="10" width="6" height="14"></rect>
+          <rect x="276" y="4" width="6" height="20"></rect>
+          <rect x="288" y="15" width="6" height="9"></rect>
+          <rect x="300" y="12" width="6" height="12"></rect>
+        </g>
+        <g class="down">
+          <rect x="0" y="24" width="6" height="8"></rect>
+          <rect x="12" y="24" width="6" height="14"></rect>
+          <rect x="24" y="24" width="6" height="10"></rect>
+          <rect x="36" y="24" width="6" height="6"></rect>
+          <rect x="48" y="24" width="6" height="13"></rect>
+          <rect x="60" y="24" width="6" height="17"></rect>
+          <rect x="72" y="24" width="6" height="9"></rect>
+          <rect x="84" y="24" width="6" height="5"></rect>
+          <rect x="96" y="24" width="6" height="15"></rect>
+          <rect x="108" y="24" width="6" height="11"></rect>
+          <rect x="120" y="24" width="6" height="18"></rect>
+          <rect x="132" y="24" width="6" height="7"></rect>
+          <rect x="144" y="24" width="6" height="12"></rect>
+          <rect x="156" y="24" width="6" height="16"></rect>
+          <rect x="168" y="24" width="6" height="9"></rect>
+          <rect x="180" y="24" width="6" height="5"></rect>
+          <rect x="192" y="24" width="6" height="14"></rect>
+          <rect x="204" y="24" width="6" height="10"></rect>
+          <rect x="216" y="24" width="6" height="17"></rect>
+          <rect x="228" y="24" width="6" height="6"></rect>
+          <rect x="240" y="24" width="6" height="12"></rect>
+          <rect x="252" y="24" width="6" height="15"></rect>
+          <rect x="264" y="24" width="6" height="8"></rect>
+          <rect x="276" y="24" width="6" height="4"></rect>
+          <rect x="288" y="24" width="6" height="13"></rect>
+          <rect x="300" y="24" width="6" height="9"></rect>
+        </g>
+      </svg>
+    </header>
+
+    <div class="body">
+      <p>There is a particular kind of unease that comes from a fan spinning up on a quiet laptop. The machine is warm, something is clearly working, and Activity Monitor offers a number: 38% CPU, 12 MB/s of network traffic. What it does not offer is a name.</p>
+      <p>That was the question I kept asking my Mac: <em>what are you doing, and who are you doing it with?</em> Not in the abstract. I wanted the specific process, the specific connection, the specific remote address. I wanted to know whether the upload was a backup, a browser tab, a sync client, or something I had installed months ago and forgotten. And once I knew, I wanted to be able to stop it.</p>
+      <p>For a long time I assumed the tool existed and I simply had not found it. I tried a lot of them.</p>
+
+      <h2>The tools I used before</h2>
+      <p>Activity Monitor is the obvious first stop. It is good at CPU and memory, and its Network tab gives a clean graph of total traffic. But the graph is aggregate. It tells you the machine is busy; it does not tell you who is making it busy.</p>
+      <p><code>nettop</code> came closest. It is Apple's own command-line network monitor, and it can show traffic per process, per socket, with rates. I used it for years. But it lives in a terminal, its columns are terse, sorting and filtering mean remembering flags, and it gives you a snapshot of the present with no history you can read at a glance. When something spikes, you are already late.</p>
+      <p><code>lsof -i</code> answers a different question: which sockets are open right now. It is wonderful for finding the process holding a port, and I still use it. It does not show rates, it needs <code>sudo</code> to see other users' processes, and reading a wall of open connections is not the same as watching traffic move.</p>
+      <p><code>netstat -anv</code> lists connections, states and counters. Useful, exhaustive, and about as far from a legible answer as a table can get. <code>tcpdump</code> goes one level deeper: actual packets. Wireshark turns those packets into something you can study. Both are superb for investigating a specific problem and both are far too low-level for the everyday question "why is my Mac uploading right now?"</p>
+      <p>On Linux I had used <code>nethogs</code> and <code>iftop</code>, and <code>ss</code> for sockets. <code>nethogs</code> groups bandwidth by process, which is exactly the right idea, but it is a terminal tool on a different operating system.</p>
+      <p>There were also the firewalls. Little Snitch is the reference: mature, polished, and commercial. LuLu is a fine free and open-source alternative. Both do the blocking job well. But I wanted something broader than an alert dialog, and I wanted to understand the whole machine, not only the connections that were being blocked.</p>
+      <p>So the gap was clear. Nothing gave me one native window with the process, the connection, the destination, the rate and the history together, in a form I could read in two seconds. I decided to build that window.</p>
+
+      <h2>Starting with the network</h2>
+      <p>Kancerbero began as a viewer. The first version did one thing: show every process with a network presence, its open connections and its traffic, updating live.</p>
+      <p>I built it in Swift and SwiftUI because I wanted a Mac app, not a web page in a frame. It reads per-process network accounting from macOS itself, the same kind of data <code>nettop</code> uses, and combines it with socket and connection information from the system. There is no packet capture and no interception in the basic view. The app simply asks macOS what it already knows and arranges the answer.</p>
+      <p>That first version already answered my original question. I could sort processes by download rate, open one and see its connections, filter by protocol or TCP state, and watch a mirrored graph of upload and download over the last couple of minutes. It was the window I had been missing.</p>
+      <p>But a monitor is a passive thing. The moment I could see a connection I did not recognize, the next question was inevitable: can I block it?</p>
+
+      <h2>The feature that changed the project</h2>
+      <p>macOS has a framework called Network Extension. It is the supported way for an app to participate in the system's networking: VPNs, DNS proxies, content filters. A content filter is exactly what it sounds like. The system extension sees a flow before it leaves the machine and asks the app for a verdict.</p>
+      <p>That became Kancerbero's filter. Every new connection from a watched process produces a decision: allow once, allow and remember, deny, or deny and remember. Rules can apply to an app, or to an app and a specific destination. You can also flip the whole thing into "block all new connections" mode and approve traffic as it appears.</p>
+      <p>The important design choice is that the filter fails closed. If the app cannot answer, the connection is denied. A monitor that silently allows everything when it is not running would be worse than no monitor at all. The fail-closed rule also means the filter has to be fast and never hang on the interface, so decisions time out instead of freezing the system.</p>
+      <p>This is where Kancerbero stopped being a nicer <code>nettop</code>. It became a tool I could act with: see the flow, decide, and have the decision remembered.</p>
+      <p>The same framework made a second feature possible. A DNS proxy can observe the queries the system relays, so Kancerbero shows a DNS tab with the process, the question, the answer, the latency and the response code. Query names stay in memory only; they are never written to disk or to a log.</p>
+      <p>There are honest limits. The system extension needs a notarized build, macOS 15.6 or later, and your explicit approval in System Settings. It is the kind of permission macOS should ask for. But once it is on, the network stops being a black box.</p>
+      <p>The name fits, by the way. Kancerbero is a play on Cerberus, the guardian at the gates. Its three wolves watch the network, the disks and the processes. The filter is the part that actually growls.</p>
+
+      <h2>Then it kept growing</h2>
+      <p>Once the network was visible, the same question kept pointing at other resources. The app grew one card at a time, each one added because I wanted the answer in the same window instead of a different tool.</p>
+      <p><strong>CPU and GPU.</strong> Per-core load and temperature, package temperature, load averages, task and thread counts, and a process table that also shows GPU usage and GPU time. This is the view that finally explains the spinning fan.</p>
+      <p><strong>Memory.</strong> Memory pressure with history, the composition of memory (app, wired, compressed, cached, free), swap, and the processes actually responsible. Activity Monitor shows memory pressure; Kancerbero shows what is causing it.</p>
+      <p><strong>Energy.</strong> Battery state, a twelve-hour charge graph, per-process watts, wake-ups, and whether an app is preventing sleep. This is the view for a laptop that dies too early.</p>
+      <p><strong>Disk.</strong> The APFS hierarchy with a treemap and a capacity rail, plus a folder analyzer with a radial map and a list of the largest files. The question here is simple and universal: where did my free space go?</p>
+      <p><strong>Daemons.</strong> Every launchd agent and daemon, including runtime jobs, with filters for type, scope, origin and state. You can inspect a plist, its program, arguments and environment, and start, stop, load or disable it without opening Terminal. This one taught me how much of macOS runs in the background that I had never seen.</p>
+      <p><strong>Applications.</strong> Installed apps, widgets and plugins, together with their containers, caches and leftovers, so you can review what an app really owns before removing it.</p>
+      <p><strong>Dock icons.</strong> The Dock icon can become a live graph: CPU, memory pressure, network, disk, GPU, energy, and a few more styles. It is the smallest feature in the app and the one I use most, because it answers the question without opening anything.</p>
+      <p>Around all of this sit the smaller conveniences that make a tool pleasant: keyboard shortcuts for every section, collapsible cards, sortable and resizable tables, and a status bar that explains what the numbers mean.</p>
+
+      <h2>The rules I kept</h2>
+      <p>A few principles shaped the project more than any feature.</p>
+      <p>It had to be native. SwiftUI, Canvas graphs, <code>NSDockTile</code>. No embedded browser, no Electron, no dependency on someone else's rendering engine.</p>
+      <p>It had to be private. No accounts, no analytics, no telemetry, no cloud. Everything is computed on the Mac and kept in memory. The only outbound request, apart from reverse-DNS lookups you can enable yourself, is the signed update check. Logs never include endpoints, IP addresses or DNS queries.</p>
+      <p>Root had to be optional. In local mode the app sees your own processes and sockets. An optional signed background helper extends that to every user and every system service. You choose.</p>
+      <p>And it had to be inspectable. Kancerbero is open source under Apache 2.0, with its architecture, data sources and the reverse-engineering evidence documented. The repository includes scripts that compare the app's numbers with <code>netstat</code>, <code>lsof</code> and Activity Monitor, because a monitor you cannot verify is just another number to trust blindly.</p>
+    </div>
+
+    <blockquote>A monitor you cannot verify is just another number to trust blindly.</blockquote>
+
+    <div class="body">
+      <h2>What it looks like in daily use</h2>
+      <p>I open Kancerbero most mornings, usually before I open anything else. The first glance is the Networking view: which processes have connections, which ones are moving traffic, and whether anything unusual is talking to the outside world. The graph makes a spike obvious in a way a table does not.</p>
+      <p>When I install a new app, I watch the filter. The first time the app tries to connect, I get a decision to make. I approve what makes sense, deny what does not, and the rule is remembered. Over time the list of rules becomes a small map of what I have deliberately allowed on this machine.</p>
+      <p>When the laptop feels slow, I check CPU and memory pressure. When the battery drains, I check energy. When disk space disappears, I open the analyzer. When something starts on its own after login, I look at the daemons list. The Dock icon sits there in between, quietly drawing the last few minutes of CPU or network traffic.</p>
+      <p>The point is not that I look at every number. The point is that the answer is one window away, and that I no longer have to guess.</p>
+
+      <h2>Why I still think it was worth building</h2>
+      <p>The original motivation was almost petty: I wanted to know which process was using my network, and I wanted a simple way to block it. That question turned out to be a door. Behind it were the other questions a computer owner asks constantly — what is using my CPU, my memory, my battery, my disk, my startup — and they all had the same shape.</p>
+      <p>Kancerbero is the tool I wanted and could not find. It is not the only way to answer these questions, and for deep packet work I still reach for Wireshark. But for the everyday version of the question, the one that arrives with a warm laptop and a spinning fan, it is the window I open first.</p>
+      <p>If you have asked your Mac the same question, it is free to try. Kancerbero runs on macOS 14 or later on Apple silicon, the network filter needs macOS 15.6 or later, and it is open source. You can download it from <a href="https://kayros.uno">kayros.uno</a> or follow the code on <a href="https://github.com/kayrosuno/kancerbero">GitHub</a>. A Mac App Store edition is on the way.</p>
+      <p>The gates are yours. It helps to know who is standing at them.</p>
+    </div>
+
+    <footer class="outro">
+      <p class="links">
+        <a href="https://kayros.uno">Download for macOS</a>
+        <a href="https://github.com/kayrosuno/kancerbero">Source on GitHub</a>
+      </p>
+      <p>Kancerbero is a native system monitor for macOS: network, filter, CPU, GPU, memory, energy, disk, launchd and applications in one window. macOS 14+, Apple silicon. Open source under Apache 2.0.</p>
+      <p class="fine">Three wolves at the gates <span class="accent">·</span> No accounts <span class="accent">·</span> No analytics <span class="accent">·</span> Your data stays on your Mac</p>
+    </footer>
+  </article>
+</div>
