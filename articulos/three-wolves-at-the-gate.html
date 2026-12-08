@@ -1,4 +1,4 @@
-<title>Three Wolves at the Gate</title>
+<title>Kancerbero, three Wolves at the Gate for macOS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -283,6 +283,23 @@
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
+
+  .body h3 {
+    margin: 2.2rem 0 0.9rem;
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 1.2rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .caption {
+    margin: -0.3rem 0 1.5rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+  }
 </style>
 
 <div class="page">
@@ -296,7 +313,7 @@
   <article>
     <header class="hero">
       <p class="kicker">Why I built a network monitor</p>
-      <h1>Three Wolves at the Gate</h1>
+      <h1>Kancerbero, three Wolves at the Gate for macOS</h1>
       <p class="dek">Why I built Kancerbero, a native macOS monitor that shows which process is talking to the network — and lets me say no.</p>
       <div class="byline">
         <span>Notes from the developer</span>
@@ -367,65 +384,121 @@
 
     <div class="body">
       <p>There is a particular kind of unease that comes from a fan spinning up on a quiet laptop. The machine is warm, something is clearly working, and Activity Monitor offers a number: 38% CPU, 12 MB/s of network traffic. What it does not offer is a name.</p>
-      <p>That was the question I kept asking my Mac: <em>what are you doing, and who are you doing it with?</em> Not in the abstract. I wanted the specific process, the specific connection, the specific remote address. I wanted to know whether the upload was a backup, a browser tab, a sync client, or something I had installed months ago and forgotten. And once I knew, I wanted to be able to stop it.</p>
-      <p>For a long time I assumed the tool existed and I simply had not found it. I tried a lot of them.</p>
+
+      <p>That was the question I kept asking my Mac: &ldquo;what are you doing, and who are you doing it with?&rdquo;</p>
+
+      <p>Not in the abstract. I wanted the specific process, the specific connection, the specific remote address. I wanted to know whether the upload was a backup, a browser tab, a sync client, or something I had installed months ago and forgotten. And once I knew, I wanted to be able to stop it.</p>
+
+      <p>For a long time I assumed the tool existed and I simply had not found it. I tried a lot of them. Non-members can continue reading here.</p>
 
       <h2>The tools I used before</h2>
+
       <p>Activity Monitor is the obvious first stop. It is good at CPU and memory, and its Network tab gives a clean graph of total traffic. But the graph is aggregate. It tells you the machine is busy; it does not tell you who is making it busy.</p>
-      <p><code>nettop</code> came closest. It is Apple's own command-line network monitor, and it can show traffic per process, per socket, with rates. I used it for years. But it lives in a terminal, its columns are terse, sorting and filtering mean remembering flags, and it gives you a snapshot of the present with no history you can read at a glance. When something spikes, you are already late.</p>
-      <p><code>lsof -i</code> answers a different question: which sockets are open right now. It is wonderful for finding the process holding a port, and I still use it. It does not show rates, it needs <code>sudo</code> to see other users' processes, and reading a wall of open connections is not the same as watching traffic move.</p>
-      <p><code>netstat -anv</code> lists connections, states and counters. Useful, exhaustive, and about as far from a legible answer as a table can get. <code>tcpdump</code> goes one level deeper: actual packets. Wireshark turns those packets into something you can study. Both are superb for investigating a specific problem and both are far too low-level for the everyday question "why is my Mac uploading right now?"</p>
+
+      <p><code>nettop</code> came closest. It is Apple&rsquo;s own command-line network monitor, and it can show traffic per process, per socket, with rates. I used it for years. But it lives in a terminal, its columns are terse, sorting and filtering mean remembering flags, and it gives you a snapshot of the present with no history you can read at a glance. When something spikes, you are already late.</p>
+
+      <p><code>lsof -I</code> answers a different question: which sockets are open right now. It is wonderful for finding the process holding a port, and I still use it. It does not show rates, it needs <code>sudo</code> to see other users&rsquo; processes, and reading a wall of open connections is not the same as watching traffic move.</p>
+
+      <p><code>netstat -anv</code> lists connections, states and counters. Useful, exhaustive, and about as far from a legible answer as a table can get. <code>tcpdump</code> goes one level deeper: actual packets. Wireshark turns those packets into something you can study. Both are superb for investigating a specific problem and both are far too low-level for the everyday question &ldquo;why is my Mac uploading right now?&rdquo;</p>
+
       <p>On Linux I had used <code>nethogs</code> and <code>iftop</code>, and <code>ss</code> for sockets. <code>nethogs</code> groups bandwidth by process, which is exactly the right idea, but it is a terminal tool on a different operating system.</p>
-      <p>There were also the firewalls. Little Snitch is the reference: mature, polished, and commercial. LuLu is a fine free and open-source alternative. Both do the blocking job well. But I wanted something broader than an alert dialog, and I wanted to understand the whole machine, not only the connections that were being blocked.</p>
+
+      <p>There were also another apps do the blocking job well. But I wanted something broader than an alert dialog, and I wanted to understand the whole machine, not only the connections that were being blocked.</p>
+
       <p>So the gap was clear. Nothing gave me one native window with the process, the connection, the destination, the rate and the history together, in a form I could read in two seconds. I decided to build that window.</p>
 
       <h2>Starting with the network</h2>
+
       <p>Kancerbero began as a viewer. The first version did one thing: show every process with a network presence, its open connections and its traffic, updating live.</p>
+
       <p>I built it in Swift and SwiftUI because I wanted a Mac app, not a web page in a frame. It reads per-process network accounting from macOS itself, the same kind of data <code>nettop</code> uses, and combines it with socket and connection information from the system. There is no packet capture and no interception in the basic view. The app simply asks macOS what it already knows and arranges the answer.</p>
+
+      <p class="caption">Kancerbero showing process and active connections for last 10s</p>
+
       <p>That first version already answered my original question. I could sort processes by download rate, open one and see its connections, filter by protocol or TCP state, and watch a mirrored graph of upload and download over the last couple of minutes. It was the window I had been missing.</p>
+
       <p>But a monitor is a passive thing. The moment I could see a connection I did not recognize, the next question was inevitable: can I block it?</p>
 
       <h2>The feature that changed the project</h2>
-      <p>macOS has a framework called Network Extension. It is the supported way for an app to participate in the system's networking: VPNs, DNS proxies, content filters. A content filter is exactly what it sounds like. The system extension sees a flow before it leaves the machine and asks the app for a verdict.</p>
-      <p>That became Kancerbero's filter. Every new connection from a watched process produces a decision: allow once, allow and remember, deny, or deny and remember. Rules can apply to an app, or to an app and a specific destination. You can also flip the whole thing into "block all new connections" mode and approve traffic as it appears.</p>
-      <p>The important design choice is that the filter fails closed. If the app cannot answer, the connection is denied. A monitor that silently allows everything when it is not running would be worse than no monitor at all. The fail-closed rule also means the filter has to be fast and never hang on the interface, so decisions time out instead of freezing the system.</p>
+
+      <h3>The network filter&hellip;</h3>
+
+      <p>macOS has a framework called Network Extension. It is the supported way for an app to participate in the system&rsquo;s networking: VPNs, DNS proxies, content filters. A content filter is exactly what it sounds like.</p>
+
+      <p>The system extension sees a flow before it leaves the machine and asks the app for a verdict.</p>
+
+      <p>That became Kancerbero&rsquo;s filter. Every new connection from a watched process produces a decision: allow once, allow and remember, deny, or deny and remember. Rules can apply to an app, or to an app and a specific destination.</p>
+
+      <p>You can also flip the whole thing into &ldquo;block all new connections&rdquo; mode and approve traffic as it appears.</p>
+
+      <p class="caption">Kancerbero blocking all new connections</p>
+
       <p>This is where Kancerbero stopped being a nicer <code>nettop</code>. It became a tool I could act with: see the flow, decide, and have the decision remembered.</p>
-      <p>The same framework made a second feature possible. A DNS proxy can observe the queries the system relays, so Kancerbero shows a DNS tab with the process, the question, the answer, the latency and the response code. Query names stay in memory only; they are never written to disk or to a log.</p>
+
+      <p class="caption">Kancerbero asking to deny or allow the connection</p>
+
+      <p>The important design choice is that the filter fails closed. If the app cannot answer, the connection is denied. A monitor that silently allows everything when it is not running would be worse than no monitor at all. The fail-closed rule also means the filter has to be fast and never hang on the interface, so decisions time out instead of freezing the system.</p>
+
+      <p class="caption">Filtering rules for silent decision-making</p>
+
+      <h3>The DNS proxy&hellip;</h3>
+
+      <p>The same framework made a second feature possible: A DNS proxy can observe the queries the system relays, so Kancerbero shows a DNS tab with the process, the question, the answer, the latency and the response code. Query names stay in memory only; they are never written to disk or to a log.</p>
+
       <p>There are honest limits. The system extension needs a notarized build, macOS 15.6 or later, and your explicit approval in System Settings. It is the kind of permission macOS should ask for. But once it is on, the network stops being a black box.</p>
+
       <p>The name fits, by the way. Kancerbero is a play on Cerberus, the guardian at the gates. Its three wolves watch the network, the disks and the processes. The filter is the part that actually growls.</p>
 
       <h2>Then it kept growing</h2>
+
       <p>Once the network was visible, the same question kept pointing at other resources. The app grew one card at a time, each one added because I wanted the answer in the same window instead of a different tool.</p>
+
       <p><strong>CPU and GPU.</strong> Per-core load and temperature, package temperature, load averages, task and thread counts, and a process table that also shows GPU usage and GPU time. This is the view that finally explains the spinning fan.</p>
+
       <p><strong>Memory.</strong> Memory pressure with history, the composition of memory (app, wired, compressed, cached, free), swap, and the processes actually responsible. Activity Monitor shows memory pressure; Kancerbero shows what is causing it.</p>
+
       <p><strong>Energy.</strong> Battery state, a twelve-hour charge graph, per-process watts, wake-ups, and whether an app is preventing sleep. This is the view for a laptop that dies too early.</p>
+
       <p><strong>Disk.</strong> The APFS hierarchy with a treemap and a capacity rail, plus a folder analyzer with a radial map and a list of the largest files. The question here is simple and universal: where did my free space go?</p>
+
       <p><strong>Daemons.</strong> Every launchd agent and daemon, including runtime jobs, with filters for type, scope, origin and state. You can inspect a plist, its program, arguments and environment, and start, stop, load or disable it without opening Terminal. This one taught me how much of macOS runs in the background that I had never seen.</p>
+
       <p><strong>Applications.</strong> Installed apps, widgets and plugins, together with their containers, caches and leftovers, so you can review what an app really owns before removing it.</p>
+
       <p><strong>Dock icons.</strong> The Dock icon can become a live graph: CPU, memory pressure, network, disk, GPU, energy, and a few more styles. It is the smallest feature in the app and the one I use most, because it answers the question without opening anything.</p>
+
       <p>Around all of this sit the smaller conveniences that make a tool pleasant: keyboard shortcuts for every section, collapsible cards, sortable and resizable tables, and a status bar that explains what the numbers mean.</p>
 
       <h2>The rules I kept</h2>
+
       <p>A few principles shaped the project more than any feature.</p>
-      <p>It had to be native. SwiftUI, Canvas graphs, <code>NSDockTile</code>. No embedded browser, no Electron, no dependency on someone else's rendering engine.</p>
+
+      <p>It had to be native. No embedded browser, no Electron, no dependency on someone else&rsquo;s rendering engine.</p>
+
       <p>It had to be private. No accounts, no analytics, no telemetry, no cloud. Everything is computed on the Mac and kept in memory. The only outbound request, apart from reverse-DNS lookups you can enable yourself, is the signed update check. Logs never include endpoints, IP addresses or DNS queries.</p>
+
       <p>Root had to be optional. In local mode the app sees your own processes and sockets. An optional signed background helper extends that to every user and every system service. You choose.</p>
-      <p>And it had to be inspectable. Kancerbero is open source under Apache 2.0, with its architecture, data sources and the reverse-engineering evidence documented. The repository includes scripts that compare the app's numbers with <code>netstat</code>, <code>lsof</code> and Activity Monitor, because a monitor you cannot verify is just another number to trust blindly.</p>
-    </div>
 
-    <blockquote>A monitor you cannot verify is just another number to trust blindly.</blockquote>
+      <p>And it had to be inspectable. Kancerbero is open source under Apache 2.0, with its architecture.</p>
 
-    <div class="body">
       <h2>What it looks like in daily use</h2>
+
       <p>I open Kancerbero most mornings, usually before I open anything else. The first glance is the Networking view: which processes have connections, which ones are moving traffic, and whether anything unusual is talking to the outside world. The graph makes a spike obvious in a way a table does not.</p>
+
       <p>When I install a new app, I watch the filter. The first time the app tries to connect, I get a decision to make. I approve what makes sense, deny what does not, and the rule is remembered. Over time the list of rules becomes a small map of what I have deliberately allowed on this machine.</p>
+
       <p>When the laptop feels slow, I check CPU and memory pressure. When the battery drains, I check energy. When disk space disappears, I open the analyzer. When something starts on its own after login, I look at the daemons list. The Dock icon sits there in between, quietly drawing the last few minutes of CPU or network traffic.</p>
+
       <p>The point is not that I look at every number. The point is that the answer is one window away, and that I no longer have to guess.</p>
 
       <h2>Why I still think it was worth building</h2>
-      <p>The original motivation was almost petty: I wanted to know which process was using my network, and I wanted a simple way to block it. That question turned out to be a door. Behind it were the other questions a computer owner asks constantly — what is using my CPU, my memory, my battery, my disk, my startup — and they all had the same shape.</p>
+
+      <p>The original motivation was almost petty: I wanted to know which process was using my network, and I wanted a simple way to block it. That question turned out to be a door. Behind it were the other questions a computer owner asks constantly &mdash; what is using my CPU, my memory, my battery, my disk, my startup &mdash; and they all had the same shape.</p>
+
       <p>Kancerbero is the tool I wanted and could not find. It is not the only way to answer these questions, and for deep packet work I still reach for Wireshark. But for the everyday version of the question, the one that arrives with a warm laptop and a spinning fan, it is the window I open first.</p>
-      <p>If you have asked your Mac the same question, it is free to try. Kancerbero runs on macOS 14 or later on Apple silicon, the network filter needs macOS 15.6 or later, and it is open source. You can download it from <a href="https://kayros.uno">kayros.uno</a> or follow the code on <a href="https://github.com/kayrosuno/kancerbero">GitHub</a>. A Mac App Store edition is on the way.</p>
+
+      <p>If you have asked your Mac the same question, it is free to try. Kancerbero runs on macOS 14 or later on Apple silicon, the network filter needs macOS 15.6 or later, and it is open source. You can download it from <a href="https://kayros.uno">kayros.uno</a> or follow the code on <a href="https://github.com/kayrosuno/kancerbero">GitHub</a>.</p>
+
       <p>The gates are yours. It helps to know who is standing at them.</p>
     </div>
 
