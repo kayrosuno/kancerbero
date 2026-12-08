@@ -17581,6 +17581,65 @@
           }
         }
       }
+    },
+    "Free / not attributed": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer map residual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libre / sin atribuir"
+          }
+        }
+      }
+    },
+    "Not expanded": {
+      "extractionState": "manual",
+      "comment": "Disk analyzer map residual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin expandir"
+          }
+        }
+      }
+    },
+    "counted on disk": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contados en el disco"
+          }
+        }
+      }
+    },
+    "The folder tree is limited to bound memory; files, folders, sizes and Largest files beyond it are still counted.": {
+      "comment": "Disk analyzer truncation banner",
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El árbol de carpetas está limitado para acotar la memoria; los archivos, carpetas, tamaños y Largest files que quedan fuera también se cuentan."
+          }
+        }
+      }
+    },
+    "Folders deeper than the configured depth limit are not expanded, so their contents are not included in the totals.": {
+      "comment": "Disk analyzer truncation banner",
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las carpetas más profundas que el límite configurado no se expanden, así que su contenido no se incluye en los totales."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

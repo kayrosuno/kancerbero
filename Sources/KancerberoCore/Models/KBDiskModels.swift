@@ -8,7 +8,9 @@ public struct KBDiskScanOptions: Sendable, Hashable {
     public var maxDepth: Int
     /// Children retained per directory; the rest are folded into an "Other" node.
     public var maxChildrenRetained: Int
-    /// Global cap on retained directory nodes.
+    /// Global cap on retained directory nodes. Directories beyond the cap are
+    /// still traversed and counted; their totals are folded into the nearest
+    /// retained directory and reported as truncated.
     public var maxNodes: Int
     public var largestFilesLimit: Int
     public var includeHiddenInLargestFiles: Bool
@@ -23,7 +25,7 @@ public struct KBDiskScanOptions: Sendable, Hashable {
                 crossMountPoints: Bool = false,
                 maxDepth: Int = 40,
                 maxChildrenRetained: Int = 200,
-                maxNodes: Int = 150_000,
+                maxNodes: Int = 1_000_000,
                 largestFilesLimit: Int = 100,
                 includeHiddenInLargestFiles: Bool = false,
                 retainDirectoryFiles: Bool = true,
@@ -60,6 +62,10 @@ public struct KBDiskNode: Sendable, Identifiable {
     public let children: [KBDiskNode]
     public let aggregatedChildren: Int
     public let truncated: Bool
+    /// Files included in `fileCount` whose directory subtrees were traversed
+    /// in count-only mode and therefore have no child node. They are not
+    /// direct files of this directory.
+    public let truncatedFileCount: Int
 
     public init(name: String,
                 path: String,
@@ -75,7 +81,8 @@ public struct KBDiskNode: Sendable, Identifiable {
                 folderCount: Int,
                 children: [KBDiskNode],
                 aggregatedChildren: Int,
-                truncated: Bool) {
+                truncated: Bool,
+                truncatedFileCount: Int = 0) {
         self.name = name
         self.path = path
         self.isDirectory = isDirectory
@@ -91,6 +98,7 @@ public struct KBDiskNode: Sendable, Identifiable {
         self.children = children
         self.aggregatedChildren = aggregatedChildren
         self.truncated = truncated
+        self.truncatedFileCount = truncatedFileCount
     }
 
     /// Depth-first lookup by path. The tree is pruned, so a missing path means
@@ -121,7 +129,7 @@ public struct KBDiskNode: Sendable, Identifiable {
     /// even when directories were folded into an aggregate or truncated.
     public var directFileCount: Int {
         let nested = children.reduce(0) { $0 + $1.fileCount }
-        return max(0, fileCount - nested)
+        return max(0, fileCount - nested - truncatedFileCount)
     }
 }
 
@@ -188,6 +196,36 @@ public struct KBDiskScanProgress: Sendable, Hashable {
     }
 }
 
+public enum KBDiskTruncationReason: String, Sendable, Hashable, CaseIterable {
+    case nodeLimit
+    case depthLimit
+}
+
+/// Describes what a scan could not represent in the visible tree. With a node
+/// limit, totals are still complete because the scanner counts omitted
+/// subtrees without retaining them; with a depth limit, contents below the
+/// limit are not counted.
+public struct KBDiskScanTruncation: Sendable, Hashable {
+    public let treeTruncated: Bool
+    /// Directories whose subtrees were traversed in count-only mode.
+    public let omittedSubtreeCount: Int
+    /// Visible nodes flagged truncated (node-limited frames and depth leaves).
+    public let truncatedNodeCount: Int
+    public let reasons: Set<KBDiskTruncationReason>
+
+    public init(treeTruncated: Bool = false,
+                omittedSubtreeCount: Int = 0,
+                truncatedNodeCount: Int = 0,
+                reasons: Set<KBDiskTruncationReason> = []) {
+        self.treeTruncated = treeTruncated
+        self.omittedSubtreeCount = omittedSubtreeCount
+        self.truncatedNodeCount = truncatedNodeCount
+        self.reasons = reasons
+    }
+
+    public static let none = KBDiskScanTruncation()
+}
+
 public struct KBDiskScanSnapshot: Sendable {
     public let root: KBDiskNode
     public let largestFiles: [KBDiskFile]
@@ -205,6 +243,7 @@ public struct KBDiskScanSnapshot: Sendable {
     /// sharing a growing dictionary with the main actor would force a CoW
     /// copy on every later insertion.
     public let filesByDirectory: [String: [KBDiskFile]]
+    public let truncation: KBDiskScanTruncation
 
     public init(root: KBDiskNode,
                 largestFiles: [KBDiskFile],
@@ -215,7 +254,8 @@ public struct KBDiskScanSnapshot: Sendable {
                 cancelled: Bool,
                 error: String?,
                 isPartial: Bool = false,
-                filesByDirectory: [String: [KBDiskFile]] = [:]) {
+                filesByDirectory: [String: [KBDiskFile]] = [:],
+                truncation: KBDiskScanTruncation = .none) {
         self.root = root
         self.largestFiles = largestFiles
         self.deniedPaths = deniedPaths
@@ -226,6 +266,7 @@ public struct KBDiskScanSnapshot: Sendable {
         self.error = error
         self.isPartial = isPartial
         self.filesByDirectory = filesByDirectory
+        self.truncation = truncation
     }
 
     /// Direct files retained for `directory` (empty when the cap was reached

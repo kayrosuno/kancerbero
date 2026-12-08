@@ -416,6 +416,10 @@ final class DiskModel {
             scanRootPath = path
         }
         autoScan = CommandLine.arguments.contains("--disk-scan")
+        if let raw = Self.argumentValue("--disk-max-nodes"),
+           let value = Int(raw), value > 0 {
+            scanOptions.maxNodes = value
+        }
 #endif
         if let identifier = Self.argumentValue("--disk-item") {
             selectedItemID = identifier

@@ -587,13 +587,18 @@ private func printDiskAPFS(_ identifier: String?) {
     }
 }
 
-private func printDiskScan(path: String, top: Int, includeHidden: Bool) {
+private func printDiskScan(path: String, top: Int, includeHidden: Bool,
+                           maxNodes: Int, maxDepth: Int) {
     var options = KBDiskScanOptions()
     options.largestFilesLimit = max(top, 10)
     options.includeHiddenInLargestFiles = includeHidden
+    options.maxNodes = maxNodes
+    options.maxDepth = maxDepth
 
     let snapshot = DiskScanner.scan(rootPath: path, options: options) { _ in }
     write("scan root=\(snapshot.root.path) bytes=\(formatBytes(snapshot.root.allocatedBytes)) logical=\(formatBytes(snapshot.root.logicalBytes)) files=\(snapshot.root.fileCount) folders=\(snapshot.root.folderCount) denied=\(snapshot.deniedPaths.count) duration=\(String(format: "%.2f", snapshot.duration))s cancelled=\(snapshot.cancelled) error=\(snapshot.error ?? "-")\n")
+    let truncation = snapshot.truncation
+    write("truncated=\(truncation.treeTruncated) reasons=[\(truncation.reasons.map(\.rawValue).sorted().joined(separator: ","))] omittedSubtrees=\(truncation.omittedSubtreeCount) truncatedNodes=\(truncation.truncatedNodeCount)\n")
 
     write("folders:\n")
     for child in snapshot.root.children.prefix(max(top, 1)) {
@@ -771,11 +776,15 @@ case "disk":
         printDiskUsage(remainder.count > 1 ? remainder[1] : nil)
     case "scan":
         guard remainder.count >= 2 else {
-            fail("usage: disk scan <path> [--top N] [--hidden]")
+            fail("usage: disk scan <path> [--top N] [--hidden] [--max-nodes N] [--max-depth N]")
         }
         printDiskScan(path: remainder[1],
                       top: integerOption("--top", default: 20),
-                      includeHidden: remainder.contains("--hidden"))
+                      includeHidden: remainder.contains("--hidden"),
+                      maxNodes: integerOption("--max-nodes",
+                                              default: KBDiskScanOptions().maxNodes),
+                      maxDepth: integerOption("--max-depth",
+                                              default: KBDiskScanOptions().maxDepth))
     default:
         fail("usage: disk <volumes|filesystems|info <device>|apfs [device]|usage [device]|scan <path>>")
     }

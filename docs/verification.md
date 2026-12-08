@@ -1374,6 +1374,32 @@ du -skx "$HOME/Documents"     # KB; multiplicar por 1024 para bytes
 - Tolerancia orientativa ±2–5 %. Diferencias esperadas: hard links (se cuentan por entrada),
   clones/compresión/snapshots APFS y rutas denegadas (se reportan aparte).
 - Sin permisos, el escaneo debe continuar, marcar `accessDenied` y listar las rutas denegadas.
+- **Tope de nodos y modo solo conteo**:
+  ```bash
+  PROBE=./build/Build/Products/Debug/KancerberoProbe
+  "$PROBE" disk scan "$HOME/Documents" --top 20 --max-nodes 1000
+  "$PROBE" disk scan "$HOME/Documents" --top 20 --max-nodes 1000000
+  "$PROBE" disk scan "$HOME/Documents" --top 20 --max-depth 5
+  ```
+  Los dos primeros deben dar los mismos bytes/ficheros/carpetas y el mismo Largest files; el de
+  `--max-nodes 1000` añade `truncated=true reasons=[nodeLimit]`, `omittedSubtrees>0` y un árbol
+  visible acotado. `--max-depth 5` debe reportar `reasons=[depthLimit]` y no contar lo que queda
+  por debajo.
+- Test standalone del escáner:
+  ```bash
+  clang -c -I Sources/KancerberoC/include \
+    Sources/KancerberoC/kb_disk_scan.c -o "$TMPDIR/kb_disk_scan.o"
+  xcrun swiftc -parse-as-library \
+    -import-objc-header Sources/KancerberoCore/KancerberoCore-Bridging-Header.h \
+    -I Sources/KancerberoC/include \
+    Sources/KancerberoCore/Models/KBDiskModels.swift \
+    Sources/KancerberoCore/Models/KBDiskSpaceUsage.swift \
+    Sources/KancerberoCore/Collectors/DiskScanner.swift \
+    Tests/KancerberoTests/DiskScannerTestSupport.swift \
+    Tests/KancerberoTests/DiskScannerTruncationTests.swift \
+    "$TMPDIR/kb_disk_scan.o" -o "$TMPDIR/kb-disk-scanner-tests"
+  "$TMPDIR/kb-disk-scanner-tests"
+  ```
 - Conectar/expulsar un volumen externo y comprobar que Volumes se refresca; un volumen desmontado
   aparece sin mount point ni libre/usado.
 - SMART no está disponible por APIs públicas y se muestra como “Unavailable”.
@@ -1388,10 +1414,17 @@ Capturas:
   --screenshot /tmp/kb-disk-analyzer.png --section disk --disk-tab analyzer \
   --disk-path="$HOME/Documents" --disk-scan --screenshot-delay 8
 ./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
+  --screenshot /tmp/kb-disk-truncated.png --section disk --disk-tab analyzer \
+  --disk-path="$HOME/Documents" --disk-scan --disk-max-nodes 1000 \
+  --screenshot-delay 8
+./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   --screenshot /tmp/kb-disk-io.png --section disk --disk-tab io \
   --screenshot-delay 6
 ```
 
+- En la captura `kb-disk-truncated.png` debe verse el banner de árbol limitado, los totales
+  completos (Files/Folders incluyen el modo solo conteo) y el residual del volumen raíz como
+  **Free / not attributed**. Sin tope alcanzado, el banner no aparece.
 - En la captura de I/O, copiar un archivo grande mientras la pestaña está abierta: el gráfico
   (barras espejadas, lecturas arriba y escrituras abajo) y las tasas Read/Write deben moverse;
   la escala vertical se ajusta al mayor valor visible; al pasar el ratón, una línea vertical y un

@@ -250,7 +250,14 @@ struct RadialDiskMap: View {
                 innerRadius: centerRadius,
                 outerRadius: centerRadius + ringWidth,
                 color: .gray.opacity(0.22),
-                label: isRootVolume ? "Not scanned" : "Other",
+                label: isRootVolume
+                    ? String(localized: "Free / not attributed",
+                             comment: "Disk analyzer map residual")
+                    : (focus.truncated
+                        ? String(localized: "Not expanded",
+                                 comment: "Disk analyzer map residual")
+                        : String(localized: "Other",
+                                 comment: "Disk analyzer map residual")),
                 size: residualSize
             ))
         }
