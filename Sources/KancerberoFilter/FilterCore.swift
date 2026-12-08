@@ -147,13 +147,20 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             var verdict: NEFilterNewFlowVerdict
 
             func remember(_ record: inout FlowRecord) {
-                if flows.count < maxFlows || flows[flowID] != nil {
-                    record.state = state
-                    record.deniedReason = reason
-                    record.ruleID = blockAllNewConnections ? nil : rule?.id
-                    flows[flowID] = record
-                    dirtyFlows.insert(flowID)
+                if flows[flowID] == nil {
+                    while flows.count >= maxFlows {
+                        // Every slot is held by an approval-paused flow.
+                        // Unreachable with maxPaused << maxFlows, but keeps the
+                        // old fallback and avoids an infinite loop.
+                        guard evictOldestFlowLocked() else { return }
+                    }
                 }
+                record.state = state
+                record.deniedReason = reason
+                record.ruleID = blockAllNewConnections ? nil : rule?.id
+                flows[flowID] = record
+                dirtyFlows.insert(flowID)
+                removedFlows.remove(flowID)
             }
 
             if isOwnRelay {
@@ -475,6 +482,26 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             record.bytesOut += outbound >= last.outbound ? outbound - last.outbound : outbound
         }
         lastReport[record.id] = (inbound, outbound)
+    }
+
+    /// Makes room in the bounded flow table by dropping the oldest flow that
+    /// is not waiting for approval. The ID travels to the app through
+    /// `removedFlows` so the row disappears; only closed flows go to `history`.
+    private func evictOldestFlowLocked() -> Bool {
+        guard let id = FlowEviction.oldestEvictable(
+            in: flows,
+            startedAt: { $0.startedAt },
+            protecting: Set(paused.keys)
+        ) else {
+            log.debug("flow table at cap with no evictable flow")
+            return false
+        }
+        flows.removeValue(forKey: id)
+        lastReport.removeValue(forKey: id)
+        dirtyFlows.remove(id)
+        removedFlows.insert(id)
+        log.debug("evicted flow \(id.uuidString, privacy: .public) at the \(self.maxFlows, privacy: .public)-flow cap")
+        return true
     }
 
     // MARK: - Push

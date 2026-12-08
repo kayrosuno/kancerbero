@@ -391,7 +391,7 @@ Comportamiento del filtro:
 
 | Límite | Valor | Efecto |
 |---|---|---|
-| Flujos registrados | 2.000 | Al superarlo el veredicto se sigue aplicando, pero el flujo no se guarda ni se muestra |
+| Flujos registrados | 2.000 | Al superarlo se expulsa el flujo activo más antiguo que no esté pausado y se registra el nuevo; el veredicto no cambia y la app elimina esa fila |
 | Historial | 200 flujos cerrados | Se descartan los más antiguos |
 | Flujos pausados | 32 | Los siguientes se deniegan con `too many pending` |
 | Espera TCP | 60 s | Pasado el plazo se deniega |
