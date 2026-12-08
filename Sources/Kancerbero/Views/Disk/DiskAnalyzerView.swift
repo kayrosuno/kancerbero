@@ -65,6 +65,11 @@ struct DiskAnalyzerView: View {
                 if !snapshot.isPartial && !disk.deniedPaths.isEmpty {
                     deniedBanner
                 }
+                if !snapshot.isPartial, !snapshot.cancelled,
+                   snapshot.truncation.treeTruncated {
+                    banner(truncationMessage(snapshot),
+                           icon: "square.stack.3d.down.right", tint: .yellow)
+                }
                 HStack(spacing: 12) {
                     mapCard(snapshot)
                     if let final = disk.scanSnapshot {
@@ -217,7 +222,7 @@ struct DiskAnalyzerView: View {
             SummaryCard(
                 title: "Files",
                 value: KBFormat.compactCount(snapshot.root.fileCount),
-                caption: "counted in the tree",
+                caption: "counted on disk",
                 systemImage: "doc.on.doc",
                 tint: Color(red: 0.16, green: 0.62, blue: 0.94),
                 action: { toggleFocus(.files) },
@@ -484,6 +489,22 @@ struct DiskAnalyzerView: View {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
         }
+    }
+
+    private func truncationMessage(_ snapshot: KBDiskScanSnapshot) -> String {
+        var parts: [String] = []
+        let truncation = snapshot.truncation
+        if truncation.reasons.contains(.nodeLimit) {
+            parts.append(String(
+                localized: "The folder tree is limited to bound memory; files, folders, sizes and Largest files beyond it are still counted.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        if truncation.reasons.contains(.depthLimit) {
+            parts.append(String(
+                localized: "Folders deeper than the configured depth limit are not expanded, so their contents are not included in the totals.",
+                comment: "Disk analyzer truncation banner"))
+        }
+        return parts.joined(separator: " ")
     }
 
     private func banner(_ message: String, icon: String, tint: Color) -> some View {

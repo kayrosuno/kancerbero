@@ -671,7 +671,12 @@
     `ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE`, con `FSOPT_NOFOLLOW`.
   - DFS iterativo con pila de frames; al cerrar un directorio se construye un `KBDiskNode`
     inmutable. Se retienen los `maxChildrenRetained` hijos mayores y el resto se agrupa en un nodo
-    “Other”. Límites `maxDepth`/`maxNodes` marcan `truncated`.
+    “Other”. `maxDepth` produce hojas truncadas y sus contenidos no se cuentan. Al alcanzar
+    `maxNodes` (1 000 000 por defecto), los directorios siguientes se recorren en **modo solo
+    conteo**: no se crean nodos, pero sus ficheros, carpetas y bytes se pliegan en el frame
+    retenido más cercano, así que los totales y Largest files son completos. El snapshot lleva
+    `truncation` (`nodeLimit`/`depthLimit`, `omittedSubtreeCount`, `truncatedNodeCount`) y la UI
+    muestra un banner; el árbol visible queda acotado a `maxNodes`.
   - Se cuentan hidden y packages, pero no se desciende por symlinks ni por puntos de montaje
     (salvo opción). Los errores `EACCES`/`EPERM` se registran como rutas denegadas.
   - Top-N de mayores archivos por inserción ordenada; progreso cada 100 ms; cancelación cooperativa.
@@ -680,7 +685,8 @@
     `maxRetainedFiles` (100 000) de tipo first-come: cuando se agota, los directorios posteriores
     no retienen ficheros (un directorio ya en su tope aún puede sustituir su entrada menor). Los
     ficheros no entran nunca en `children`; el mapa sigue viendo solo directorios. El total exacto
-    de ficheros directos se deriva con `directFileCount` (fileCount menos la suma de los hijos).
+    de ficheros directos se deriva con `directFileCount` (fileCount menos la suma de los hijos y
+    de `truncatedFileCount`, que marca los ficheros contados en modo solo conteo).
   - Snapshots parciales opcionales cada 400 ms (`partial:` en `DiskScanner.scan`): recorren la
     cadena abierta de la pila y reutilizan `closeFrame` para plegar/ordenar, sin mutar la pila
     real. Los frames en `pending` aún no visitados se omiten. Llevan `isPartial: true` y un

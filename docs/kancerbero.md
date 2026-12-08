@@ -218,7 +218,11 @@ El detalle de binarios, permisos, instalación y librerías está en
     para bajar, doble clic en el centro para subir), drill-down, mayores archivos, progreso y
     cancelación. Las tarjetas resumen (Scanned/Files/Folders/Denied) van encima de la barra de
     ruta, en cuatro columnas de ancho fijo que no crecen al ampliar la ventana, y debajo quedan
-    esa barra y los controles de escaneo. **Hidden** viene activado por
+    esa barra y los controles de escaneo. Si el árbol visible alcanza el tope de nodos, el
+    escaneo continúa en modo solo conteo (los totales y Largest files siguen completos) y un
+    banner avisa de que el árbol está limitado; las etiquetas del mapa usan “Free / not
+    attributed” para el residual del volumen raíz y “Not expanded” para una carpeta truncada.
+    **Hidden** viene activado por
     defecto: el mapa y las tablas muestran entradas
     ocultas y Largest files incluye ficheros ocultos (el ajuste se aplica al iniciar el escaneo).
     La selección se comparte entre el mapa, la tabla de contenidos y la de mayores archivos; se

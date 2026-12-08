@@ -21,6 +21,19 @@ public enum DiskScanner {
         ".qlgenerator", ".mdimporter", ".saver"
     ]
 
+    private struct CountTotals {
+        var allocated: UInt64 = 0
+        var logical: UInt64 = 0
+        var files = 0
+        var folders = 0
+    }
+
+    private struct CountDirectory {
+        let path: String
+        let depth: Int
+        let allocated: UInt64
+    }
+
     private struct Frame {
         let name: String
         let path: String
@@ -40,6 +53,10 @@ public enum DiskScanner {
         var pending: [Frame] = []
         /// Direct files retained for the Contents table, largest first.
         var files: [KBDiskFile] = []
+        /// Files counted through a count-only folded subtree; they are part of
+        /// `fileCount` but not direct files of this directory.
+        var truncatedFileCount: Int = 0
+        var didFoldCountOnly = false
     }
 
     private struct LargestFiles {
@@ -108,6 +125,11 @@ public enum DiskScanner {
         var scannedFolders = 0
         var scannedBytes: UInt64 = 0
         var retainedNodes = 1
+        var nodeLimitTruncated = false
+        var depthLimitTruncated = false
+        var omittedSubtreeCount = 0
+        var nodeLimitedNodeCount = 0
+        var depthTruncatedLeafCount = 0
         var cancelled = false
         var scanError: String?
         var lastProgress = startedUptime
@@ -195,7 +217,8 @@ public enum DiskScanner {
                 folderCount: frame.folderCount,
                 children: children,
                 aggregatedChildren: aggregatedChildren,
-                truncated: frame.truncated
+                truncated: frame.truncated,
+                truncatedFileCount: frame.truncatedFileCount
             )
         }
 
@@ -224,6 +247,17 @@ public enum DiskScanner {
             return closeFrame(frame)
         }
 
+        func currentTruncation() -> KBDiskScanTruncation {
+            var reasons: Set<KBDiskTruncationReason> = []
+            if nodeLimitTruncated { reasons.insert(.nodeLimit) }
+            if depthLimitTruncated { reasons.insert(.depthLimit) }
+            return KBDiskScanTruncation(
+                treeTruncated: !reasons.isEmpty,
+                omittedSubtreeCount: omittedSubtreeCount,
+                truncatedNodeCount: nodeLimitedNodeCount + depthTruncatedLeafCount,
+                reasons: reasons)
+        }
+
         func emitPartial(force: Bool = false) {
             guard !stack.isEmpty else { return }
             let now = DispatchTime.now().uptimeNanoseconds
@@ -240,8 +274,116 @@ public enum DiskScanner {
                 duration: Double(now &- startedUptime) / 1_000_000_000,
                 cancelled: false,
                 error: nil,
-                isPartial: true
+                isPartial: true,
+                truncation: currentTruncation()
             ))
+        }
+
+        /// Folds a count-only subtree into the retained frame that discovered
+        /// it. The frame's visible children stay unchanged; the totals and the
+        /// truncated-file marker carry the omitted contents.
+        func foldCountOnly(_ totals: CountTotals, into index: Int) {
+            if !stack[index].didFoldCountOnly {
+                stack[index].didFoldCountOnly = true
+                nodeLimitedNodeCount += 1
+            }
+            stack[index].allocated &+= totals.allocated
+            stack[index].logical &+= totals.logical
+            stack[index].fileCount += totals.files
+            stack[index].folderCount += totals.folders
+            stack[index].truncatedFileCount += totals.files
+            stack[index].truncated = true
+            omittedSubtreeCount += 1
+            nodeLimitTruncated = true
+        }
+
+        /// Traverses a directory subtree after the visible-node cap, counting
+        /// files, folders and bytes without retaining nodes. The boundary
+        /// directory's own allocation is passed in because its entry was
+        /// already counted by the retained parent.
+        func scanCountOnly(path: String, depth: Int,
+                           ownAllocated: UInt64) -> CountTotals {
+            var totals = CountTotals()
+            var pending = [CountDirectory(path: path, depth: depth,
+                                          allocated: ownAllocated)]
+            while let directory = pending.popLast() {
+                if cancelled { break }
+                if Task.isCancelled {
+                    cancelled = true
+                    break
+                }
+
+                totals.allocated &+= directory.allocated
+                if directory.depth >= options.maxDepth {
+                    depthLimitTruncated = true
+                    depthTruncatedLeafCount += 1
+                    continue
+                }
+
+                var pointer: UnsafeMutablePointer<kb_disk_entry>?
+                var count = 0
+                let result = kb_disk_list_directory(directory.path, &pointer, &count)
+                guard result == 0 else {
+                    denied(directory.path, code: result)
+                    continue
+                }
+                guard let base = pointer, count > 0 else {
+                    reportProgress(path: directory.path)
+                    emitPartial()
+                    continue
+                }
+                defer { kb_disk_entries_free(base) }
+
+                for index in 0..<count {
+                    if index & 0x1FF == 0 && Task.isCancelled {
+                        cancelled = true
+                        break
+                    }
+
+                    let entry = base[index]
+                    let name = KBInterop.string(entry.name)
+                    guard !name.isEmpty else { continue }
+                    let childPath = join(directory.path, name)
+                    let isDirectory = (entry.flags & EntryFlag.directory) != 0
+                    let isMountPoint = (entry.flags & EntryFlag.mountPoint) != 0
+
+                    scannedBytes &+= entry.alloc_size
+
+                    if isDirectory {
+                        scannedFolders += 1
+                        totals.folders += 1
+                        if isMountPoint && !options.crossMountPoints {
+                            totals.allocated &+= entry.alloc_size
+                            continue
+                        }
+                        if directory.depth + 1 >= options.maxDepth {
+                            totals.allocated &+= entry.alloc_size
+                            depthLimitTruncated = true
+                            depthTruncatedLeafCount += 1
+                            continue
+                        }
+                        pending.append(CountDirectory(
+                            path: childPath,
+                            depth: directory.depth + 1,
+                            allocated: entry.alloc_size))
+                    } else {
+                        scannedFiles += 1
+                        totals.files += 1
+                        totals.allocated &+= entry.alloc_size
+                        totals.logical &+= entry.total_size
+                        largestFiles.consider(KBDiskFile(
+                            name: name,
+                            path: childPath,
+                            allocatedBytes: entry.alloc_size,
+                            logicalBytes: entry.total_size,
+                            isHidden: name.hasPrefix(".")))
+                    }
+                    reportProgress(path: directory.path)
+                    emitPartial()
+                }
+                if cancelled { break }
+            }
+            return totals
         }
 
         emitPartial(force: true)
@@ -257,6 +399,9 @@ public enum DiskScanner {
                 let frame = stack[currentIndex]
 
                 if frame.depth >= options.maxDepth {
+                    stack[currentIndex].truncated = true
+                    depthLimitTruncated = true
+                    depthTruncatedLeafCount += 1
                     continue
                 }
 
@@ -327,8 +472,7 @@ public enum DiskScanner {
                             continue
                         }
 
-                        if retainedNodes >= options.maxNodes ||
-                            frame.depth + 1 >= options.maxDepth {
+                        if frame.depth + 1 >= options.maxDepth {
                             let node = KBDiskNode(
                                 name: name,
                                 path: childPath,
@@ -348,7 +492,22 @@ public enum DiskScanner {
                             )
                             stack[currentIndex].folderCount += 1
                             stack[currentIndex].truncated = true
+                            depthLimitTruncated = true
+                            depthTruncatedLeafCount += 1
                             attach(node, to: currentIndex)
+                            continue
+                        }
+
+                        if retainedNodes >= options.maxNodes {
+                            // The parent already counts this directory once;
+                            // the helper adds only the omitted descendants.
+                            stack[currentIndex].folderCount += 1
+                            let totals = scanCountOnly(
+                                path: childPath,
+                                depth: frame.depth + 1,
+                                ownAllocated: entry.alloc_size)
+                            foldCountOnly(totals, into: currentIndex)
+                            if cancelled { break }
                             continue
                         }
 
@@ -447,7 +606,8 @@ public enum DiskScanner {
                     duration: Date().timeIntervalSince(startedAt),
                     cancelled: cancelled,
                     error: scanError,
-                    filesByDirectory: filesByDirectory
+                    filesByDirectory: filesByDirectory,
+                    truncation: currentTruncation()
                 )
             }
         }
@@ -503,7 +663,8 @@ public enum DiskScanner {
             duration: Date().timeIntervalSince(startedAt),
             cancelled: cancelled,
             error: scanError,
-            filesByDirectory: filesByDirectory
+            filesByDirectory: filesByDirectory,
+            truncation: currentTruncation()
         )
     }
 
