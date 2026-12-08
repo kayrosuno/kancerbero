@@ -4,7 +4,7 @@
 //   build     = YYMMDDHHMM (UTC, strictly increasing)
 // The last version component is exactly the build.
 // Change the prefix with scripts/set-version.sh (<major.minor>).
-KANCERBERO_VERSION_PREFIX = 0.3
+KANCERBERO_VERSION_PREFIX = 0.4
 
 // Fallbacks used only when the generated xcconfig does not exist (a target-only
 // build without the scheme pre-action, or a broken generator).
