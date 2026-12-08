@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kancerbero, three Wolves at the Gate for macOS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -300,6 +302,25 @@
     line-height: 1.5;
     letter-spacing: 0.02em;
   }
+
+  .body figure {
+    margin: 2.2rem 0;
+  }
+  .body figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    box-shadow: 0 18px 50px rgba(21, 33, 29, 0.10);
+  }
+  .body figcaption {
+    margin-top: 0.7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
 </style>
 
 <div class="page">
@@ -413,7 +434,10 @@
 
       <p>I built it in Swift and SwiftUI because I wanted a Mac app, not a web page in a frame. It reads per-process network accounting from macOS itself, the same kind of data <code>nettop</code> uses, and combines it with socket and connection information from the system. There is no packet capture and no interception in the basic view. The app simply asks macOS what it already knows and arranges the answer.</p>
 
-      <p class="caption">Kancerbero showing process and active connections for last 10s</p>
+      <figure>
+        <img src="images/kancerbero-networking.png" alt="Kancerbero Networking view with per-process traffic and connections." width="1600" height="999">
+        <figcaption>Kancerbero showing process and active connections for last 10s</figcaption>
+      </figure>
 
       <p>That first version already answered my original question. I could sort processes by download rate, open one and see its connections, filter by protocol or TCP state, and watch a mirrored graph of upload and download over the last couple of minutes. It was the window I had been missing.</p>
 
@@ -431,19 +455,32 @@
 
       <p>You can also flip the whole thing into &ldquo;block all new connections&rdquo; mode and approve traffic as it appears.</p>
 
-      <p class="caption">Kancerbero blocking all new connections</p>
+      <figure>
+        <img src="images/kancerbero-blocking.png" alt="Kancerbero blocking all new connections." width="1600" height="999">
+        <figcaption>Kancerbero blocking all new connections</figcaption>
+      </figure>
 
       <p>This is where Kancerbero stopped being a nicer <code>nettop</code>. It became a tool I could act with: see the flow, decide, and have the decision remembered.</p>
 
-      <p class="caption">Kancerbero asking to deny or allow the connection</p>
+      <figure>
+        <img src="images/kancerbero-allow-deny.png" alt="Kancerbero asking whether to allow or deny a connection." width="1600" height="841">
+        <figcaption>Kancerbero asking to deny or allow the connection</figcaption>
+      </figure>
 
       <p>The important design choice is that the filter fails closed. If the app cannot answer, the connection is denied. A monitor that silently allows everything when it is not running would be worse than no monitor at all. The fail-closed rule also means the filter has to be fast and never hang on the interface, so decisions time out instead of freezing the system.</p>
 
-      <p class="caption">Filtering rules for silent decision-making</p>
+      <figure>
+        <img src="images/kancerbero-filter-rules.png" alt="Kancerbero filter rules and remembered decisions." width="1600" height="1291">
+        <figcaption>Filtering rules for silent decision-making</figcaption>
+      </figure>
 
       <h3>The DNS proxy&hellip;</h3>
 
       <p>The same framework made a second feature possible: A DNS proxy can observe the queries the system relays, so Kancerbero shows a DNS tab with the process, the question, the answer, the latency and the response code. Query names stay in memory only; they are never written to disk or to a log.</p>
+
+      <figure>
+        <img src="images/kancerbero-dns.png" alt="Kancerbero DNS tab showing captured queries." width="1600" height="999">
+      </figure>
 
       <p>There are honest limits. The system extension needs a notarized build, macOS 15.6 or later, and your explicit approval in System Settings. It is the kind of permission macOS should ask for. But once it is on, the network stops being a black box.</p>
 
@@ -455,17 +492,49 @@
 
       <p><strong>CPU and GPU.</strong> Per-core load and temperature, package temperature, load averages, task and thread counts, and a process table that also shows GPU usage and GPU time. This is the view that finally explains the spinning fan.</p>
 
+      <figure>
+        <img src="images/kancerbero-cpu.png" alt="Kancerbero CPU and GPU view with per-core load and process table." width="1600" height="431">
+      </figure>
+
       <p><strong>Memory.</strong> Memory pressure with history, the composition of memory (app, wired, compressed, cached, free), swap, and the processes actually responsible. Activity Monitor shows memory pressure; Kancerbero shows what is causing it.</p>
+
+      <figure>
+        <img src="images/kancerbero-memory.png" alt="Kancerbero memory pressure, composition and processes." width="1600" height="404">
+      </figure>
 
       <p><strong>Energy.</strong> Battery state, a twelve-hour charge graph, per-process watts, wake-ups, and whether an app is preventing sleep. This is the view for a laptop that dies too early.</p>
 
+      <figure>
+        <img src="images/kancerbero-energy.png" alt="Kancerbero battery, energy and wake-ups view." width="1600" height="367">
+      </figure>
+
       <p><strong>Disk.</strong> The APFS hierarchy with a treemap and a capacity rail, plus a folder analyzer with a radial map and a list of the largest files. The question here is simple and universal: where did my free space go?</p>
+
+      <figure>
+        <img src="images/kancerbero-disk-statistics.png" alt="Kancerbero disk statistics and activity." width="1600" height="419">
+      </figure>
+
+      <figure>
+        <img src="images/kancerbero-disk-volumes.png" alt="Kancerbero APFS volumes and disk hierarchy." width="1600" height="838">
+      </figure>
 
       <p><strong>Daemons.</strong> Every launchd agent and daemon, including runtime jobs, with filters for type, scope, origin and state. You can inspect a plist, its program, arguments and environment, and start, stop, load or disable it without opening Terminal. This one taught me how much of macOS runs in the background that I had never seen.</p>
 
+      <figure>
+        <img src="images/kancerbero-daemons.png" alt="Kancerbero launchd services, agents and daemons." width="1600" height="302">
+      </figure>
+
       <p><strong>Applications.</strong> Installed apps, widgets and plugins, together with their containers, caches and leftovers, so you can review what an app really owns before removing it.</p>
 
+      <figure>
+        <img src="images/kancerbero-applications.png" alt="Kancerbero installed applications, widgets and plugins." width="1600" height="315">
+      </figure>
+
       <p><strong>Dock icons.</strong> The Dock icon can become a live graph: CPU, memory pressure, network, disk, GPU, energy, and a few more styles. It is the smallest feature in the app and the one I use most, because it answers the question without opening anything.</p>
+
+      <figure>
+        <img src="images/kancerbero-dock-icons.png" alt="Kancerbero Dock icons showing power, GPU, disk, CPU and network graphs." width="740" height="150">
+      </figure>
 
       <p>Around all of this sit the smaller conveniences that make a tool pleasant: keyboard shortcuts for every section, collapsible cards, sortable and resizable tables, and a status bar that explains what the numbers mean.</p>
 
