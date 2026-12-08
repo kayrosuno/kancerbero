@@ -874,6 +874,14 @@
   `CFBundleVersion` de `Resources/Filter/Info.plist` se genera desde ahí y no se edita a mano.
   `scripts/build-release.sh` hace `clean` + `build` y sysextd reemplaza la copia staged que sigue
   corriendo desde `/Library/SystemExtensions`.
+- **Historial y resync**: la extensión conserva los flujos cerrados en orden de cierre
+  (antiguo→nuevo); la app los invierte a nuevo→antiguo para que `recentBlocks` y el recorte a
+  200 sean coherentes tanto en el snapshot como en los pushes. Cada `FilterPush` lleva un
+  `sequence` monótono opcional; la app lo rastrea y, si detecta un hueco o un push que no
+  decodifica, pide un snapshot completo (`snapshotRequest`) con un solo request en vuelo,
+  throttle de 2 s y como máximo dos reintentos. El snapshot incluye su propia `sequence` para
+  rechazar una respuesta más antigua que un push ya aplicado. Ambos campos son opcionales y el
+  schema sigue en 1.
 - UI: pestaña **Filter** (flujos con RX/TX y estado), escudo por fila en **Processes** con el
   badge de la política activa al lado (Ask/Allow/Deny) cuando el proceso está vigilado, hoja de
   aprobación en `RootView` (`FilterApprovalSheet`: icono y nombre grandes, destino a 30 pt,
@@ -935,8 +943,10 @@
   con `Tests/KancerberoTests/DNSMessageTests.swift`.
 - Estado y transporte: la extensión guarda hasta 500 registros en memoria (sin disco) y los
   empuja en `FilterPush.dns` (máximo 64 por flush) con `removedDNS`; el snapshot inicial incluye
-  `dnsQueries`. `FilterStatus` añade `dnsProxyRunning` y `dnsLastError`. Los campos son opcionales
-  y no se sube el schema, así que app y extensión de versiones distintas siguen conectando.
+  `dnsQueries`. Al llegar al tope, `pruneLocked` expulsa el registro con `startedAt` más antiguo
+  y lo añade a `removedDNS`, así que la tabla sigue aceptando consultas nuevas. `FilterStatus`
+  añade `dnsProxyRunning` y `dnsLastError`. Los campos son opcionales y no se sube el schema, así
+  que app y extensión de versiones distintas siguen conectando.
 - UI: sub-pestaña **DNS** (`NetworkingTab.dns`) con tabla Time/Process/Domain/Type/Answer/
   Latency/RCode/Resolver, búsqueda, selección y orden, estados de captura y aviso de build
   antiguo; en la barra de búsqueda, junto al filtro, el estado y los cuatro contadores

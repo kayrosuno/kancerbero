@@ -209,7 +209,9 @@ Pendiente para producción:
 - La entrada de reglas y decisiones es pequeño y acotado: payload ≤ 1 MB, reglas y decisiones
   recordadas por ruta de ejecutable, `pending` máximo 32 flujos pausados, snapshot de flujos
   acotado (2.000 activos + 200 en historial). Cada mensaje se decodifica con
-  `PropertyListDecoder` desde `Data`; un payload inválido se descarta.
+  `PropertyListDecoder` desde `Data`; un payload inválido se descarta. Los pushes llevan un
+  contador monótono opcional que no contiene datos de usuario y solo sirve para detectar
+  pérdidas y pedir un snapshot.
 - El filtro (`NEFilterDataProvider`) no lee contenido de paquetes: entrega metadatos de flujo y
   contadores agregados. El tráfico excluido por Apple no se contabiliza. El provider DNS se
   describe en la sección siguiente.

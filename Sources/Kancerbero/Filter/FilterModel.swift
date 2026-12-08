@@ -45,6 +45,14 @@ final class FilterModel {
     private var reconnectTask: Task<Void, Never>?
     private var lastApprovalRecheck = Date.distantPast
     private var notificationAuthorized = false
+    private var pushSequence = FilterPushSequenceTracker()
+    private var isResyncing = false
+    private var resyncRequestedWhileBusy = false
+    private var resyncAttempts = 0
+    private var lastResyncAt = Date.distantPast
+
+    private static let resyncMinimumInterval: TimeInterval = 2
+    private static let maxResyncAttempts = 2
 
     private static let rulesKey = "filterRules.v1"
     private static let rememberedKey = "filterRemembered.v1"
@@ -488,6 +496,11 @@ final class FilterModel {
 
         client?.disconnect()
         runningExtensionBuild = nil
+        pushSequence.reset()
+        isResyncing = false
+        resyncRequestedWhileBusy = false
+        resyncAttempts = 0
+        lastResyncAt = .distantPast
         let client = FilterXPCClient()
         client.configure(
             onPush: { [weak self] push in
@@ -499,12 +512,18 @@ final class FilterModel {
                 self.isConnected = connected
                 if !connected {
                     self.runningExtensionBuild = nil
+                    self.pushSequence.reset()
+                    self.isResyncing = false
+                    self.resyncRequestedWhileBusy = false
                 }
                 if changed {
                     KBLog.notice("filter XPC \(connected ? "connected" : "disconnected")",
                                  category: .xpc)
                 }
                 self.syncDNSContext()
+            },
+            onDecodeFailure: { [weak self] in
+                self?.requestSnapshotResync()
             }
         )
         self.client = client
@@ -518,10 +537,72 @@ final class FilterModel {
         syncDNSContext()
         await pushRules()
 
-        if let reply = await client.request(FilterCodec.envelope(.snapshotRequest)),
-           let envelope = try? FilterCodec.decodeEnvelope(reply),
-           let snapshot = try? FilterCodec.decodePayload(FilterSnapshot.self, from: envelope) {
-            apply(snapshot)
+        if let snapshot = await fetchSnapshot(client: client) {
+            if !applySnapshot(snapshot, from: client) {
+                requestSnapshotResync()
+            }
+        } else {
+            requestSnapshotResync()
+        }
+    }
+
+    private func fetchSnapshot(client: FilterXPCClient) async -> FilterSnapshot? {
+        guard let reply = await client.request(FilterCodec.envelope(.snapshotRequest)),
+              let envelope = try? FilterCodec.decodeEnvelope(reply) else { return nil }
+        return try? FilterCodec.decodePayload(FilterSnapshot.self, from: envelope)
+    }
+
+    /// Returns false when a push newer than the snapshot was already applied.
+    private func applySnapshot(_ snapshot: FilterSnapshot,
+                               from client: FilterXPCClient) -> Bool {
+        guard self.client === client else { return true }
+        if let sequence = snapshot.sequence, let last = pushSequence.last, sequence < last {
+            return false
+        }
+        apply(snapshot)
+        if let sequence = snapshot.sequence {
+            pushSequence.reset(to: sequence)
+        }
+        return true
+    }
+
+    private func requestSnapshotResync() {
+        if isResyncing {
+            resyncRequestedWhileBusy = true
+            return
+        }
+        guard client != nil else { return }
+        isResyncing = true
+        Task { [weak self] in
+            guard let self else { return }
+            let wait = Self.resyncMinimumInterval
+                - Date().timeIntervalSince(self.lastResyncAt)
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+            }
+            guard let client = self.client, client.isConnected else {
+                self.isResyncing = false
+                return
+            }
+            self.lastResyncAt = Date()
+            // Gaps seen while waiting are covered by this snapshot; only gaps
+            // during the round trip need another pass.
+            self.resyncRequestedWhileBusy = false
+            let snapshot = await self.fetchSnapshot(client: client)
+            let applied = snapshot.map { self.applySnapshot($0, from: client) } ?? false
+            self.isResyncing = false
+            if applied {
+                self.resyncAttempts = 0
+                if self.resyncRequestedWhileBusy {
+                    self.requestSnapshotResync()
+                }
+            } else if self.resyncAttempts < Self.maxResyncAttempts {
+                self.resyncAttempts += 1
+                self.requestSnapshotResync()
+            } else {
+                self.resyncAttempts = 0
+                KBLog.error("filter snapshot resync retries exhausted", category: .xpc)
+            }
         }
     }
 
@@ -555,7 +636,7 @@ final class FilterModel {
         // the decision never reached it and it must be shown again.
         locallyResolved.removeAll()
         pending = snapshot.pending
-        history = snapshot.history
+        history = Array(snapshot.history.reversed())
         dnsQueries = Array((snapshot.dnsQueries ?? [])
             .sorted { $0.startedAt > $1.startedAt }
             .prefix(500))
@@ -564,6 +645,10 @@ final class FilterModel {
     }
 
     private func apply(_ push: FilterPush) {
+        if pushSequence.observe(push.sequence) {
+            KBLog.notice("filter push sequence gap; requesting snapshot", category: .xpc)
+            requestSnapshotResync()
+        }
         if let status = push.status {
             self.status = status
         }
@@ -615,7 +700,7 @@ final class FilterModel {
         }
 
         if !push.history.isEmpty {
-            history.insert(contentsOf: push.history, at: 0)
+            history.insert(contentsOf: push.history.reversed(), at: 0)
             if history.count > 200 {
                 history.removeLast(history.count - 200)
             }

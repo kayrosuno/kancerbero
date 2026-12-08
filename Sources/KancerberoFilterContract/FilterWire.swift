@@ -60,6 +60,9 @@ public struct FilterPush: Codable, Sendable {
     public var dns: [DNSQueryRecord]?
     /// DNS queries evicted from the extension's ring buffer, or cleared.
     public var removedDNS: [UUID]?
+    /// Monotonic broadcast counter. Optional so an app can talk to an older
+    /// extension; a gap tells the app to request a fresh snapshot.
+    public var sequence: UInt64?
 
     public init(status: FilterStatus? = nil,
                 pending: [FilterRequest] = [],
@@ -68,7 +71,8 @@ public struct FilterPush: Codable, Sendable {
                 removedFlows: [UUID] = [],
                 history: [FlowRecord] = [],
                 dns: [DNSQueryRecord]? = nil,
-                removedDNS: [UUID]? = nil) {
+                removedDNS: [UUID]? = nil,
+                sequence: UInt64? = nil) {
         self.status = status
         self.pending = pending
         self.resolved = resolved
@@ -77,6 +81,7 @@ public struct FilterPush: Codable, Sendable {
         self.history = history
         self.dns = dns
         self.removedDNS = removedDNS
+        self.sequence = sequence
     }
 
     public var isEmpty: Bool {

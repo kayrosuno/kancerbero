@@ -337,7 +337,8 @@ sandboxeada debe empezar por uno de sus App Groups; no se usa para compartir est
 2. `handleNewFlow(_:)` decide cada flujo nuevo; `handle(_ report:)` acumula bytes y cierra
    registros.
 3. `stopFilter(with:completionHandler:)` para el core: resuelve los flujos pausados con `drop`,
-   invalida el listener y guarda reglas y decisiones recordadas.
+   envía sus IDs como `resolved` a la app (la hoja de aprobación se cierra) e invalida el
+   listener solo si no queda ningún provider. Reglas y decisiones ya están en `rules.plist`.
 4. Reglas y decisiones recordadas se persisten en `rules.plist` dentro del container sandbox de
    la extensión (`Application Support/KancerberoFilter/rules.plist`), así que siguen aplicándose
    tras un reinicio sin la app. Los flujos y el historial viven solo en memoria.
@@ -388,6 +389,13 @@ Comportamiento del filtro:
 - **Contadores**: cada veredicto lleva `shouldReport = true` y
   `statisticsReportFrequency = .medium`; `handle(_ report:)` acumula
   `bytesInboundCount`/`bytesOutboundCount` por flujo. Son contadores agregados del kernel.
+- **Historial**: la extensión guarda los flujos cerrados en orden antiguo→nuevo; la app los
+  invierte a nuevo→antiguo para que **Recent blocks** y el recorte a 200 usen siempre el mismo
+  extremo.
+- **Pushes y resync**: cada broadcast lleva un `sequence` monótono opcional. La app detecta
+  huecos de secuencia (o fallos de decodificación) y pide un snapshot completo, con un solo
+  request en vuelo, throttle de 2 s y reintentos acotados. El campo es opcional y el schema
+  sigue en 1, así que app y extensión de versiones distintas siguen conectando.
 
 | Límite | Valor | Efecto |
 |---|---|---|
@@ -619,7 +627,8 @@ extension, y por eso no depende de nada del sistema más allá de Foundation.
 | Archivo | Contenido |
 |---|---|
 | `FilterModels.swift` | `FilterVersion`, `FilterPolicy`, `FilterRule`, `FilterRemember`, `RememberedDecision`, `FilterEndpoint`, `FilterFlowState`, `FilterRequest`, `FlowRecord`, `FilterStatus`, `FilterRuleSnapshot`, `FilterSnapshot`, `FilterDecisionKind`, `FilterDecisionMessage` |
-| `FilterWire.swift` | `FilterEnvelope` (`hello`, `helloAck`, `setRules`, `setRulesAck`, `decide`, `decideAck`, `snapshotRequest`, `snapshot`, `push`), `FilterHello`, `FilterAck`, `FilterPush` y `FilterCodec` (`PropertyListEncoder` binario) |
+| `FilterWire.swift` | `FilterEnvelope` (`hello`, `helloAck`, `setRules`, `setRulesAck`, `decide`, `decideAck`, `snapshotRequest`, `snapshot`, `push`), `FilterHello`, `FilterAck`, `FilterPush` (con `sequence` opcional) y `FilterCodec` (`PropertyListEncoder` binario) |
+| `FilterPushSequence.swift` | `FilterPushSequenceTracker`: detección de huecos en el contador de pushes para pedir un snapshot |
 | `FilterXPC.swift` | `KancerberoFilterXPC`, `KancerberoFilterClientXPC`, `FilterXPCNames` y el requisito de firma del cliente |
 
 ### Constantes
