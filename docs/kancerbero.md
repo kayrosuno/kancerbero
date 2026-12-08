@@ -225,6 +225,10 @@ El detalle de binarios, permisos, instalación y librerías está en
     **Hidden** viene activado por
     defecto: el mapa y las tablas muestran entradas
     ocultas y Largest files incluye ficheros ocultos (el ajuste se aplica al iniciar el escaneo).
+    Los toggles **Cloud**, **NAS** y **USB** deciden si se recorren iCloud/CloudStorage, los
+    volúmenes de red (SMB/AFP/NFS/WebDAV) y los discos USB/externos; por defecto quedan fuera y un
+    banner resume lo omitido. En Cloud se saltan los placeholders no descargados y se aplica un
+    límite de tiempo para evitar bloqueos.
     La selección se comparte entre el mapa, la tabla de contenidos y la de mayores archivos; se
     limpia al navegar o al iniciar un escaneo, y en sectores anidados el mapa resalta el sector
     exacto mientras la tabla resalta su ancestro de primer nivel. **Contents** lista carpetas y

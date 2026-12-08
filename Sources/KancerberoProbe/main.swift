@@ -588,17 +588,28 @@ private func printDiskAPFS(_ identifier: String?) {
 }
 
 private func printDiskScan(path: String, top: Int, includeHidden: Bool,
-                           maxNodes: Int, maxDepth: Int) {
+                           maxNodes: Int, maxDepth: Int,
+                           includeCloud: Bool, includeNAS: Bool, includeUSB: Bool,
+                           cloudTimeout: Double, cloudBudget: Double) {
     var options = KBDiskScanOptions()
     options.largestFilesLimit = max(top, 10)
     options.includeHiddenInLargestFiles = includeHidden
     options.maxNodes = maxNodes
     options.maxDepth = maxDepth
+    options.includeCloudStorage = includeCloud
+    options.includeNetworkMounts = includeNAS
+    options.includeExternalMounts = includeUSB
+    options.cloudDirectoryTimeout = max(0, cloudTimeout)
+    options.cloudTimeBudget = max(0, cloudBudget)
 
     let snapshot = DiskScanner.scan(rootPath: path, options: options) { _ in }
     write("scan root=\(snapshot.root.path) bytes=\(formatBytes(snapshot.root.allocatedBytes)) logical=\(formatBytes(snapshot.root.logicalBytes)) files=\(snapshot.root.fileCount) folders=\(snapshot.root.folderCount) denied=\(snapshot.deniedPaths.count) duration=\(String(format: "%.2f", snapshot.duration))s cancelled=\(snapshot.cancelled) error=\(snapshot.error ?? "-")\n")
     let truncation = snapshot.truncation
     write("truncated=\(truncation.treeTruncated) reasons=[\(truncation.reasons.map(\.rawValue).sorted().joined(separator: ","))] omittedSubtrees=\(truncation.omittedSubtreeCount) truncatedNodes=\(truncation.truncatedNodeCount)\n")
+    let cloud = snapshot.cloud
+    write("cloud skippedRoots=\(cloud.skippedRootCount) datalessFiles=\(cloud.datalessFileCount) datalessDirs=\(cloud.datalessDirectoryCount) unexpandedDirs=\(cloud.skippedDirectoryCount) timedOutDirs=\(cloud.timedOutDirectoryCount) frozen=\(cloud.frozen) budgetExhausted=\(cloud.budgetExhausted) listingTime=\(String(format: "%.3f", cloud.listingTime))s\n")
+    let mounts = snapshot.mounts
+    write("mounts network=\(mounts.skippedNetworkCount) external=\(mounts.skippedExternalCount) types=[\(mounts.networkFileSystemTypes.sorted().joined(separator: ","))] root=\(mounts.rootCategory?.rawValue ?? "-")\n")
 
     write("folders:\n")
     for child in snapshot.root.children.prefix(max(top, 1)) {
@@ -776,7 +787,7 @@ case "disk":
         printDiskUsage(remainder.count > 1 ? remainder[1] : nil)
     case "scan":
         guard remainder.count >= 2 else {
-            fail("usage: disk scan <path> [--top N] [--hidden] [--max-nodes N] [--max-depth N]")
+            fail("usage: disk scan <path> [--top N] [--hidden] [--max-nodes N] [--max-depth N] [--include-cloud] [--include-nas] [--include-usb] [--cloud-timeout S] [--cloud-budget S]")
         }
         printDiskScan(path: remainder[1],
                       top: integerOption("--top", default: 20),
@@ -784,7 +795,16 @@ case "disk":
                       maxNodes: integerOption("--max-nodes",
                                               default: KBDiskScanOptions().maxNodes),
                       maxDepth: integerOption("--max-depth",
-                                              default: KBDiskScanOptions().maxDepth))
+                                              default: KBDiskScanOptions().maxDepth),
+                      includeCloud: remainder.contains("--include-cloud"),
+                      includeNAS: remainder.contains("--include-nas"),
+                      includeUSB: remainder.contains("--include-usb"),
+                      cloudTimeout: doubleOption(
+                          "--cloud-timeout",
+                          default: KBDiskScanOptions().cloudDirectoryTimeout),
+                      cloudBudget: doubleOption(
+                          "--cloud-budget",
+                          default: KBDiskScanOptions().cloudTimeBudget))
     default:
         fail("usage: disk <volumes|filesystems|info <device>|apfs [device]|usage [device]|scan <path>>")
     }

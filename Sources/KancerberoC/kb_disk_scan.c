@@ -5,8 +5,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/attr.h>
+#include <sys/stat.h>
 #include <sys/vnode.h>
 #include <unistd.h>
+
+#ifndef SF_DATALESS
+#define SF_DATALESS 0x40000000u
+#endif
+#ifndef SF_FIRMLINK
+#define SF_FIRMLINK 0x00800000u
+#endif
 
 #define KB_DISK_BUFFER_SIZE (64 * 1024)
 #define KB_DISK_NAME_MAX 256
@@ -106,6 +114,14 @@ static int parse_entry(const char *entry,
         field += sizeof(uint32_t);
     }
 
+    if (returned.commonattr & ATTR_CMN_FLAGS) {
+        if (field + sizeof(uint32_t) > end) {
+            return EINVAL;
+        }
+        out->st_flags = read_u32(field);
+        field += sizeof(uint32_t);
+    }
+
     if (returned.dirattr & ATTR_DIR_MOUNTSTATUS) {
         if (field + sizeof(uint32_t) > end) {
             return EINVAL;
@@ -146,6 +162,12 @@ static int parse_entry(const char *entry,
     if (out->mount_status & DIR_MNTSTATUS_MNTPOINT) {
         out->flags |= KB_DISK_FLAG_MOUNT_POINT;
     }
+    if (out->st_flags & SF_DATALESS) {
+        out->flags |= KB_DISK_FLAG_DATALESS;
+    }
+    if (out->st_flags & SF_FIRMLINK) {
+        out->flags |= KB_DISK_FLAG_FIRMLINK;
+    }
 
     *entry_length = length;
     return 0;
@@ -176,7 +198,8 @@ int kb_disk_list_directory(const char *path, kb_disk_entry **out, size_t *count)
     attributes.commonattr = ATTR_CMN_RETURNED_ATTRS |
                             ATTR_CMN_ERROR |
                             ATTR_CMN_NAME |
-                            ATTR_CMN_OBJTYPE;
+                            ATTR_CMN_OBJTYPE |
+                            ATTR_CMN_FLAGS;
     attributes.dirattr = ATTR_DIR_MOUNTSTATUS | ATTR_DIR_ALLOCSIZE;
     attributes.fileattr = ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE;
 

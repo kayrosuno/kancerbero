@@ -667,8 +667,9 @@
 - **Escaneo (`DiskScanner`)**
   - Una llamada C a `kb_disk_list_directory` por directorio; la capa C usa `open(O_RDONLY |
     O_DIRECTORY)` y `getattrlistbulk` con `ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME |
-    ATTR_CMN_OBJTYPE`, `ATTR_DIR_MOUNTSTATUS | ATTR_DIR_ALLOCSIZE` y
-    `ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE`, con `FSOPT_NOFOLLOW`.
+    ATTR_CMN_OBJTYPE | ATTR_CMN_FLAGS`, `ATTR_DIR_MOUNTSTATUS | ATTR_DIR_ALLOCSIZE` y
+    `ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE`, con `FSOPT_NOFOLLOW`. `st_flags` se expone para
+    detectar `SF_DATALESS`/`SF_FIRMLINK`.
   - DFS iterativo con pila de frames; al cerrar un directorio se construye un `KBDiskNode`
     inmutable. Se retienen los `maxChildrenRetained` hijos mayores y el resto se agrupa en un nodo
     “Other”. `maxDepth` produce hojas truncadas y sus contenidos no se cuentan. Al alcanzar
@@ -677,8 +678,19 @@
     retenido más cercano, así que los totales y Largest files son completos. El snapshot lleva
     `truncation` (`nodeLimit`/`depthLimit`, `omittedSubtreeCount`, `truncatedNodeCount`) y la UI
     muestra un banner; el árbol visible queda acotado a `maxNodes`.
-  - Se cuentan hidden y packages, pero no se desciende por symlinks ni por puntos de montaje
-    (salvo opción). Los errores `EACCES`/`EPERM` se registran como rutas denegadas.
+  - **Cloud y montajes**: `DiskCloudPolicy` reconoce `Library/Mobile Documents` y
+    `Library/CloudStorage` (también bajo `/System/Volumes/Data`). Por defecto se adjunta una hoja
+    `truncated` y no se desciende; el toggle Cloud los recorre, salta `SF_DATALESS` y aplica un
+    timeout por directorio (2 s) y un presupuesto total (10 s) sobre una cola serial con gate
+    process-wide. El primer timeout congela la expansión cloud y el escaneo continúa.
+    `DiskMountPolicy` clasifica los puntos de montaje con `statfs` (`f_fstypename`, `MNT_LOCAL`,
+    `MNT_REMOVABLE`, `/Volumes`): NAS (red) y USB/externo se controlan con toggles independientes;
+    los montajes de sistema (`/System/Volumes`, `/dev`, …) se saltan siempre. `KBDiskCloudSummary`
+    y `KBDiskMountSummary` viajan en el snapshot y alimentan `truncation`
+    (`cloudStorage`/`cloudPlaceholders`/`cloudTimeout`/`networkMounts`/`externalMounts`). Los
+    totales excluyen lo omitido; los banners lo explican.
+  - Se cuentan hidden y packages, pero no se desciende por symlinks ni por puntos de montaje no
+    seleccionados. Los errores `EACCES`/`EPERM` se registran como rutas denegadas.
   - Top-N de mayores archivos por inserción ordenada; progreso cada 100 ms; cancelación cooperativa.
   - Además del Top-N global, se retienen hasta `maxFilesRetainedPerDirectory` (200) ficheros
     directos por directorio para la tabla Contents, con inserción ordenada y un presupuesto global
@@ -975,8 +987,9 @@
   (máxima funcionalidad) con sus fallbacks actuales.
 - Sandbox del analyzer: `ScanRoot` envuelve una URL con security scope en el build App Store y una
   ruta normal en Developer ID; el bookmark se guarda en `UserDefaults` y se resuelve al relanzar.
-  La UI usa “Choose Folder…”, oculta la ruta editable y “Cross mounts”, y explica las rutas
-  denegadas por el sandbox. `--disk-path` se ignora y `--disk-scan` solo repite un bookmark.
+  La UI usa “Choose Folder…”, oculta la ruta editable y muestra los toggles Cloud/NAS/USB, y
+  explica las rutas denegadas por el sandbox. `--disk-path` se ignora y `--disk-scan` solo repite
+  un bookmark.
 - La ventana **App Store version** (`AppStoreLimitationsView`) explica las limitaciones y enlaza a
   `https://kayros.uno`; los avisos `AppStoreLimitationNotice` aparecen en Settings, Daemons,
   Applications, System status y el aviso del analyzer.

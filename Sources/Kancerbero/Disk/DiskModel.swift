@@ -389,6 +389,9 @@ final class DiskModel {
 
     var showHidden = true
     var showPackageContents = false
+    var showCloudStorage = false
+    var showNAS = false
+    var showUSB = false
     var autoScan = false
 
     private let inventoryCollector = DiskInventoryCollector()
@@ -419,6 +422,23 @@ final class DiskModel {
         if let raw = Self.argumentValue("--disk-max-nodes"),
            let value = Int(raw), value > 0 {
             scanOptions.maxNodes = value
+        }
+        if let raw = Self.argumentValue("--disk-include-cloud") {
+            showCloudStorage = raw != "0"
+        }
+        if let raw = Self.argumentValue("--disk-include-nas") {
+            showNAS = raw != "0"
+        }
+        if let raw = Self.argumentValue("--disk-include-usb") {
+            showUSB = raw != "0"
+        }
+        if let raw = Self.argumentValue("--disk-cloud-timeout"),
+           let value = Double(raw) {
+            scanOptions.cloudDirectoryTimeout = max(0, value)
+        }
+        if let raw = Self.argumentValue("--disk-cloud-budget"),
+           let value = Double(raw) {
+            scanOptions.cloudTimeBudget = max(0, value)
         }
 #endif
         if let identifier = Self.argumentValue("--disk-item") {
@@ -599,6 +619,9 @@ final class DiskModel {
 
         var options = scanOptions
         options.includeHiddenInLargestFiles = showHidden
+        options.includeCloudStorage = showCloudStorage
+        options.includeNetworkMounts = showNAS
+        options.includeExternalMounts = showUSB
 
         let task = Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
