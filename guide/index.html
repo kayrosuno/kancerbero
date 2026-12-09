@@ -1,0 +1,1927 @@
+<meta charset="utf-8">
+<title>Kancerbero User Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Design plan: a native macOS control room — cool graphite neutrals,
+     a macOS-blue accent, teal for "good", amber for "attention".
+     Layout: sticky two-level contents rail + a 74ch reading column. */
+
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-2: #eaeef3;
+    --surface-3: #dfe5ec;
+    --fg: #171c22;
+    --muted: #5b6673;
+    --line: #d5dce4;
+    --line-strong: #b9c3cf;
+    --accent: #0a84ff;
+    --accent-ink: #0b5cab;
+    --accent-wash: rgba(10, 132, 255, 0.09);
+    --teal: #0b7c6f;
+    --teal-wash: rgba(11, 124, 111, 0.10);
+    --amber: #a85a00;
+    --amber-wash: rgba(168, 90, 0, 0.10);
+    --red: #b5302a;
+    --red-wash: rgba(181, 48, 42, 0.09);
+    --shadow: 0 1px 2px rgba(20, 30, 45, 0.06), 0 8px 24px rgba(20, 30, 45, 0.06);
+    --shadow-soft: 0 1px 2px rgba(20, 30, 45, 0.05);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --gutter: 16px;
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101418;
+      --surface: #171d23;
+      --surface-2: #1e262e;
+      --surface-3: #26313b;
+      --fg: #e6ecf2;
+      --muted: #97a4b1;
+      --line: #2a343d;
+      --line-strong: #3a4651;
+      --accent: #58a9ff;
+      --accent-ink: #8cc4ff;
+      --accent-wash: rgba(88, 169, 255, 0.12);
+      --teal: #45c8b7;
+      --teal-wash: rgba(69, 200, 183, 0.12);
+      --amber: #f0aa55;
+      --amber-wash: rgba(240, 170, 85, 0.12);
+      --red: #ff8479;
+      --red-wash: rgba(255, 132, 121, 0.12);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.28);
+      --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+      color-scheme: dark;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #101418;
+    --surface: #171d23;
+    --surface-2: #1e262e;
+    --surface-3: #26313b;
+    --fg: #e6ecf2;
+    --muted: #97a4b1;
+    --line: #2a343d;
+    --line-strong: #3a4651;
+    --accent: #58a9ff;
+    --accent-ink: #8cc4ff;
+    --accent-wash: rgba(88, 169, 255, 0.12);
+    --teal: #45c8b7;
+    --teal-wash: rgba(69, 200, 183, 0.12);
+    --amber: #f0aa55;
+    --amber-wash: rgba(240, 170, 85, 0.12);
+    --red: #ff8479;
+    --red-wash: rgba(255, 132, 121, 0.12);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.28);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 60;
+    background: var(--bg);
+    pointer-events: none;
+  }
+
+  img { max-width: 100%; height: auto; }
+  a { color: var(--accent-ink); text-underline-offset: 0.18em; }
+  a:hover { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  .skip {
+    position: fixed; left: 16px; top: 12px; z-index: 100;
+    transform: translateY(-160%);
+    background: var(--surface); color: var(--fg);
+    border: 1px solid var(--line-strong); border-radius: 8px;
+    padding: 8px 12px; font-size: 0.9rem; text-decoration: none;
+    box-shadow: var(--shadow);
+  }
+  .skip:focus { transform: translateY(0); }
+
+  /* Top bar */
+  .topbar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 12px 0;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+
+  .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(145deg, #2f7cff, #0a84ff 55%, #0b5cab);
+    box-shadow: 0 1px 2px rgba(10, 90, 200, 0.35);
+  }
+  .brand-mark svg { width: 18px; height: 18px; display: block; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-text strong { font-family: var(--display); font-size: 0.98rem; letter-spacing: -0.01em; }
+  .brand-text span { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; padding: 0 11px;
+    background: var(--surface); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 9px;
+    font: inherit; font-size: 0.86rem; cursor: pointer;
+    box-shadow: var(--shadow-soft);
+  }
+  .icon-btn:hover { border-color: var(--line-strong); background: var(--surface-2); }
+  .icon-btn svg { width: 17px; height: 17px; }
+  .menu-btn { display: none; }
+
+  /* Shell */
+  .shell {
+    display: grid;
+    grid-template-columns: 286px minmax(0, 1fr);
+    gap: 44px;
+    max-width: 1440px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+    max-height: calc(100vh - env(safe-area-inset-top, 0px) - 76px);
+    overflow-y: auto;
+    padding: 28px 8px 40px 0;
+    scrollbar-width: thin;
+  }
+
+  .toc-group + .toc-group { margin-top: 22px; }
+  .toc-label {
+    margin: 0 0 7px 11px;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .toc { list-style: none; margin: 0; padding: 0; }
+  .toc li { margin: 1px 0; }
+  .toc a {
+    display: flex; align-items: center; gap: 9px;
+    padding: 6px 10px 6px 11px;
+    border-radius: 8px;
+    color: var(--muted); text-decoration: none;
+    font-size: 0.9rem; line-height: 1.3;
+    border-left: 2px solid transparent;
+  }
+  .toc a:hover { background: var(--surface-2); color: var(--fg); }
+  .toc a[aria-current="true"] {
+    background: var(--accent-wash); color: var(--accent-ink);
+    border-left-color: var(--accent); font-weight: 600;
+  }
+  .toc .toc-key {
+    flex: 0 0 auto; min-width: 26px; text-align: center;
+    font-family: var(--mono); font-size: 0.68rem; color: var(--muted);
+  }
+  .toc a[aria-current="true"] .toc-key { color: var(--accent-ink); }
+
+  main { min-width: 0; max-width: 1020px; padding-bottom: 60px; }
+
+  /* Sections and type */
+  .section { padding: 46px 0 10px; border-top: 1px solid var(--line); scroll-margin-top: 84px; }
+  .section:first-of-type { border-top: 0; }
+  .section-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .section h2 {
+    margin: 0; font-family: var(--display); font-size: clamp(1.55rem, 3.2vw, 2rem);
+    font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance;
+  }
+  .shortcut-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    border: 1px solid var(--line); background: var(--surface); border-radius: 6px;
+    padding: 2px 7px;
+  }
+  .lede { margin: 6px 0 22px; max-width: 72ch; color: var(--muted); font-size: 1.04rem; }
+  .prose { max-width: 74ch; }
+  .prose p { margin: 0 0 1em; }
+  .prose ul, .prose ol { margin: 0 0 1.1em; padding-left: 1.25em; }
+  .prose li { margin: 0.32em 0; }
+  h3 { font-family: var(--display); font-size: 1.22rem; letter-spacing: -0.015em; line-height: 1.3; margin: 30px 0 8px; }
+  h4 { font-size: 1rem; margin: 22px 0 6px; letter-spacing: 0.01em; }
+  .section h3:first-of-type { margin-top: 24px; }
+
+  .ui {
+    font-family: var(--mono); font-size: 0.84em;
+    background: var(--surface-2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 5px; white-space: nowrap;
+  }
+  .kbd {
+    display: inline-block; font-family: var(--mono); font-size: 0.8em;
+    background: var(--surface); border: 1px solid var(--line-strong);
+    border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px;
+    min-width: 1.4em; text-align: center; line-height: 1.4;
+  }
+
+  /* Hero */
+  .hero { padding: 54px 0 26px; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 0.73rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent-ink);
+    background: var(--accent-wash); border-radius: 999px; padding: 4px 10px;
+  }
+  .hero h1 {
+    margin: 18px 0 10px; font-family: var(--display);
+    font-size: clamp(2.4rem, 5.6vw, 3.7rem); line-height: 1.03;
+    letter-spacing: -0.04em; font-weight: 760; text-wrap: balance;
+  }
+  .hero-sub { margin: 0; max-width: 64ch; font-size: clamp(1.06rem, 1.8vw, 1.25rem); color: var(--muted); }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    text-decoration: none; font-weight: 600; font-size: 0.92rem;
+    padding: 9px 15px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--fg); box-shadow: var(--shadow-soft);
+  }
+  .btn:hover { border-color: var(--line-strong); background: var(--surface-2); color: var(--fg); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
+  .btn svg { width: 16px; height: 16px; }
+
+  .fact-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px; margin: 30px 0 0;
+  }
+  .fact {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-sm); padding: 13px 15px; box-shadow: var(--shadow-soft);
+  }
+  .fact b { display: block; font-family: var(--display); font-size: 1.05rem; letter-spacing: -0.01em; }
+  .fact span { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+
+  /* At a glance */
+  .glance {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px; background: var(--line);
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    overflow: hidden; margin: 22px 0 26px;
+  }
+  .glance > div { background: var(--surface); padding: 14px 16px; }
+  .glance b {
+    display: block; font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 5px;
+  }
+  .glance p { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+
+  /* Callouts */
+  .callout {
+    margin: 22px 0; padding: 14px 16px 14px 18px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    box-shadow: var(--shadow-soft); font-size: 0.94rem;
+  }
+  .callout p { margin: 0; }
+  .callout p + p { margin-top: 0.6em; }
+  .callout strong { font-weight: 650; }
+  .callout .label {
+    display: block; font-size: 0.67rem; font-weight: 700; letter-spacing: 0.11em;
+    text-transform: uppercase; color: var(--accent-ink); margin-bottom: 3px;
+  }
+  .callout.tip { border-left-color: var(--teal); }
+  .callout.tip .label { color: var(--teal); }
+  .callout.warn { border-left-color: var(--amber); background: linear-gradient(90deg, var(--amber-wash), transparent 55%), var(--surface); }
+  .callout.warn .label { color: var(--amber); }
+  .callout.perm { border-left-color: var(--accent); background: linear-gradient(90deg, var(--accent-wash), transparent 55%), var(--surface); }
+  .callout.note { border-left-color: var(--line-strong); }
+  .callout.note .label { color: var(--muted); }
+
+  /* Figures */
+  .figure { margin: 26px 0 30px; }
+  .figure img {
+    display: block; width: 100%; border-radius: 12px;
+    border: 1px solid var(--line); box-shadow: var(--shadow);
+    background: #0f1317;
+  }
+  .figure figcaption {
+    margin-top: 9px; font-size: 0.8rem; color: var(--muted); line-height: 1.5;
+  }
+  .figure figcaption b { color: var(--fg); font-weight: 600; }
+  .figure--narrow { max-width: 720px; }
+  .figure--center { max-width: 860px; margin-left: auto; margin-right: auto; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 20px 0 26px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 560px; }
+  caption { text-align: left; padding: 10px 14px 0; font-size: 0.78rem; color: var(--muted); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 13px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); font-weight: 700; background: var(--surface-2);
+    position: sticky; top: 0; z-index: 1;
+  }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: color-mix(in srgb, var(--accent-wash) 45%, transparent); }
+  td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  td code, .mono { font-family: var(--mono); font-size: 0.86em; }
+
+  /* Chips / task cards */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 22px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.82rem; text-decoration: none; color: var(--fg);
+    border: 1px solid var(--line); background: var(--surface);
+    border-radius: 999px; padding: 5px 11px; box-shadow: var(--shadow-soft);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-wash); }
+  .chip svg { width: 13px; height: 13px; color: var(--muted); }
+
+  .task-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0 30px; }
+  .task-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 17px 18px 15px; box-shadow: var(--shadow-soft);
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .task-card h3 { margin: 0 0 4px; font-size: 1rem; line-height: 1.35; }
+  .task-card > p { margin: 0 0 10px; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+  .task-card .steps { margin: 0 0 12px; font-size: 0.88rem; padding-left: 1.15em; }
+  .task-card .steps li { margin: 0.25em 0; }
+  .task-card .more { margin-top: auto; font-size: 0.83rem; font-weight: 600; text-decoration: none; }
+  .task-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 4px; }
+  .task-tools input {
+    flex: 1 1 260px; min-width: 0; font: inherit; font-size: 0.92rem;
+    padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--fg);
+  }
+  .task-tools input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-wash); }
+  .task-count { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .task-empty { display: none; padding: 18px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); }
+
+  /* Steps in prose */
+  .steps-list { counter-reset: step; list-style: none; padding-left: 0; max-width: 72ch; }
+  .steps-list > li { position: relative; padding-left: 36px; margin: 0 0 14px; }
+  .steps-list > li::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; left: 0; top: 1px;
+    width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--accent-wash); color: var(--accent-ink);
+    font-family: var(--mono); font-size: 0.75rem; font-weight: 700;
+  }
+  .steps-list b { font-weight: 650; }
+
+  details {
+    margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface); padding: 0 15px;
+  }
+  details summary {
+    cursor: pointer; padding: 11px 0; font-weight: 600; font-size: 0.9rem;
+    color: var(--fg); list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "＋"; display: inline-block; width: 1.2em; color: var(--muted); }
+  details[open] summary::before { content: "−"; }
+  details > div { padding: 0 0 13px; font-size: 0.92rem; color: var(--muted); }
+  details > div p { margin: 0 0 0.7em; }
+
+  /* Flow diagram (HTML, responsive) */
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
+    margin: 22px 0 28px;
+  }
+  .flow-step {
+    flex: 1 1 150px; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-sm); padding: 11px 13px;
+    font-size: 0.86rem; line-height: 1.4;
+  }
+  .flow-step b { display: block; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .flow-arrow { align-self: center; color: var(--line-strong); font-size: 1.1rem; }
+  .flow-step.good { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); background: linear-gradient(180deg, var(--teal-wash), var(--surface)); }
+  .flow-step.bad { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); background: linear-gradient(180deg, var(--red-wash), var(--surface)); }
+
+  /* Editions */
+  .edition-badge {
+    display: inline-block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.07em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
+  }
+  .edition-badge.direct { background: var(--teal-wash); color: var(--teal); border-color: color-mix(in srgb, var(--teal) 35%, var(--line)); }
+  .edition-badge.store { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+
+  /* Glossary */
+  .defs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; margin: 16px 0 24px; }
+  .defs div { padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+  .defs dt { font-weight: 650; font-size: 0.92rem; margin-bottom: 2px; }
+  .defs dd { margin: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+
+  /* Dock icons */
+  .dock-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 12px; margin: 22px 0 26px;
+  }
+  .dock-item {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 13px 8px 11px; text-align: center; box-shadow: var(--shadow-soft);
+  }
+  .dock-item img { width: 56px; height: 56px; border-radius: 13px; }
+  .dock-item span { font-size: 0.72rem; color: var(--muted); line-height: 1.3; }
+
+  /* Footer */
+  .page-foot {
+    max-width: 1020px; margin: 20px 0 0; padding: 26px 0 40px;
+    border-top: 1px solid var(--line); color: var(--muted);
+    font-size: 0.82rem; line-height: 1.6;
+  }
+  .page-foot p { margin: 0 0 6px; }
+  .page-foot a { color: var(--muted); text-decoration: underline; }
+  .page-foot a:hover { color: var(--accent-ink); }
+
+  .backdrop {
+    position: fixed; inset: 0; z-index: 35;
+    background: rgba(8, 12, 16, 0.48); backdrop-filter: blur(2px);
+  }
+
+  /* Responsive */
+  @media (max-width: 1180px) {
+    .shell { grid-template-columns: 250px minmax(0, 1fr); gap: 30px; }
+  }
+
+  @media (max-width: 1020px) {
+    .menu-btn { display: inline-flex; }
+    .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .sidebar {
+      position: fixed; top: 0; bottom: 0; left: 0; z-index: 40;
+      width: min(320px, 86vw); max-height: none;
+      padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 30px;
+      background: var(--surface); border-right: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      transform: translateX(-104%); transition: transform 180ms ease;
+      overflow-y: auto;
+    }
+    .nav-open .sidebar { transform: translateX(0); }
+    .nav-open { overflow: hidden; }
+    .nav-open .backdrop { display: block; }
+    .backdrop[hidden] { display: none; }
+    main { max-width: none; }
+    .glance { grid-template-columns: 1fr; }
+    .task-grid { grid-template-columns: 1fr; }
+    .defs { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .hero { padding-top: 36px; }
+    .hero h1 { font-size: clamp(2.1rem, 11vw, 2.8rem); }
+    .fact-row { grid-template-columns: 1fr; }
+    .figure { margin-left: 0; margin-right: 0; }
+    .figure img { border-radius: 8px; }
+    .section { scroll-margin-top: 70px; }
+    .topbar-actions .btn-label { display: none; }
+    .flow-arrow { display: none; }
+    .flow-step { flex: 1 1 100%; }
+    th { position: static; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+
+  @media print {
+    .topbar, .sidebar, .backdrop, .skip, .task-tools, .hero-actions { display: none !important; }
+    body { background: #fff; color: #000; padding: 0; }
+    .shell { display: block; }
+    main { max-width: none; }
+    .section { break-inside: avoid-page; border-top: 1px solid #ccc; }
+    .figure img { border: 1px solid #ccc; box-shadow: none; }
+    a { color: #000; }
+  }
+</style>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="#welcome" aria-label="Kancerbero User Guide, back to top">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l4 4"/><path d="M20 5l-4 4"/><path d="M6 9c0 4.5 2.7 7.5 6 10 3.3-2.5 6-5.5 6-10"/><circle cx="9.5" cy="12" r="0.9" fill="#fff" stroke="none"/><circle cx="14.5" cy="12" r="0.9" fill="#fff" stroke="none"/></svg>
+    </span>
+    <span class="brand-text"><strong>Kancerbero</strong><span>User guide</span></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="contents">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span class="btn-label">Contents</span>
+    </button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch color theme">
+      <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg>
+      <span class="btn-label" id="themeLabel">Theme</span>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="contents" aria-label="Contents">
+    <nav>
+      <div class="toc-group">
+        <p class="toc-label">Start here</p>
+        <ul class="toc">
+          <li><a href="#welcome"><span class="toc-key">01</span>Welcome</a></li>
+          <li><a href="#install"><span class="toc-key">02</span>Install &amp; first launch</a></li>
+          <li><a href="#window"><span class="toc-key">03</span>The window at a glance</a></li>
+          <li><a href="#tasks"><span class="toc-key">04</span>Common tasks</a></li>
+        </ul>
+      </div>
+      <div class="toc-group">
+        <p class="toc-label">Section reference</p>
+        <ul class="toc">
+          <li><a href="#networking"><span class="toc-key">⌘1</span>Networking</a></li>
+          <li><a href="#filter"><span class="toc-key">⌘1</span>Network filter</a></li>
+          <li><a href="#disk"><span class="toc-key">⌘2</span>Disk</a></li>
+          <li><a href="#daemons"><span class="toc-key">⌘3</span>Daemons</a></li>
+          <li><a href="#cpu-gpu"><span class="toc-key">⌘4</span>CPU &amp; GPU</a></li>
+          <li><a href="#memory"><span class="toc-key">⌘5</span>Memory</a></li>
+          <li><a href="#energy"><span class="toc-key">⌘6</span>Energy</a></li>
+          <li><a href="#applications"><span class="toc-key">⌘7</span>Applications</a></li>
+          <li><a href="#dock"><span class="toc-key">◈</span>Dock icon</a></li>
+          <li><a href="#settings"><span class="toc-key">⚙</span>Settings</a></li>
+        </ul>
+      </div>
+      <div class="toc-group">
+        <p class="toc-label">Reference</p>
+        <ul class="toc">
+          <li><a href="#privacy"><span class="toc-key">§</span>Privacy &amp; permissions</a></li>
+          <li><a href="#troubleshooting"><span class="toc-key">!</span>Troubleshooting</a></li>
+          <li><a href="#glossary"><span class="toc-key">A–Z</span>Glossary</a></li>
+          <li><a href="#shortcuts"><span class="toc-key">⌘</span>Shortcuts</a></li>
+        </ul>
+      </div>
+    </nav>
+  </aside>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <main id="main">
+    <section class="section hero" id="welcome" aria-labelledby="welcome-title">
+      <span class="hero-eyebrow">Native macOS system monitor</span>
+      <h1 id="welcome-title">See what your Mac<br>is actually doing.</h1>
+      <p class="hero-sub">Kancerbero shows which process is using the network, what is filling the disk, which background services are running, and where the CPU, memory, and battery power are going. Everything is read on your Mac and stays there.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#install">Install and set up</a>
+        <a class="btn" href="#tasks">Jump to a task</a>
+        <a class="btn" href="#networking">Browse the sections</a>
+      </div>
+
+      <div class="fact-row" role="list">
+        <div class="fact" role="listitem"><b>7 monitors</b><span>Network, disks, launchd, CPU, memory, energy, apps</span></div>
+        <div class="fact" role="listitem"><b>No account</b><span>No sign-in, analytics, or telemetry</span></div>
+        <div class="fact" role="listitem"><b>100% on-device</b><span>Nothing is uploaded; DNS names stay in memory</span></div>
+      </div>
+
+      <div class="prose" style="margin-top:34px">
+        <h3>What Kancerbero answers</h3>
+        <ul>
+          <li><strong>Which app is talking to the network, and to whom?</strong> Per-process upload and download rates, every open connection, and every interface.</li>
+          <li><strong>Can I stop it?</strong> Watch a process so its new connections ask for approval, or deny every new connection at once.</li>
+          <li><strong>What is taking up space?</strong> An APFS-aware volume map and a folder analyzer with a radial map and the largest files.</li>
+          <li><strong>What is running in the background?</strong> Every launchd agent and daemon, with its plist, program, and state.</li>
+          <li><strong>What is using the CPU, memory, or battery?</strong> Per-core load and temperature, memory pressure and composition, and per-process energy impact.</li>
+        </ul>
+
+        <h3>How to use this guide</h3>
+        <p>If you have just installed Kancerbero, start with <a href="#install">Install &amp; first launch</a>. If you are looking for one specific answer, open <a href="#tasks">Common tasks</a> and follow the recipe. If you want to understand a screen you are already looking at, go straight to its section in the reference. Every control named in the guide appears exactly as it does in the English interface.</p>
+
+        <div class="callout note">
+          <span class="label">The name</span>
+          <p>Kancerbero is a play on Cerberus, the three-headed guardian of the gates. Its three wolves watch your network, your disks, and your processes.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="install" aria-labelledby="install-title">
+      <div class="section-head">
+        <h2 id="install-title">Install &amp; first launch</h2>
+      </div>
+      <p class="lede">From the download to a working window, including the two macOS components that unlock the most data.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>What you need, what the setup assistant asks for, and what each permission unlocks.</p></div>
+        <div><b>Needs</b><p>macOS 14 or later on Apple silicon. The network filter needs macOS 15.6 or later.</p></div>
+        <div><b>Good for</b><p>First install, a new Mac, or fixing a permission that was skipped.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>Requirements</h3>
+        <ul>
+          <li><strong>macOS 14 Sonoma or later</strong> on Apple silicon.</li>
+          <li>The <strong>network filter</strong> requires <strong>macOS 15.6 or later</strong>, a notarized build installed in <span class="ui">/Applications</span>, and your approval in <strong>System Settings → General → Login Items &amp; Extensions</strong>.</li>
+          <li>Full cross-user data, system service control, and privileged cleanup need the optional <strong>background service</strong> (a root helper).</li>
+        </ul>
+
+        <h3>Install</h3>
+        <ol class="steps-list">
+          <li><b>Download the signed and notarized app</b> from <a href="https://kayros.uno">kayros.uno</a>.</li>
+          <li><b>Drag Kancerbero to <span class="ui">/Applications</span></b> and open it. Keep it there: macOS only activates the network filter from an app in <span class="ui">/Applications</span>.</li>
+          <li><b>Follow the setup assistant</b> on first launch. It tries to register the background helper and activate the network extension, then guides you through the macOS approvals.</li>
+        </ol>
+
+        <h3>The setup assistant</h3>
+        <p><span class="ui">Set up Kancerbero</span> opens once and has five steps. Kancerbero cannot grant these permissions for you; macOS asks for each one.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>The five steps of the first-launch assistant.</caption>
+            <thead><tr><th>Step</th><th>What happens</th><th>What it unlocks</th></tr></thead>
+            <tbody>
+              <tr><td><span class="ui">Welcome</span></td><td>Explains the two macOS components: the background service and the network extension.</td><td>—</td></tr>
+              <tr><td><span class="ui">Background service</span></td><td>Registers the optional root helper. Approve it in <strong>Login Items &amp; Extensions → Allow in the Background</strong>.</td><td>Other users' processes and sockets, system services, privileged cleanup.</td></tr>
+              <tr><td><span class="ui">Network extension</span></td><td>Activates the content filter and DNS proxy. Approve <strong>Kancerbero Filter</strong> in <strong>Login Items &amp; Extensions → Network Extensions</strong>.</td><td>Per-flow approvals, blocking, and DNS capture.</td></tr>
+              <tr><td><span class="ui">Optional access</span></td><td>Offers <strong>Full Disk Access</strong> and <strong>DNS capture</strong>. Both can be skipped and enabled later.</td><td>Protected folders, other apps' containers, and DNS query details.</td></tr>
+              <tr><td><span class="ui">Finish</span></td><td>Shows the live state and where the logs and installation record live.</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <figure class="figure figure--center">
+        <img src="assets/setup.webp" alt="Set up Kancerbero assistant showing the Welcome step, the five steps in the sidebar, and the two macOS components it registers." loading="lazy" width="1600" height="1173">
+        <figcaption><b>Set up Kancerbero.</b> The assistant is optional to revisit; open it again from <span class="ui">Setup → Set Up Kancerbero…</span> or <span class="ui">System status → Setup guide…</span>.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>What each permission unlocks</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Permissions are optional and independent. You can run Kancerbero in local mode with none of them.</caption>
+            <thead><tr><th>Permission</th><th>What it is</th><th>What it unlocks</th><th>Where to approve it</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Background service</strong></td><td>A privileged helper that runs as root.</td><td>All users' processes and sockets, control of system launchd services, privileged cleanup and termination.</td><td>Login Items &amp; Extensions → Allow in the Background</td></tr>
+              <tr><td><strong>Network extension</strong></td><td>A system extension with a content filter and a DNS proxy.</td><td>Observing flows, asking before watched processes connect, blocking, and DNS capture.</td><td>Login Items &amp; Extensions → Network Extensions → Kancerbero Filter</td></tr>
+              <tr><td><strong>Full Disk Access</strong></td><td>A macOS privacy permission, separate from root.</td><td>Protected folders, other apps' containers and group containers, and analyzer paths that macOS hides.</td><td>Privacy &amp; Security → Full Disk Access</td></tr>
+              <tr><td><strong>DNS capture</strong></td><td>A setting inside Kancerbero that uses the network extension's DNS proxy.</td><td>Query names, answers, latency, and response codes in the DNS tab.</td><td>Kancerbero → DNS tab or System status</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Local mode vs full access</h3>
+        <p>Without the background service, Kancerbero runs in <strong>local mode</strong>: it sees only the processes and sockets owned by your user. System services are visible but read-only. With the background service connected as root, it sees every user, every socket, and every system service. Full Disk Access is a separate grant and is not replaced by root.</p>
+
+        <h3>System status</h3>
+        <p><span class="ui">System status</span> is the checklist that explains the current state. Open it from the sidebar header, from the footer, or from <span class="ui">Kancerbero → System status</span>. It reports the app and component versions, the background service, Login Items approval, the daemon connection, the filter extension, the filter configuration, data collection, per-process traffic, privileged data, and Full Disk Access. If something is pending, the window tells you exactly which macOS setting to open.</p>
+        <p>The same window has <span class="ui">Repair…</span> to remove and re-add the background helper, <span class="ui">Open logs folder</span>, and <span class="ui">Reveal app in Finder</span>. A repair can require a new Login Items approval.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/system-status.webp" alt="System status window showing green checks for Full access, the background service, Login Items approval, the daemon process, the filter extension, data collection, per-process traffic, and Full Disk Access." loading="lazy" width="1600" height="1112">
+        <figcaption><b>System status.</b> Every row in green means the component is registered, approved, and answering. The version block at the top also tells you which app, daemon, and filter builds are in use.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Which edition am I using?</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>The direct download is the full edition. The Mac App Store edition is sandboxed, as Apple requires.</caption>
+            <thead><tr><th>Feature</th><th><span class="edition-badge direct">Direct download</span></th><th><span class="edition-badge store">Mac App Store</span></th></tr></thead>
+            <tbody>
+              <tr><td>Networking, CPU &amp; GPU, memory, energy, daemons, applications dashboards</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>Network filter with per-app approvals and remembered rules</td><td>Yes</td><td>Yes, subject to the network extension approval</td></tr>
+              <tr><td>DNS capture with process, answer, and latency</td><td>Yes</td><td>Yes, subject to the network extension approval</td></tr>
+              <tr><td>Disk analyzer</td><td>Any folder or volume</td><td>Only folders you choose in the picker</td></tr>
+              <tr><td>Background helper, all users' data, system services, privileged cleanup</td><td>Yes</td><td>No</td></tr>
+              <tr><td>Mount, unmount, and eject volumes</td><td>Yes</td><td>No; use Disk Utility</td></tr>
+              <tr><td>Homebrew integration</td><td>Yes</td><td>No; the sandbox cannot run <span class="mono">brew</span></td></tr>
+              <tr><td>Updates</td><td>Signed Sparkle feed</td><td>Mac App Store</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <span class="label">One word, two things</span>
+          <p><strong>Daemon</strong> means two different things in Kancerbero. The <a href="#daemons">Daemons</a> section lists the launchd services macOS runs in the background. The <em>background service</em> or <em>background helper</em> is Kancerbero's own optional root helper, shown in <span class="ui">System status</span> as <span class="ui">Daemon connected</span>.</p>
+        </div>
+
+        <div class="callout note">
+          <span class="label">Where things live</span>
+          <p>Logs: <span class="mono">~/Library/Logs/Kancerbero/kancerbero.log</span> (rotated, about 3 MB). Installation and permission record: <span class="mono">~/Library/Application Support/Kancerbero/install-state.json</span>. Both stay on your Mac.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="window" aria-labelledby="window-title">
+      <div class="section-head">
+        <h2 id="window-title">The window at a glance</h2>
+      </div>
+      <p class="lede">One window, seven sections, and the same anatomy everywhere: a contents rail, a toolbar, summary cards, tabs, and a table or inspector.</p>
+
+      <div class="prose">
+        <h3>Anatomy</h3>
+        <ul>
+          <li><strong>Contents rail.</strong> The seven sections, in shortcut order, with a live status dot at the top. At the bottom: the filter state, the daemon connection, the traffic source, and <span class="ui">Settings</span>.</li>
+          <li><strong>Toolbar.</strong> Hide or show the dashboard cards, choose the sampling interval (<span class="ui">0.5 s</span>, <span class="ui">1 s</span>, <span class="ui">2 s</span>, <span class="ui">5 s</span>), pause, and refresh.</li>
+          <li><strong>Dashboard cards.</strong> The summary row for the section. Click a card to focus a metric or open its detail. Most cards can be collapsed.</li>
+          <li><strong>Tabs.</strong> The table or view inside the section, such as <span class="ui">Interfaces</span>, <span class="ui">Connections</span>, <span class="ui">Processes</span>, <span class="ui">DNS</span>, and <span class="ui">Filter</span> in Networking.</li>
+          <li><strong>Tables and inspectors.</strong> Sort by clicking a column, filter with the search field, select a row to open its inspector or contextual actions.</li>
+          <li><strong>Status bar.</strong> The bottom line explains the numbers for the current section and shows whether the data comes from <span class="ui">Local</span> mode or the root daemon.</li>
+        </ul>
+
+        <h3>Sampling and pause</h3>
+        <p>The interval controls how often the app takes a new sample. Shorter intervals make graphs move faster but cost more CPU; longer intervals are calmer and cheaper. <strong>Pause</strong> freezes the view without closing the window. Refresh takes a new sample immediately.</p>
+
+        <h3>Keyboard</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Global shortcuts. Every section also has its own search field and sortable columns.</caption>
+            <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><span class="kbd">⌘1</span> … <span class="kbd">⌘7</span></td><td>Jump to Networking, Disk, Daemons, CPU &amp; GPU, Memory, Energy, or Applications.</td></tr>
+              <tr><td><span class="kbd">⌘R</span></td><td>Refresh now.</td></tr>
+              <tr><td><span class="kbd">Space</span></td><td>Pause or resume sampling.</td></tr>
+              <tr><td><span class="kbd">⇧⌘H</span></td><td>Collapse or expand every dashboard card.</td></tr>
+              <tr><td><span class="kbd">⌘,</span></td><td>Open Settings.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Windows that open from the main window</h3>
+        <ul>
+          <li><strong>System status</strong> — the permission and component checklist.</li>
+          <li><strong>Set up Kancerbero</strong> — the five-step setup assistant.</li>
+          <li><strong>Filter rules</strong> — every rule and remembered decision.</li>
+          <li><strong>Process Inspector</strong> — statistics and open files and ports for one process.</li>
+          <li><strong>Disk Info</strong> — details for one disk, container, or volume.</li>
+          <li><strong>Settings</strong> — sampling, units, appearance, language, Dock icon, and updates.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/networking.webp" alt="Kancerbero main window on the Networking section, with the contents rail, dashboard cards, tabs, connections table, and status bar." loading="lazy" width="1600" height="1000">
+        <figcaption><b>The main window.</b> The contents rail on the left, the toolbar at the top right, the dashboard cards, the tab row, the table, and the contextual status bar at the bottom. Your own numbers will differ.</figcaption>
+      </figure>
+    </section>
+    <section class="section" id="tasks" aria-labelledby="tasks-title">
+      <div class="section-head">
+        <h2 id="tasks-title">Common tasks</h2>
+      </div>
+      <p class="lede">Twelve recipes for the things people open Kancerbero to do. Each one starts here and goes deeper in its section.</p>
+
+      <div class="task-tools">
+        <input id="taskFilter" type="search" placeholder="Filter tasks by what you want to do…" aria-label="Filter tasks">
+        <span class="task-count" id="taskCount" aria-live="polite">12 tasks</span>
+      </div>
+      <p class="task-empty" id="taskEmpty">No task matches that search. Try “network”, “disk”, “battery”, or “uninstall”.</p>
+
+      <div class="task-grid" id="taskGrid">
+        <article class="task-card" id="task-find-network" data-keywords="network traffic rate bandwidth process connections who is using internet slow">
+          <h3>Find what is using the network</h3>
+          <p>The fan spins up, a backup starts, or the connection feels slow. Find the process and the destination behind the traffic.</p>
+          <ol class="steps">
+            <li>Open <a href="#networking">Networking</a> (<span class="kbd">⌘1</span>).</li>
+            <li>In <span class="ui">Processes</span>, sort by <span class="ui">Rate</span>.</li>
+            <li>Select the process and open its inspector to see its connections.</li>
+          </ol>
+          <a class="more" href="#networking">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-block-app" data-keywords="block deny firewall filter app destination stop connection">
+          <h3>Block an app or a destination</h3>
+          <p>Stop a process from opening new connections, or deny one specific destination while allowing the rest.</p>
+          <ol class="steps">
+            <li>In <a href="#networking">Networking → Processes</a>, click the <span class="ui">Guard</span> shield on the process you want to watch.</li>
+            <li>When a connection request appears, choose <span class="ui">Deny</span>.</li>
+            <li>Choose <span class="ui">Remember</span>: <span class="ui">Once</span>, <span class="ui">This app</span>, or <span class="ui">App + destination</span>.</li>
+          </ol>
+          <a class="more" href="#filter">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-approve" data-keywords="approve allow deny connection request remember fail closed countdown">
+          <h3>Approve a connection and remember it</h3>
+          <p>A watched process is waiting. Decide once, or make the decision permanent for that app or destination.</p>
+          <ol class="steps">
+            <li>Read the process, its path, and the destination in the request sheet.</li>
+            <li>Choose <span class="ui">Allow</span> or <span class="ui">Deny</span>.</li>
+            <li>Pick <span class="ui">Once</span>, <span class="ui">This app</span>, or <span class="ui">App + destination</span> under <span class="ui">Remember this decision</span>.</li>
+          </ol>
+          <a class="more" href="#filter">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-dns" data-keywords="dns domain query lookup resolve rcode latency dot doh">
+          <h3>See which domains an app looks up</h3>
+          <p>Find out which hostnames a process is resolving, which resolver answered, and how long it took.</p>
+          <ol class="steps">
+            <li>Open <a href="#networking">Networking → DNS</a>.</li>
+            <li>Confirm the badge reads <span class="ui">Capturing</span>; enable DNS capture if it does not.</li>
+            <li>Filter by domain, process, or answer. Read the <span class="ui">RCode</span> and <span class="ui">Latency</span> columns.</li>
+          </ol>
+          <a class="more" href="#networking">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-disk-space" data-keywords="disk space full storage analyzer largest files folders clean free">
+          <h3>Find what is filling the disk</h3>
+          <p>Scan a folder or volume, then read the radial map and the largest files instead of guessing.</p>
+          <ol class="steps">
+            <li>Open <a href="#disk">Disk → Analyzer</a>.</li>
+            <li>Choose a folder or volume, then click <span class="ui">Scan</span>.</li>
+            <li>Use the radial map, the <span class="ui">Contents</span> table, and <span class="ui">Largest files</span> to drill down.</li>
+          </ol>
+          <a class="more" href="#disk">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-unlock-volume" data-keywords="volume mount unmount eject unlock encrypted apfs password keychain">
+          <h3>Unlock, mount, or eject a volume</h3>
+          <p>Open an encrypted volume, mount a container, or eject an external disk without opening Disk Utility.</p>
+          <ol class="steps">
+            <li>Open <a href="#disk">Disk → Volumes</a>.</li>
+            <li>Right-click the disk, container, or volume and choose the action.</li>
+            <li>For an encrypted volume, enter the password; optionally remember it in the keychain.</li>
+          </ol>
+          <a class="more" href="#disk">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-daemon" data-keywords="launchd service agent daemon start stop restart enable disable plist background">
+          <h3>Control a background service</h3>
+          <p>Start, stop, restart, enable, disable, load, or unload a launchd agent or daemon.</p>
+          <ol class="steps">
+            <li>Open <a href="#daemons">Daemons</a> (<span class="kbd">⌘3</span>) and select the service.</li>
+            <li>Read its plist, program, arguments, and environment in the inspector.</li>
+            <li>Use <span class="ui">Start</span>, <span class="ui">Restart</span>, <span class="ui">Stop</span>, or the enable and load controls.</li>
+          </ol>
+          <a class="more" href="#daemons">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-runaway" data-keywords="cpu process high usage kill terminate force quit runaway slow fan">
+          <h3>Find and stop a runaway process</h3>
+          <p>A process is pinning the CPU, eating memory, or draining the battery. Find it by the right metric and stop it safely.</p>
+          <ol class="steps">
+            <li>Open <a href="#cpu-gpu">CPU &amp; GPU</a>, <a href="#memory">Memory</a>, or <a href="#energy">Energy</a>.</li>
+            <li>Sort the process table by <span class="ui">CPU%</span>, <span class="ui">Memory</span>, or <span class="ui">Impact</span>.</li>
+            <li>Right-click the process and choose <span class="ui">Kill Process…</span>, then <span class="ui">Terminate</span> or <span class="ui">Force Kill</span>.</li>
+          </ol>
+          <a class="more" href="#cpu-gpu">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-memory-pressure" data-keywords="memory pressure swap wired compressed cached ram slow">
+          <h3>Understand high memory pressure</h3>
+          <p>Memory pressure is not the same as “percent used”. Read the composition and the processes behind it.</p>
+          <ol class="steps">
+            <li>Open <a href="#memory">Memory</a> (<span class="kbd">⌘5</span>).</li>
+            <li>Read the <span class="ui">Memory pressure</span> card and its history.</li>
+            <li>Check <span class="ui">App</span>, <span class="ui">Wired</span>, <span class="ui">Compressed</span>, <span class="ui">Cached</span>, and <span class="ui">Swap</span>, then the top processes.</li>
+          </ol>
+          <a class="more" href="#memory">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-battery" data-keywords="battery energy power drain wake ups preventing sleep impact watts">
+          <h3>Find what is draining the battery</h3>
+          <p>See which process has the highest energy impact, which one wakes the CPU, and what is preventing sleep.</p>
+          <ol class="steps">
+            <li>Open <a href="#energy">Energy</a> (<span class="kbd">⌘6</span>).</li>
+            <li>Read the battery card and the 12-hour history.</li>
+            <li>Sort <span class="ui">Processes by energy</span> by <span class="ui">Impact</span> or <span class="ui">Wake-ups</span>.</li>
+          </ol>
+          <a class="more" href="#energy">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-uninstall" data-keywords="uninstall remove app leftovers trash containers caches homebrew">
+          <h3>Uninstall an app and its leftovers</h3>
+          <p>Review the app bundle, its containers, caches, and support files before moving anything to the Trash.</p>
+          <ol class="steps">
+            <li>Open <a href="#applications">Applications</a> (<span class="kbd">⌘7</span>) and select the app.</li>
+            <li>Review the leftovers panel; grant Full Disk Access if protected items appear.</li>
+            <li>Click <span class="ui">Move to Trash</span> and read the warnings before confirming.</li>
+          </ol>
+          <a class="more" href="#applications">Go deeper →</a>
+        </article>
+
+        <article class="task-card" id="task-dock" data-keywords="dock icon graph cpu network disk memory gpu energy live">
+          <h3>Keep an eye on things from the Dock</h3>
+          <p>Turn the Dock icon into a live CPU, network, disk, memory, GPU, or energy graph that works with the window closed.</p>
+          <ol class="steps">
+            <li>Right-click the Kancerbero Dock icon and open the <span class="ui">Dock Icon</span> submenu.</li>
+            <li>Choose a style, or use <span class="ui">Settings → General</span>.</li>
+            <li>To go back, choose <span class="ui">Show Application Icon</span>.</li>
+          </ol>
+          <a class="more" href="#dock">Go deeper →</a>
+        </article>
+      </div>
+    </section>
+    <section class="section" id="networking" aria-labelledby="networking-title">
+      <div class="section-head">
+        <h2 id="networking-title">Networking</h2>
+        <span class="shortcut-chip">⌘1</span>
+      </div>
+      <p class="lede">Who is using the network, with whom, how much, and can you stop it. Networking answers all four in the same window.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>Per-process traffic, every open connection and socket, interface counters, and DNS queries.</p></div>
+        <div><b>Needs</b><p>Nothing beyond the app for traffic and connections. The filter and DNS capture need the network extension; other users' processes need the background service.</p></div>
+        <div><b>Good for</b><p>Finding a noisy app, checking a connection, auditing DNS, and deciding what may leave the Mac.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>The dashboard</h3>
+        <p>Four cards sit above the tabs. They follow the same data as the tables, so you can read the summary first and then drill into the detail.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>The Networking dashboard cards.</caption>
+          <thead><tr><th>Card</th><th>What it shows</th><th>How to read it</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Network statistics</strong></td><td>Upload and download rates, plus accumulated bytes and packets out and in since boot.</td><td>The rates are current. The totals are cumulative and do not reset when you change the interval.</td></tr>
+            <tr><td><strong>Activity</strong></td><td>Processes with sockets, total connections, and <span class="ui">Active</span> connections.</td><td><span class="ui">Active</span> means the connection moved data inside the active window. The window is 10 seconds by default and adjustable from 5 to 120 seconds in Settings.</td></tr>
+            <tr><td><strong>Protocols</strong></td><td>TCP4, TCP6, UDP4, UDP6, UNIX, and other families, with a bar.</td><td>The bar is a share of the connections, not of the bytes.</td></tr>
+            <tr><td><strong>Traffic</strong></td><td>A mirrored bar chart: upload above the line, download below. 120 samples. Toggle <span class="ui">Bits</span> and <span class="ui">Packets</span>.</td><td>Hover a sample to see its age and both rates. Click a legend entry to focus that direction.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/networking-connections.webp" alt="Networking section with the dashboard cards and the Connections table, showing process, local and remote endpoints, protocol, state, RX, TX, rate, and interface." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Connections.</b> One row per connection, with the process, both endpoints, protocol, TCP state, cumulative RX/TX, current rate, and interface. Sort by <span class="ui">Rate</span> to find the busiest flow.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>The five tabs</h3>
+        <h4>Interfaces</h4>
+        <p>One row per network interface (<span class="mono">en0</span>, <span class="mono">lo0</span>, <span class="mono">awdl0</span>, and so on) with addresses, counters, and rates. Use it when you want to know whether traffic is leaving a specific interface rather than which process caused it. The search field filters by name or address.</p>
+
+        <h4>Connections</h4>
+        <p>One row per connection. The table shows the process, PID, local and remote endpoints, protocol, state, RX/TX, rate, and interface. The filter bar above the table narrows by IP family (<span class="ui">IPv4</span>, <span class="ui">IPv6</span>), transport (<span class="ui">TCP</span>, <span class="ui">UDP</span>, <span class="ui">Other</span>), and TCP state.</p>
+        <ul>
+          <li><strong>Resolve names</strong> performs reverse DNS lookups so remote addresses show hostnames. It is optional and it is a network request; leave it off if you want everything to stay local.</li>
+          <li><strong>Inspect Process</strong> opens the Process Inspector for the selected row, with its open files and ports.</li>
+          <li><strong>RX</strong> and <strong>TX</strong> are cumulative for that connection. <strong>Rate</strong> is the current rate.</li>
+        </ul>
+
+        <h4>Processes</h4>
+        <p>One row per process with a network presence. The facets filter by domain, protocol, and socket type. The <span class="ui">Guard</span> shield is the start of the network filter: it marks the process as watched, so its new connections ask for approval. Watching is not the same as blocking; a watched process keeps working until a request is denied.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/networking-processes.webp" alt="Networking Processes tab with per-process network rows and the Guard shield used to watch a process." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Processes.</b> Sort by rate, filter by protocol or socket type, and use the <span class="ui">Guard</span> shield to watch a process. The <span class="ui">Filter</span> tab shows the flows the extension observes.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h4>DNS</h4>
+        <p>When DNS capture is enabled, the DNS tab lists the queries the network extension relays: time, process, domain, type, answer, latency, response code, and resolver. The header reports <span class="ui">Capturing</span>, the number of queries (up to about 500), domains, per-minute rate, and failures. <span class="ui">Turn Off</span> stops capture; <span class="ui">Clear</span> empties the list.</p>
+        <ul>
+          <li>Query names are kept in memory only. They are never written to disk or to the logs.</li>
+          <li><strong>DNS over HTTPS and DNS over TLS are not visible.</strong> If an app resolves through DoH or DoT, its queries bypass the proxy and do not appear.</li>
+          <li>DNS capture is independent of the content filter. You can capture queries without blocking anything.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/networking-dns.webp" alt="DNS tab showing captured queries with process, domain, type, answer, latency, rcode, and resolver." loading="lazy" width="1600" height="1000">
+        <figcaption><b>DNS.</b> The capture badge, query and domain counts, and one row per query. <span class="ui">DoH/DoT not captured</span> is a permanent reminder, not an error.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Reading the numbers</h3>
+        <ul>
+          <li><strong>Rates are deltas.</strong> Kancerbero turns cumulative counters into a rate by comparing each sample with the previous one. A shorter sampling interval makes the graph more responsive; a longer one smooths it.</li>
+          <li><strong>Active is a window, not a total.</strong> A connection counts as active while it has moved data within the configured window. It drives the <span class="ui">Active</span> metric and its filter.</li>
+          <li><strong>Protocol counts are connection counts.</strong> They do not tell you which protocol carries the most bytes.</li>
+          <li><strong>Per-process traffic depends on macOS.</strong> The footer reports <span class="ui">Traffic: full</span>, <span class="ui">limited</span>, or <span class="ui">n/a</span>. Without the root helper, processes owned by other users may be missing or incomplete.</li>
+        </ul>
+
+        <div class="callout note">
+          <span class="label">What Networking does not do</span>
+          <p>It is not a packet capture tool. It reads the per-process accounting and socket information macOS already exposes. To inspect packets themselves, use a dedicated capture tool.</p>
+        </div>
+
+        <div class="callout tip">
+          <span class="label">Filter and DNS need the extension</span>
+          <p>Traffic, connections, and interfaces work without the network extension. The <a href="#filter">filter</a> and DNS capture need it registered, approved, and running. The sidebar footer tells you the current state at a glance.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-find-network">Find what is using the network</a>
+          <a class="chip" href="#task-dns">See which domains an app looks up</a>
+          <a class="chip" href="#filter">Block an app</a>
+          <a class="chip" href="#task-runaway">Stop a runaway process</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="filter" aria-labelledby="filter-title">
+      <div class="section-head">
+        <h2 id="filter-title">Network filter</h2>
+        <span class="shortcut-chip">⌘1 → Filter</span>
+      </div>
+      <p class="lede">A per-process content filter that asks before watched apps connect out — and denies when it cannot ask.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>Which new connections should be allowed, and how do I make that decision stick?</p></div>
+        <div><b>Needs</b><p>macOS 15.6+, a notarized build in <span class="ui">/Applications</span>, and approval in Login Items &amp; Extensions → Network Extensions.</p></div>
+        <div><b>Good for</b><p>Stopping an app from phoning home, approving a destination once, and keeping a rule set across launches.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>How watching works</h3>
+        <p>The filter lives in a macOS system extension. It observes new flows and checks them against three things: whether <span class="ui">Block all new connections</span> is armed, the per-process rules, and the decisions you have remembered. If the answer is <em>ask</em>, the flow is paused and a request appears in Kancerbero.</p>
+      </div>
+
+      <div class="flow" role="list" aria-label="Filter decision flow">
+        <div class="flow-step" role="listitem"><b>1 · New flow</b>A process opens a connection.</div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step" role="listitem"><b>2 · Check</b>The extension checks block-all, rules, and remembered decisions.</div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step" role="listitem"><b>3 · Ask</b>If there is no decision, the flow waits and Kancerbero shows a request.</div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step good" role="listitem"><b>4 · Allow</b>You allow once, for the app, or for the app and destination.</div>
+        <span class="flow-arrow" aria-hidden="true">→</span>
+        <div class="flow-step bad" role="listitem"><b>No answer</b>The request expires or the app is closed: the connection is denied.</div>
+      </div>
+
+      <div class="prose">
+        <h3>Watch a process</h3>
+        <ol class="steps-list">
+          <li><b>Open Networking → Processes</b> and find the process you want to control.</li>
+          <li><b>Click the <span class="ui">Guard</span> shield</b> in its row, or use the context menu and choose <span class="ui">Watch network access</span>.</li>
+          <li><b>Leave it running.</b> The process is now watched: its new connections ask before they open. Existing connections stay open.</li>
+        </ol>
+        <p>Watching is an <em>Ask</em> rule, not a block. To stop watching, use <span class="ui">Stop watching network access</span>; its remembered decisions are removed with the rule.</p>
+
+        <h3>The approval sheet</h3>
+        <p>When a watched process tries to connect, the request sheet shows the process, its PID and path, the destination, the protocol and port, and a countdown. You can choose:</p>
+        <ul>
+          <li><span class="ui">Allow</span> or <span class="ui">Deny</span> for this one connection.</li>
+          <li><span class="ui">Once</span>, <span class="ui">This app</span>, or <span class="ui">App + destination</span> under <span class="ui">Remember this decision</span>.</li>
+        </ul>
+        <p>The sheet cannot be dismissed without a decision. If the countdown expires, or if Kancerbero cannot answer, the connection is denied. That is the <strong>fail-closed</strong> rule: an unanswered request is never an accidental allow.</p>
+      </div>
+
+      <figure class="figure figure--center">
+        <img src="assets/filter-approval.webp" alt="Connection request sheet showing the process, destination, auto-deny countdown, remember options, and Deny and Allow buttons." loading="lazy" width="1600" height="841">
+        <figcaption><b>The approval sheet.</b> The countdown auto-denies if you do not decide. <span class="ui">Remember</span> turns the answer into a remembered decision. This capture uses the light appearance.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Block all new connections</h3>
+        <p>The switch at the top of the <span class="ui">Filter</span> tab denies every new connection from every process. It overrides allow rules and remembered decisions, and it applies only while the filter extension is running. <strong>Existing connections stay open</strong>; only new ones are denied. Turn it off to return to your rules.</p>
+
+        <h3>Filter rules and remembered decisions</h3>
+        <p><span class="ui">Filter Rules…</span> opens the window that lists every rule and every remembered decision. A rule has a policy (<span class="ui">Ask</span>, <span class="ui">Allow</span>, or <span class="ui">Deny</span>) and identifies the app by its executable. Deleting a rule also deletes the decisions that belong to it. Use this window to review what you have approved before you forget why.</p>
+
+        <h3>When Kancerbero is closed</h3>
+        <p>Rules and remembered decisions live in macOS, so the filter keeps enforcing them with the app closed. Watched processes are denied unless a remembered decision allows them. If the extension is not running, nothing is enforced — the app and <span class="ui">System status</span> tell you which state you are in.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/networking-filter.webp" alt="Filter tab with block-all switch, rule counts, observed flows, and the Filter Rules and Disable filter buttons." loading="lazy" width="1600" height="1000">
+        <figcaption><b>The Filter tab.</b> Rule counts, watched and observed flows, the block-all switch, and the entry point to the rules window. The sidebar footer confirms the extension is on.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout warn">
+          <span class="label">Not a full firewall</span>
+          <p>The filter acts on new flows from processes you watch, or on all new flows when block-all is armed. It does not inspect packet contents, does not close connections that are already open, and cannot see DNS over HTTPS or DNS over TLS. It also needs the extension to be approved and running: if macOS disables it, there is no enforcement.</p>
+        </div>
+
+        <div class="callout note">
+          <span class="label">If the filter is unavailable</span>
+          <p>Check three things: the app is in <span class="ui">/Applications</span>, it is a signed and notarized build, and <span class="ui">Kancerbero Filter</span> is on in <strong>System Settings → General → Login Items &amp; Extensions → Network Extensions</strong>. The <a href="#troubleshooting">Troubleshooting</a> section walks through each state.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-block-app">Block an app or destination</a>
+          <a class="chip" href="#task-approve">Approve a connection</a>
+          <a class="chip" href="#task-dns">See DNS queries</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="disk" aria-labelledby="disk-title">
+      <div class="section-head">
+        <h2 id="disk-title">Disk</h2>
+        <span class="shortcut-chip">⌘2</span>
+      </div>
+      <p class="lede">What is filling the disk, how the volumes are actually arranged, and which processes are reading and writing.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>Capacity and free space, the APFS hierarchy, the largest folders and files, and live disk I/O.</p></div>
+        <div><b>Needs</b><p>Nothing for the inventory. Full Disk Access for protected folders. The root helper for privileged mount, unmount, and unlock.</p></div>
+        <div><b>Good for</b><p>Cleaning up space, understanding shared APFS free space, finding a huge file, and checking I/O activity.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>The four tabs</h3>
+        <p>The tabs are ordered <span class="ui">I/O</span>, <span class="ui">Volumes</span>, <span class="ui">Filesystems</span>, and <span class="ui">Analyzer</span>. The <span class="ui">Decimal</span> and <span class="ui">Binary</span> switch changes the units in the whole section.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption>What each Disk tab is for.</caption>
+          <thead><tr><th>Tab</th><th>What it shows</th></tr></thead>
+          <tbody>
+            <tr><td><span class="ui">I/O</span></td><td>Read and write rates, cumulative totals, data versus operations, and per-process disk activity.</td></tr>
+            <tr><td><span class="ui">Volumes</span></td><td>The physical disk → partition → APFS container → volume/snapshot tree, capacity, free space, a treemap, and mount actions.</td></tr>
+            <tr><td><span class="ui">Filesystems</span></td><td>A <span class="mono">df</span>-style table of mounted filesystems, capacity, inodes, and mount points.</td></tr>
+            <tr><td><span class="ui">Analyzer</span></td><td>A folder or volume scan with a radial map, a contents table, the largest files, and denied paths.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <h3>Volumes</h3>
+        <p>The tree reconstructs the real storage hierarchy: physical disk, partition, APFS container, then the volumes and snapshots inside it. Each disk gets a header with its capacity, used, free, partitions, containers, and volumes. The treemap and the capacity rail on the right visualize the same numbers.</p>
+        <ul>
+          <li><strong>Shared free space.</strong> APFS volumes in the same container share free space. A volume's free value is therefore the container's free space, not a private reserve.</li>
+          <li><strong>Snapshots.</strong> APFS snapshots can occupy space and appear in the tree. They are part of why used and free do not always add up the way a simple subtraction would suggest.</li>
+          <li><strong>Disk Info</strong> opens a separate window with the device identifiers, filesystem, roles, encryption and lock state, and parent/child relationships.</li>
+          <li><strong>Actions.</strong> Right-click a disk, container, or volume to mount, unmount, eject, or unlock it. The App Store edition cannot perform these operations and points you to Disk Utility.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/disk-volumes.webp" alt="Disk Volumes tab showing a physical disk, APFS containers, volumes, snapshots, capacity, free space, and a treemap." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Volumes.</b> The disk header reports capacity, used, free, partitions, containers, and volumes. The tree below shows the real APFS hierarchy, and the panel on the right turns the selected container into a proportional map.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Filesystems</h3>
+        <p>This is the familiar <span class="mono">df</span> view: filesystem, type, size, used, available, capacity, inode usage, and mount point. Capacity is calculated the same way <span class="mono">df</span> does it — used divided by used plus available — so it can differ from a naive percentage of the total size. Inode usage is separate: a filesystem can have plenty of space and still run out of inodes.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/disk-filesystems.webp" alt="Filesystems tab showing filesystem, type, size, used, available, capacity, inode usage, and mount point." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Filesystems.</b> The <span class="mono">df</span>-style table, with capacity and inode percentages. Use it when you need the mount point or the filesystem type rather than the physical layout.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Analyzer</h3>
+        <p>The Analyzer scans a folder or volume without reading file contents. It uses the same kind of directory enumeration as <span class="mono">du</span>, follows the allocation sizes macOS reports, and does not follow symbolic links.</p>
+        <ol class="steps-list">
+          <li><b>Choose a folder or volume.</b> Type a path or use <span class="ui">Choose…</span>. In the App Store edition you can only choose folders you have access to.</li>
+          <li><b>Click <span class="ui">Scan</span>.</b> Progress, files, folders, bytes, denied paths, and elapsed time update live; <span class="ui">Cancel</span> keeps the partial result.</li>
+          <li><b>Read the four cards.</b> <span class="ui">Scanned</span>, <span class="ui">Files</span>, <span class="ui">Folders</span>, and <span class="ui">Denied</span> summarize the scan.</li>
+          <li><b>Drill down.</b> Click a sector in the radial map or a row in <span class="ui">Contents</span>; the breadcrumb and the <span class="ui">Largest files</span> list follow your selection.</li>
+        </ol>
+
+        <h4>The scan options</h4>
+        <div class="table-wrap">
+          <table>
+            <caption>Analyzer toggles. Cloud, NAS, and USB are off by default because they can be slow or remote.</caption>
+            <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><span class="ui">Hidden</span></td><td>Shows hidden files in the map and tables, and includes them in <span class="ui">Largest files</span>.</td></tr>
+              <tr><td><span class="ui">Packages</span></td><td>Lets you drill into application bundles and other packages. Their size is counted even when drilling is off.</td></tr>
+              <tr><td><span class="ui">Cloud</span></td><td>Scans iCloud Drive and cloud storage. Items that are not downloaded (<em>dataless</em> placeholders) are skipped, and a time limit prevents stalls.</td></tr>
+              <tr><td><span class="ui">NAS</span></td><td>Follows network volumes such as SMB, AFP, NFS, and WebDAV. Scans can be slow.</td></tr>
+              <tr><td><span class="ui">USB</span></td><td>Follows USB and other external volumes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>What the banners mean</h4>
+        <p>The Analyzer is deliberately bounded so it cannot exhaust memory or hang the machine. When it hits a limit, a banner explains which one:</p>
+        <ul>
+          <li><strong>Node limit.</strong> The visible tree stops growing, but files, folders, and the largest-files list are still counted in a count-only pass. Totals remain complete.</li>
+          <li><strong>Depth limit.</strong> Folders deeper than the limit are not descended, so their contents are not counted.</li>
+          <li><strong>Cloud timeout or budget.</strong> Cloud expansion stops for the rest of the scan; the local part continues.</li>
+          <li><strong>Skipped mounts.</strong> NAS or USB volumes that were not enabled are listed but not scanned.</li>
+          <li><strong>Denied paths.</strong> macOS refused a folder. Grant Full Disk Access to include protected paths.</li>
+        </ul>
+        <p>The summary is not persisted: closing the scan or the app discards it. Scan again when you need a fresh picture.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/disk-analyzer.webp" alt="Disk Analyzer showing the radial map of folders, the contents table, and the largest files." loading="lazy" width="1600" height="779">
+        <figcaption><b>The Analyzer results.</b> The radial map, the contents table, and the largest files. Click a sector or a row to drill down; the breadcrumb shows where you are.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>I/O</h3>
+        <p>The I/O tab shows read and write rates, cumulative totals since boot, and a graph over the last 60 samples. Switch between <span class="ui">Data</span> and <span class="ui">Operations</span> to see bytes or I/O counts. The process table below attributes disk activity per process when the current background daemon is available.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/disk-io.webp" alt="Disk I/O tab showing read and write rates, cumulative totals, a history graph, and per-process disk activity." loading="lazy" width="1600" height="1000">
+        <figcaption><b>I/O.</b> Rates and cumulative totals at the top, history below, and the processes responsible. Per-process disk counters need the current background daemon.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3>Mount, unmount, eject, unlock</h3>
+        <ul>
+          <li><strong>Mount and unmount</strong> work on volumes and containers. Mounting an APFS container mounts its unmounted volumes, excluding the preboot, recovery, and VM roles.</li>
+          <li><strong>Eject</strong> is for physical disks and disk images: Kancerbero unmounts the mounted volumes, unmounts the whole disk, then ejects it.</li>
+          <li><strong>Protected volumes</strong> such as the boot volume and your home volume are never unmounted. Remote filesystems are unmounted, never ejected.</li>
+          <li><strong>Unlock</strong> an encrypted APFS volume with its password. Kancerbero tries in-process first and escalates to the root helper only if needed. You can remember the password in your keychain.</li>
+        </ul>
+
+        <h3>Reading the numbers</h3>
+        <ul>
+          <li><strong>Used and free are not always additive.</strong> APFS shares free space across volumes in a container, and snapshots consume space outside the volume's own used counter.</li>
+          <li><strong>Scanned can be smaller than capacity.</strong> The scan skips mounts you did not enable, cloud placeholders, and paths macOS denies.</li>
+          <li><strong>Allocated versus logical.</strong> The analyzer prioritizes allocated size, which is what the disk actually uses; logical size can be larger because of compression, clones, and sparse files.</li>
+          <li><strong>Count-only mode is not truncation of totals.</strong> Past the node limit, Kancerbero keeps counting files, folders, bytes, and the largest files, even though the visible tree stops expanding.</li>
+        </ul>
+
+        <div class="callout warn">
+          <span class="label">Full Disk Access is separate</span>
+          <p>Full Disk Access lets the Analyzer read protected folders and lets Applications remove other apps' containers. The root helper does not bypass macOS privacy protection; grant Full Disk Access in <strong>System Settings → Privacy &amp; Security → Full Disk Access</strong>.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-disk-space">Find what is filling the disk</a>
+          <a class="chip" href="#task-unlock-volume">Unlock or mount a volume</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="daemons" aria-labelledby="daemons-title">
+      <div class="section-head">
+        <h2 id="daemons-title">Daemons</h2>
+        <span class="shortcut-chip">⌘3</span>
+      </div>
+      <p class="lede">Every launchd agent and daemon on the Mac, with its plist, its program, its state, and the actions to control it.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>What background services exist, which ones are running, and what command each one executes.</p></div>
+        <div><b>Needs</b><p>Nothing to browse. The root helper to control system services; without it the System domain is read-only.</p></div>
+        <div><b>Good for</b><p>Finding a suspicious launch item, stopping a misbehaving service, and understanding what starts at login.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>Agents, daemons, and scopes</h3>
+        <p>launchd is the macOS service manager. An <strong>agent</strong> runs in a user session; a <strong>daemon</strong> runs for the whole system. Kancerbero lists both, including runtime jobs that do not have a plist of their own.</p>
+        <ul>
+          <li><strong>Scope:</strong> <span class="ui">System</span> (Apple's system domain), <span class="ui">Global</span> (all users), <span class="ui">User</span> (your session), and <span class="ui">Runtime</span> (loaded at runtime).</li>
+          <li><strong>Origin:</strong> <span class="ui">Apple</span>, <span class="ui">Custom</span>, or <span class="ui">Unknown</span>, based on where the plist lives and who signed it.</li>
+          <li><strong>State:</strong> running, stopped, disabled, or not loaded. A disabled service is overridden in launchd; a not-loaded one has a plist but is not registered.</li>
+        </ul>
+
+        <h3>The dashboard</h3>
+        <p>Six cards summarize the inventory: <span class="ui">Agents</span>, <span class="ui">Daemons</span>, <span class="ui">Running</span>, <span class="ui">Stopped</span>, <span class="ui">Disabled</span>, and <span class="ui">Not loaded</span>. They are counts, not judgments; a high stopped count is normal on a healthy Mac.</p>
+
+        <h3>Browsing and filtering</h3>
+        <p>The table shows the label, type, scope, PID, state, program, and plist for each service. Filter by <span class="ui">Scope</span> and <span class="ui">Origin</span>, or search by label, program, or plist. Select a row to open the inspector.</p>
+
+        <h3>The inspector</h3>
+        <p>The inspector shows the metadata from the plist and the live process: the program and its arguments, the working directory, environment variables, <span class="ui">RunAtLoad</span>, <span class="ui">KeepAlive</span>, <span class="ui">StartInterval</span>, and the plist path. It also offers the actions:</p>
+        <ul>
+          <li><span class="ui">Start</span>, <span class="ui">Restart</span>, <span class="ui">Stop</span> — act on the running job through <span class="mono">launchctl</span>.</li>
+          <li><span class="ui">Enable</span> and <span class="ui">Disable</span> — change launchd's disabled override without removing the plist.</li>
+          <li><span class="ui">Load</span> and <span class="ui">Unload</span> — bootstrap or boot out the service.</li>
+          <li><span class="ui">Reveal</span> — show the plist in Finder.</li>
+        </ul>
+
+        <p>Actions on system services ask for confirmation. Without the root helper, the <span class="ui">System</span> domain is visible but read-only; the inspector says so instead of offering actions that would fail.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/daemons.webp" alt="Daemons section showing summary cards, scope and origin filters, and a table of launchd services with label, type, scope, PID, state, program, and plist." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Daemons.</b> Summary cards at the top, scope and origin filters below, and the full inventory. The footer confirms <span class="ui">Daemon root</span> when the helper can control system services.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout note">
+          <span class="label">Two kinds of daemon</span>
+          <p>This section lists <em>launchd</em> services. Kancerbero's own optional root helper is the <em>background service</em>, shown in <a href="#install">System status</a> as <span class="ui">Daemon connected (root)</span>. They are different things with a shared word.</p>
+        </div>
+
+        <div class="callout warn">
+          <span class="label">Be careful with Apple services</span>
+          <p>Disabling or unloading a system service can break networking, updates, or login. Kancerbero asks for confirmation, but the confirmation is not a safety net. Prefer <span class="ui">Disable</span> over deleting a plist, and note what you changed.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-daemon">Control a background service</a>
+          <a class="chip" href="#troubleshooting">Filter or helper not running</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="cpu-gpu" aria-labelledby="cpu-gpu-title">
+      <div class="section-head">
+        <h2 id="cpu-gpu-title">CPU &amp; GPU</h2>
+        <span class="shortcut-chip">⌘4</span>
+      </div>
+      <p class="lede">Total and per-core load, temperatures, GPU usage, load average, and the processes responsible.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>How busy is the CPU, which cores are hot, what is the GPU doing, and which process is causing it.</p></div>
+        <div><b>Needs</b><p>Nothing for your own processes. The root helper to see every user's CPU and memory counters.</p></div>
+        <div><b>Good for</b><p>Finding a runaway process, checking thermal behavior, and seeing whether an app uses the GPU.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>The dashboard</h3>
+        <ul>
+          <li><strong>CPU.</strong> Total usage, per-core history, the performance and efficiency core split, package temperature, load average, tasks, and threads.</li>
+          <li><strong>Load &amp; tasks.</strong> Load averages and the runnable and blocked task counts.</li>
+          <li><strong>Cores.</strong> One lane per core with its load and, when available, its temperature.</li>
+          <li><strong>GPU.</strong> Overall GPU usage and the processes using it, with <span class="ui">%GPU</span> and <span class="ui">GPU Time</span>.</li>
+          <li><strong>Physical Memory.</strong> The same memory summary as the Memory section, for context while you read the CPU table.</li>
+        </ul>
+
+        <h3>The process table</h3>
+        <p>The table lists command, PID, user, CPU%, memory, threads, GPU%, and GPU time. Sort by any column, filter by name, path, PID, or user, and select a row to open the inspector or the kill menu.</p>
+        <p><span class="ui">Kill Process…</span> offers <span class="ui">Terminate</span> (SIGTERM, the polite request) and <span class="ui">Force Kill</span> (SIGKILL, immediate). Killing another user's process or a root process needs administrator authorization and the root helper. Kancerbero never offers to kill kernel or protected system processes.</p>
+
+        <h3>Reading the numbers</h3>
+        <ul>
+          <li><strong>CPU% can exceed 100.</strong> A process using two cores fully reports about 200%. The total CPU card is the system-wide fraction.</li>
+          <li><strong>Load average is not a percentage.</strong> It counts runnable and uninterruptible threads. A load of 8 on an 8-core Mac means the queue is full, not that the CPU is 800% busy.</li>
+          <li><strong>%GPU is capped at 100.</strong> <span class="ui">GPU Time</span> is accumulated time over the sampling window; it is not a percentage of a day.</li>
+          <li><strong>Temperatures are not always available.</strong> Some Macs do not expose per-core or package sensors; the card shows a dash instead of inventing a value.</li>
+          <li><strong>Other users' processes.</strong> Without the root helper, their CPU, memory, and thread counters are missing or partial, and the table says so.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/cpu-gpu.webp" alt="CPU and GPU section with CPU, load, cores, GPU, and physical memory cards, plus a sortable process table with CPU and GPU columns." loading="lazy" width="1600" height="1000">
+        <figcaption><b>CPU &amp; GPU.</b> Cards for total and per-core load, temperatures, GPU usage, and memory; the process table below attributes the load.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout tip">
+          <span class="label">Start here for a hot Mac</span>
+          <p>Sort by <span class="ui">CPU%</span> first, then check <span class="ui">GPU%</span> and the memory section. A process can be idle on the CPU and still keep the GPU or the disk busy.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-runaway">Find and stop a runaway process</a>
+          <a class="chip" href="#memory">Understand memory pressure</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="memory" aria-labelledby="memory-title">
+      <div class="section-head">
+        <h2 id="memory-title">Memory</h2>
+        <span class="shortcut-chip">⌘5</span>
+      </div>
+      <p class="lede">Memory pressure, what the memory is made of, how much swap is in use, and which processes are responsible.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>Is the system under memory pressure, what is using the RAM, and which app is growing?</p></div>
+        <div><b>Needs</b><p>Nothing for your own processes. The root helper to see every user's memory counters.</p></div>
+        <div><b>Good for</b><p>Diagnosing slowdowns, deciding whether to quit an app, and understanding Activity Monitor's “Memory Used”.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>The dashboard</h3>
+        <ul>
+          <li><strong>Memory pressure.</strong> Low, Medium, or High, with a short history. Pressure measures the system's ability to meet demand; it is not the same as the percentage of RAM in use.</li>
+          <li><strong>Physical Memory.</strong> Used and total, with the same “Memory Used” definition as Activity Monitor: app, wired, and compressed pages.</li>
+          <li><strong>Composition.</strong> App, Wired, Compressed, Cached, and Free memory, with a proportional bar and exact values.</li>
+          <li><strong>Swap.</strong> Swap used and free, plus whether the swap file is encrypted. Some swap use is normal on macOS.</li>
+        </ul>
+
+        <h3>Processes by memory</h3>
+        <p>The table lists command, PID, user, memory, MEM%, and threads. Sort by memory to find the largest resident set. The <span class="ui">Memory</span> value is resident memory (RSS), which counts physical pages attributed to the process.</p>
+
+        <h3>Reading the numbers</h3>
+        <ul>
+          <li><strong>Pressure and “used” answer different questions.</strong> A Mac can have most of its RAM in use and still be under Low pressure because the memory is cached and reusable. High pressure means the system is struggling to satisfy demand.</li>
+          <li><strong>Compressed memory is still memory.</strong> macOS compresses pages instead of swapping them; they still occupy physical RAM, just less of it.</li>
+          <li><strong>Cached files are reclaimable.</strong> A large Cached number is usually healthy: macOS uses free RAM for file data and gives it back when needed.</li>
+          <li><strong>RSS sums can exceed total RAM.</strong> Shared pages are counted in more than one process, so adding every row is not a memory audit.</li>
+          <li><strong>Other users.</strong> Without the root helper, their processes and counters are hidden; the table says so.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/memory.webp" alt="Memory section with pressure, physical memory, composition, and swap cards, plus a process table sorted by memory." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Memory.</b> Pressure and its history, the Activity Monitor-compatible composition, swap, and the processes by resident memory.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout tip">
+          <span class="label">A practical reading</span>
+          <p>Start with pressure. If it is Low, a high “used” number is usually cache doing its job. If it is High or Medium, look at <span class="ui">Compressed</span>, <span class="ui">Swap</span>, and the top processes together; one large app is a different problem from many medium ones.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-memory-pressure">Understand high memory pressure</a>
+          <a class="chip" href="#task-runaway">Stop a runaway process</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="energy" aria-labelledby="energy-title">
+      <div class="section-head">
+        <h2 id="energy-title">Energy</h2>
+        <span class="shortcut-chip">⌘6</span>
+      </div>
+      <p class="lede">Battery state and history, per-process energy impact, idle wake-ups, and the processes preventing sleep.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>What is draining the battery, which app wakes the CPU, and what is keeping the Mac awake?</p></div>
+        <div><b>Needs</b><p>Nothing. On a desktop Mac the battery card reports <span class="ui">No battery</span>; the energy and wake-up data still work.</p></div>
+        <div><b>Good for</b><p>Battery life, fan noise on battery, and finding a background app that never sleeps.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>The dashboard</h3>
+        <ul>
+          <li><strong>Battery.</strong> Charge level, time on AC or battery, time estimates, and the charge history for the last 12 hours. Time estimates read <span class="ui">Calculating…</span> until macOS has enough samples.</li>
+          <li><strong>Energy.</strong> The process with the highest energy impact and its estimated watts. <span class="ui">Impact</span> is relative to the most active process, not an absolute unit.</li>
+          <li><strong>Idle wake-ups.</strong> Interrupt and package wake-ups. Many wake-ups can cost battery even when the CPU looks idle.</li>
+          <li><strong>Preventing Sleep.</strong> Processes that hold a power assertion and keep the Mac awake.</li>
+        </ul>
+
+        <h3>Processes by energy</h3>
+        <p>The table lists command, PID, user, energy impact, wake-ups, and the preventing-sleep state. Sort by <span class="ui">Impact</span> to find the biggest consumer, or by <span class="ui">Wake-ups</span> to find the app that keeps interrupting the CPU. A process can be low on both and still prevent sleep; the <span class="ui">Preventing Sleep</span> column catches that case.</p>
+
+        <h3>Reading the numbers</h3>
+        <ul>
+          <li><strong>Impact is relative.</strong> It is a score normalized against the most active process in the window, not a watt value. Use it to rank processes, not to do arithmetic.</li>
+          <li><strong>Energy is estimated watts.</strong> Treat it as an indication; the system does not expose a precise per-process power meter.</li>
+          <li><strong>Wake-ups are not CPU time.</strong> A wake-up moves the CPU out of a low-power state. Thousands per minute matter even if each one is short.</li>
+          <li><strong>Preventing Sleep is an assertion.</strong> The process asked the system not to sleep. It may be a legitimate backup, a media app, or a misbehaving helper.</li>
+        </ul>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/energy.webp" alt="Energy section with battery, energy, idle wake-ups, and preventing sleep cards, plus a per-process energy table." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Energy.</b> Battery history, the highest-impact process, wake-ups, and the per-process table. The footer shows the sample count and update time.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout tip">
+          <span class="label">Battery or fan?</span>
+          <p>On battery, sort by <span class="ui">Impact</span> and then by <span class="ui">Wake-ups</span>. On a fan noise complaint, start with <a href="#cpu-gpu">CPU &amp; GPU</a>; energy impact can be high without much CPU, and CPU can be high with little energy impact.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-battery">Find what is draining the battery</a>
+          <a class="chip" href="#task-runaway">Stop a runaway process</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="applications" aria-labelledby="applications-title">
+      <div class="section-head">
+        <h2 id="applications-title">Applications</h2>
+        <span class="shortcut-chip">⌘7</span>
+      </div>
+      <p class="lede">What is installed, what each app left behind, and a safer way to remove it — plus a Homebrew inventory.</p>
+
+      <div class="glance">
+        <div><b>Answers</b><p>Which apps, widgets, and plugins are installed; which containers and caches belong to an app; what Homebrew has installed.</p></div>
+        <div><b>Needs</b><p>Full Disk Access to remove protected containers. The root helper for privileged leftovers. Homebrew integration only in the direct-download edition.</p></div>
+        <div><b>Good for</b><p>Uninstalling cleanly, auditing leftovers, and checking outdated Homebrew packages.</p></div>
+      </div>
+
+      <div class="prose">
+        <h3>Inventory</h3>
+        <p>The <span class="ui">Applications</span> tab lists apps, widgets, and plugins with their bundle identifier, kind, source, and size. Filter by <span class="ui">Scope</span> (System or User) and <span class="ui">Kind</span> (Apps, Widgets, Plugins), search by name, bundle identifier, or path, and use <span class="ui">Rescan</span> after installing something.</p>
+        <p>A widget or plugin is shown as a separate item because it can outlive the app that installed it. Removing the app does not always remove its plugins.</p>
+
+        <h3>Leftovers and removal</h3>
+        <p>Select an app to load its leftovers: containers, group containers, Application Scripts, caches, logs, preferences, and support files. Review the list before you remove anything; some entries are shared with other apps or belong to a helper.</p>
+        <ol class="steps-list">
+          <li><b>Select the app</b> and wait for the leftovers panel to finish loading.</li>
+          <li><b>Review the items.</b> Grant Full Disk Access if protected containers appear, then reload.</li>
+          <li><b>Click <span class="ui">Move to Trash</span>.</b> Read the confirmation warnings and confirm.</li>
+          <li><b>Check the report.</b> If something cannot be removed, <span class="ui">Copy Report</span> copies the paths and error codes.</li>
+        </ol>
+
+        <p>The confirmation warns when the app is running, when an item lives in a system location, when the app is an Apple app, or when the background helper is outdated. An app that is running keeps running until you quit it; some containers may be recreated after removal.</p>
+
+        <div class="callout warn">
+          <span class="label">Move to Trash is not secure erase</span>
+          <p>Kancerbero moves items to the Trash; it does not overwrite them. Empty the Trash yourself when you are sure. Removing an Apple app or a system item can break macOS features, and the App Store edition cannot perform privileged removal.</p>
+        </div>
+
+        <h3>Homebrew</h3>
+        <p>The <span class="ui">Homebrew</span> tab reads the local Homebrew installation and lists formulae, casks, and outdated packages. Sizes are estimates based on the package directories and cask bundles; they can include files shared with other packages. Kancerbero does not uninstall anything here: it shows the package and copies the matching <span class="mono">brew uninstall</span> command for you to run.</p>
+        <p><span class="ui">Refresh</span> re-reads Homebrew. If Homebrew returns data Kancerbero cannot read, update Homebrew and try again. The <span class="mono">--zap</span> command also removes preferences, caches, logs, and data, and is destructive; it is offered only in the direct-download edition.</p>
+      </div>
+
+      <figure class="figure">
+        <img src="assets/applications.webp" alt="Applications inventory with app name, bundle identifier, kind, source, and size, plus scope and kind filters." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Applications.</b> Apps, widgets, and plugins in one inventory. Select an app to load its leftovers; the panel on the right is where removal starts.</figcaption>
+      </figure>
+
+      <figure class="figure">
+        <img src="assets/homebrew.webp" alt="Homebrew tab with package, formula, cask, and outdated counts, plus cask and formula lists." loading="lazy" width="1600" height="1000">
+        <figcaption><b>Homebrew.</b> Package counts, the cask and formula lists, and a per-package detail with copied uninstall commands. Kancerbero reports; it does not run Homebrew for you.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-uninstall">Uninstall an app and its leftovers</a>
+          <a class="chip" href="#privacy">What Full Disk Access unlocks</a>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="dock" aria-labelledby="dock-title">
+      <div class="section-head">
+        <h2 id="dock-title">Dock icon</h2>
+      </div>
+      <p class="lede">Turn the Dock icon into a live graph that keeps working when the main window is closed.</p>
+
+      <div class="prose">
+        <p>Right-click the Kancerbero Dock icon and open the <span class="ui">Dock Icon</span> submenu, or use <span class="ui">Settings → General</span>. There are nine options: the normal application icon and eight live graphs. The choice is stored in your preferences and survives relaunches.</p>
+        <p>The live graphs keep sampling while the window is closed. <span class="ui">Clear History</span> resets the stored samples and the graphs restart. Choose <span class="ui">Show Application Icon</span> to return to the normal icon.</p>
+      </div>
+
+      <div class="dock-grid" role="list" aria-label="Dock icon styles">
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-cpuHistory.png" alt="CPU history Dock icon" loading="lazy" width="56" height="56"><span>CPU History</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-cpuUsage.png" alt="CPU usage Dock icon" loading="lazy" width="56" height="56"><span>CPU Usage</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-networkUsage.png" alt="Network usage Dock icon" loading="lazy" width="56" height="56"><span>Network Usage</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-diskActivity.png" alt="Disk activity Dock icon" loading="lazy" width="56" height="56"><span>Disk Activity</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-memoryUsage.png" alt="Memory usage Dock icon" loading="lazy" width="56" height="56"><span>Memory Usage</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-memoryPressure.png" alt="Memory pressure Dock icon" loading="lazy" width="56" height="56"><span>Memory Pressure</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-gpuUsage.png" alt="GPU usage Dock icon" loading="lazy" width="56" height="56"><span>GPU Usage</span></div>
+        <div class="dock-item" role="listitem"><img src="assets/dock-icon-energyUsage.png" alt="Energy usage Dock icon" loading="lazy" width="56" height="56"><span>Energy Usage</span></div>
+      </div>
+
+      <div class="prose">
+        <div class="callout note">
+          <span class="label">The ninth option</span>
+          <p>The application icon is the default. The eight graphs above are the live styles; they all render from the same samples the main window uses.</p>
+        </div>
+
+        <div class="chips" aria-label="Related tasks">
+          <a class="chip" href="#task-dock">Keep an eye on things from the Dock</a>
+          <a class="chip" href="#settings">Open Settings</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="settings" aria-labelledby="settings-title">
+      <div class="section-head">
+        <h2 id="settings-title">Settings</h2>
+        <span class="shortcut-chip">⌘,</span>
+      </div>
+      <p class="lede">Sampling, units, appearance, language, the Dock icon, and updates.</p>
+
+      <div class="prose">
+        <p>Settings has four categories: <span class="ui">General</span>, <span class="ui">Monitoring</span>, <span class="ui">Interface</span>, and <span class="ui">Updates</span>.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>What each category controls.</caption>
+            <thead><tr><th>Category</th><th>Settings</th></tr></thead>
+            <tbody>
+              <tr><td><span class="ui">General</span></td><td>Dock icon style, language, and the app's general preferences.</td></tr>
+              <tr><td><span class="ui">Monitoring</span></td><td>Sampling interval and the active-connection window (5 to 120 seconds).</td></tr>
+              <tr><td><span class="ui">Interface</span></td><td>Appearance and the decimal or binary unit system.</td></tr>
+              <tr><td><span class="ui">Updates</span></td><td>Automatic update checks and the current update state. The App Store edition uses the App Store instead of Sparkle.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Changing the language applies only after a relaunch, so no window is left half-translated. The app offers <span class="ui">Relaunch</span> when you change it. Kancerbero supports English and Spanish.</p>
+
+        <div class="callout note">
+          <span class="label">Units</span>
+          <p><span class="ui">Decimal</span> uses powers of 1000 (KB, MB, GB). <span class="ui">Binary</span> uses powers of 1024 (KiB, MiB, GiB). The switch changes the Disk section and the other size columns.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-head">
+        <h2 id="privacy-title">Privacy, permissions &amp; data</h2>
+      </div>
+      <p class="lede">What stays on the Mac, what each permission unlocks, and the few moments when Kancerbero talks to the network.</p>
+
+      <div class="prose">
+        <h3>The short version</h3>
+        <p>Kancerbero has no accounts, no analytics, and no telemetry. It does not upload your data. Process, network, disk, and energy information is collected on-device and kept in memory. DNS query names are kept in memory only and are never written to disk or to the logs.</p>
+
+        <h3>What is stored, and where</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Persisted state. Everything is local to your Mac.</caption>
+            <thead><tr><th>Data</th><th>Where it lives</th><th>Leaves the Mac?</th></tr></thead>
+            <tbody>
+              <tr><td>Preferences (interval, units, appearance, Dock style, language)</td><td>macOS user defaults</td><td>No</td></tr>
+              <tr><td>Filter rules and remembered decisions</td><td>The extension's macOS container</td><td>No</td></tr>
+              <tr><td>Volume passwords you choose to remember</td><td>Your login keychain</td><td>No</td></tr>
+              <tr><td>Logs</td><td><span class="mono">~/Library/Logs/Kancerbero/kancerbero.log</span></td><td>No</td></tr>
+              <tr><td>Installation and permission record</td><td><span class="mono">~/Library/Application Support/Kancerbero/install-state.json</span></td><td>No</td></tr>
+              <tr><td>Analyzer scan results</td><td>In memory; discarded when the scan or app closes</td><td>No</td></tr>
+              <tr><td>DNS queries</td><td>In memory; up to about 500</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The log is rotated and capped at about 3 MB. It records lifecycle and error messages, not endpoints, IP addresses, or DNS query names. <span class="ui">Setup → Reveal Logs in Finder</span> opens it; <span class="ui">System status</span> also links to the folder.</p>
+
+        <h3>When Kancerbero uses the network</h3>
+        <ul>
+          <li><strong>Update checks.</strong> The direct-download edition uses Sparkle and a signed update feed. This is the only routine outbound request. The App Store edition updates through the App Store.</li>
+          <li><strong>Reverse DNS.</strong> If you turn on <span class="ui">Resolve names</span> in Connections, Kancerbero performs reverse lookups for remote addresses. It is optional and off by default.</li>
+          <li><strong>The filter and DNS proxy.</strong> The app and its system extension talk over a local Mach service. DNS queries are relayed to the resolver you already use; Kancerbero does not send them anywhere else.</li>
+        </ul>
+
+        <h3>What each permission really means</h3>
+        <ul>
+          <li><strong>Background service (root).</strong> Reads system data and can perform privileged cleanup. It runs as root, but it does not bypass macOS privacy protection.</li>
+          <li><strong>Network extension.</strong> Observes new flows and can filter them. It needs macOS 15.6 or later and a notarized app in <span class="ui">/Applications</span>.</li>
+          <li><strong>Full Disk Access.</strong> A privacy grant, separate from root, for protected files and other apps' containers.</li>
+          <li><strong>DNS capture.</strong> A setting inside Kancerbero that uses the extension's DNS proxy. It is independent of the content filter.</li>
+        </ul>
+
+        <div class="callout note">
+          <span class="label">App Store edition</span>
+          <p>The Mac App Store edition is sandboxed. It can read the folders you choose and run the network filter, but it cannot use a root helper, control system services, mount or eject volumes, run Homebrew, or remove privileged leftovers. The app shows a notice wherever the sandbox prevents an action.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="troubleshooting" aria-labelledby="troubleshooting-title">
+      <div class="section-head">
+        <h2 id="troubleshooting-title">Troubleshooting</h2>
+      </div>
+      <p class="lede">The symptoms people actually see, and the setting or section that fixes them.</p>
+
+      <div class="table-wrap">
+        <table>
+          <caption>Start with System status; it names the pending permission for most of these.</caption>
+          <thead><tr><th>Symptom</th><th>Likely cause</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td>I only see my own processes</td><td>Local mode; the background service is not registered or approved.</td><td>Open <span class="ui">System status</span>, enable the background service, and approve Kancerbero in <strong>Login Items &amp; Extensions → Allow in the Background</strong>.</td></tr>
+            <tr><td>System services are read-only</td><td>The app is connected without root, or the helper is not installed.</td><td>Enable the background service and confirm <span class="ui">Daemon connected (root)</span> in the footer or System status.</td></tr>
+            <tr><td>The filter says unavailable, not installed, or off</td><td>The extension is not registered, not approved, or the app is not in <span class="ui">/Applications</span>.</td><td>Move the app to <span class="ui">/Applications</span>, use a signed and notarized build, and turn on <span class="ui">Kancerbero Filter</span> in <strong>Network Extensions</strong>. macOS 15.6+ is required.</td></tr>
+            <tr><td>The filter says error, or never asks</td><td>The extension is configured but not answering, or it is an older build.</td><td>Open System status, use <span class="ui">Retry connection</span>, and reinstall or repair if the build is outdated.</td></tr>
+            <tr><td>The Analyzer skips folders or shows Denied</td><td>macOS is protecting the path, or the scan has a limit.</td><td>Grant Full Disk Access. Read the banner: node limit, depth, cloud timeout, or a skipped NAS/USB mount.</td></tr>
+            <tr><td>Disk used and free do not add up</td><td>APFS shares free space across volumes, and snapshots consume space.</td><td>Read the container row, not the volume row, and check <span class="ui">Shared free space</span> and snapshots.</td></tr>
+            <tr><td>Homebrew is missing</td><td>The App Store edition, or Homebrew is not installed/readable.</td><td>Use the direct-download edition and run <span class="mono">brew update</span>; refresh the tab.</td></tr>
+            <tr><td>Killing a process needs authorization</td><td>The process belongs to another user or root.</td><td>Use the root helper; macOS may ask for an administrator password. Kernel and protected processes are never offered.</td></tr>
+            <tr><td>Mount, unmount, or eject is unavailable</td><td>The App Store edition, or the volume is protected.</td><td>Use the direct-download edition or Disk Utility. Boot and home volumes are protected on purpose.</td></tr>
+            <tr><td>The language did not change</td><td>Language changes need a relaunch.</td><td>Use <span class="ui">Relaunch</span> in Settings.</td></tr>
+            <tr><td>Updates do not work</td><td>The app is not in <span class="ui">/Applications</span>, or this is the App Store edition.</td><td>Move the app to <span class="ui">/Applications</span>. The App Store edition updates through the App Store.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <h3>If you need to dig deeper</h3>
+        <ul>
+          <li><strong>System status</strong> is the first stop: it shows the app, daemon, and filter versions and every permission row.</li>
+          <li><strong>Logs</strong> live in <span class="mono">~/Library/Logs/Kancerbero/kancerbero.log</span>. They are local and rotated.</li>
+          <li><strong>Repair…</strong> in System status removes and re-adds the background helper. macOS may ask you to approve it again.</li>
+          <li><strong>Setup guide…</strong> reopens the five-step assistant if you skipped a permission.</li>
+        </ul>
+
+        <h3>Known limits</h3>
+        <ul>
+          <li>The network filter needs macOS 15.6+ and a notarized app in <span class="ui">/Applications</span>.</li>
+          <li>DNS over HTTPS and DNS over TLS are not captured.</li>
+          <li>Other users' processes and sockets need the root helper; Full Disk Access is a separate grant.</li>
+          <li>Temperatures are unavailable on some Macs.</li>
+          <li>The Analyzer is bounded: node, depth, cloud, and mount limits can leave part of the tree uncounted.</li>
+          <li>The App Store edition is sandboxed and cannot perform privileged operations.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="section" id="glossary" aria-labelledby="glossary-title">
+      <div class="section-head">
+        <h2 id="glossary-title">Glossary</h2>
+      </div>
+      <p class="lede">The terms the interface uses, in plain language.</p>
+
+      <dl class="defs">
+        <div><dt>Active connection</dt><dd>A connection that moved data within the active window (10 seconds by default). It feeds <span class="ui">Active</span>, not the total.</dd></div>
+        <div><dt>Agent</dt><dd>A launchd service that runs in a user session.</dd></div>
+        <div><dt>APFS container</dt><dd>A pool that holds one or more APFS volumes and shares free space among them.</dd></div>
+        <div><dt>APFS snapshot</dt><dd>A point-in-time copy of a volume. Snapshots can consume space outside the volume's used counter.</dd></div>
+        <div><dt>APFS volume</dt><dd>A logical filesystem inside a container. Its free space is the container's, not a private reserve.</dd></div>
+        <div><dt>App Memory</dt><dd>Anonymous memory used by applications, as Activity Monitor reports it.</dd></div>
+        <div><dt>Background helper</dt><dd>Kancerbero's optional root service. Not the same thing as a launchd daemon.</dd></div>
+        <div><dt>Cached Files</dt><dd>File data kept in RAM because it was recently read. macOS reclaims it when memory is needed.</dd></div>
+        <div><dt>Cloud placeholder</dt><dd>A file that exists in iCloud or cloud storage but is not downloaded (<em>dataless</em>). The Analyzer skips it.</dd></div>
+        <div><dt>Compressed memory</dt><dd>Pages compressed in RAM instead of swapped to disk. They still use physical memory.</dd></div>
+        <div><dt>Daemon (launchd)</dt><dd>A launchd service that runs for the whole system, not just one user session.</dd></div>
+        <div><dt>Decimal / Binary</dt><dd>Powers of 1000 (KB, MB, GB) or powers of 1024 (KiB, MiB, GiB). The switch changes the units.</dd></div>
+        <div><dt>DNS resolver</dt><dd>The server that answers a DNS query. The DNS tab shows which resolver answered.</dd></div>
+        <div><dt>DoH / DoT</dt><dd>DNS over HTTPS and DNS over TLS. They bypass the DNS proxy, so Kancerbero cannot capture them.</dd></div>
+        <div><dt>Eject</dt><dd>Unmount a physical disk or disk image and ask the system to remove it. Different from unmounting one volume.</dd></div>
+        <div><dt>Energy impact</dt><dd>A relative score for a process's energy use, normalized to the most active process. Not a watt value.</dd></div>
+        <div><dt>Fail-closed</dt><dd>When Kancerbero cannot answer a filter request, the connection is denied rather than allowed.</dd></div>
+        <div><dt>Flow</dt><dd>One network connection observed by the filter. A flow starts when a process opens a connection.</dd></div>
+        <div><dt>Full Disk Access</dt><dd>A macOS privacy permission for protected files. It is separate from running as root.</dd></div>
+        <div><dt>GPU time</dt><dd>Accumulated GPU time over the sampling window. <span class="ui">%GPU</span> is the share of the window, capped at 100.</dd></div>
+        <div><dt>Guard / watched</dt><dd>A process marked so its new connections ask for approval. Watching is an Ask rule, not a block.</dd></div>
+        <div><dt>Interface</dt><dd>A network interface such as <span class="mono">en0</span>, <span class="mono">lo0</span>, or <span class="mono">awdl0</span>.</dd></div>
+        <div><dt>launchd</dt><dd>macOS's service manager. It starts and supervises agents and daemons.</dd></div>
+        <div><dt>Load average</dt><dd>The number of runnable and uninterruptible threads. Not a percentage of CPU.</dd></div>
+        <div><dt>Memory pressure</dt><dd>An indicator of whether the system can meet memory demand. Not the same as percent used.</dd></div>
+        <div><dt>Mount / unmount</dt><dd>Attach or detach a volume from the filesystem tree. Mounting does not mean the disk is physically connected.</dd></div>
+        <div><dt>Network filter / rule</dt><dd>The system extension that intercepts new flows, and the per-process policy (<span class="ui">Ask</span>, <span class="ui">Allow</span>, <span class="ui">Deny</span>).</dd></div>
+        <div><dt>PID</dt><dd>Process identifier. It is unique while the process runs and can be reused later.</dd></div>
+        <div><dt>Protocol (TCP / UDP)</dt><dd>TCP is connection-oriented; UDP is connectionless. The filter shows both.</dd></div>
+        <div><dt>rcode</dt><dd>The DNS response code, such as <span class="mono">NOERROR</span>, <span class="mono">NXDOMAIN</span>, or <span class="mono">SERVFAIL</span>.</dd></div>
+        <div><dt>Remembered decision</dt><dd>A decision created with <span class="ui">Remember</span>. Review or delete it in <span class="ui">Filter rules</span>.</dd></div>
+        <div><dt>RSS / resident memory</dt><dd>The physical memory attributed to a process. Shared pages can make RSS sums exceed total RAM.</dd></div>
+        <div><dt>Socket</dt><dd>A local endpoint for network communication: address, port, protocol, and state.</dd></div>
+        <div><dt>Swap</dt><dd>Disk space used when physical memory is full. Some swap use is normal.</dd></div>
+        <div><dt>Wake-up</dt><dd>An event that moves the CPU out of a low-power state. Many wake-ups can drain a battery.</dd></div>
+        <div><dt>Wired memory</dt><dd>Memory that cannot be paged out, used by the kernel and drivers.</dd></div>
+        <div><dt>Homebrew formula / cask</dt><dd>A command-line package or a macOS app package managed by Homebrew. Kancerbero only reports and copies commands.</dd></div>
+      </dl>
+    </section>
+
+    <section class="section" id="shortcuts" aria-labelledby="shortcuts-title">
+      <div class="section-head">
+        <h2 id="shortcuts-title">Shortcuts &amp; quick reference</h2>
+      </div>
+      <p class="lede">The keys worth remembering and where each tab lives.</p>
+
+      <div class="prose">
+        <h3>Global</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Global keyboard shortcuts.</caption>
+            <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><span class="kbd">⌘1</span></td><td>Networking</td></tr>
+              <tr><td><span class="kbd">⌘2</span></td><td>Disk</td></tr>
+              <tr><td><span class="kbd">⌘3</span></td><td>Daemons</td></tr>
+              <tr><td><span class="kbd">⌘4</span></td><td>CPU &amp; GPU</td></tr>
+              <tr><td><span class="kbd">⌘5</span></td><td>Memory</td></tr>
+              <tr><td><span class="kbd">⌘6</span></td><td>Energy</td></tr>
+              <tr><td><span class="kbd">⌘7</span></td><td>Applications</td></tr>
+              <tr><td><span class="kbd">⌘R</span></td><td>Refresh now</td></tr>
+              <tr><td><span class="kbd">Space</span></td><td>Pause or resume sampling</td></tr>
+              <tr><td><span class="kbd">⇧⌘H</span></td><td>Collapse or expand all dashboard cards</td></tr>
+              <tr><td><span class="kbd">⌘,</span></td><td>Settings</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Tabs by section</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Where to look for each kind of data.</caption>
+            <thead><tr><th>Section</th><th>Tabs</th></tr></thead>
+            <tbody>
+              <tr><td>Networking</td><td>Interfaces · Connections · Processes · DNS · Filter</td></tr>
+              <tr><td>Disk</td><td>I/O · Volumes · Filesystems · Analyzer</td></tr>
+              <tr><td>Daemons</td><td>One inventory with an inspector</td></tr>
+              <tr><td>CPU &amp; GPU</td><td>Dashboard cards plus one process table</td></tr>
+              <tr><td>Memory</td><td>Dashboard cards plus processes by memory</td></tr>
+              <tr><td>Energy</td><td>Dashboard cards plus processes by energy</td></tr>
+              <tr><td>Applications</td><td>Applications · Homebrew</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Where things live</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Paths and windows you may need.</caption>
+            <thead><tr><th>Item</th><th>Where</th></tr></thead>
+            <tbody>
+              <tr><td>Logs</td><td><span class="mono">~/Library/Logs/Kancerbero/kancerbero.log</span></td></tr>
+              <tr><td>Installation record</td><td><span class="mono">~/Library/Application Support/Kancerbero/install-state.json</span></td></tr>
+              <tr><td>Component health</td><td><span class="ui">System status</span></td></tr>
+              <tr><td>Filter rules and decisions</td><td><span class="ui">Filter Rules…</span> from the Filter tab</td></tr>
+              <tr><td>Setup assistant</td><td><span class="ui">Setup → Set Up Kancerbero…</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-foot">
+      <p><strong>Kancerbero 0.4</strong> · User guide for the direct-download edition. Screenshots were captured on a real Mac and may show real process names, addresses, and paths.</p>
+      <p>Technical reference (Spanish): <a href="https://github.com/kayrosuno/kancerbero/tree/main/docs">github.com/kayrosuno/kancerbero/docs</a> · Downloads and releases: <a href="https://kayros.uno">kayros.uno</a></p>
+    </footer>
+  </main>
+</div>
+
+<script>
+  /* Theme: system by default, explicit choice remembered per viewer. */
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById("themeBtn");
+    var label = document.getElementById("themeLabel");
+    var icon = document.getElementById("themeIcon");
+    var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+    function stored() {
+      try { return localStorage.getItem("kb-guide-theme"); } catch (e) { return null; }
+    }
+    function save(value) {
+      try {
+        if (value) localStorage.setItem("kb-guide-theme", value);
+        else localStorage.removeItem("kb-guide-theme");
+      } catch (e) {}
+    }
+    function effective() {
+      var choice = root.getAttribute("data-theme");
+      if (choice === "dark" || choice === "light") return choice;
+      return media && media.matches ? "dark" : "light";
+    }
+    function paint() {
+      var dark = effective() === "dark";
+      icon.innerHTML = dark
+        ? '<path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1z"/>'
+        : '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>';
+      label.textContent = dark ? "Light" : "Dark";
+      btn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    }
+    var saved = stored();
+    if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved);
+    paint();
+    btn.addEventListener("click", function () {
+      var next = effective() === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      save(next);
+      paint();
+    });
+    if (media) {
+      var onChange = function () { if (!root.getAttribute("data-theme")) paint(); };
+      if (media.addEventListener) media.addEventListener("change", onChange);
+      else if (media.addListener) media.addListener(onChange);
+    }
+  })();
+
+  /* Mobile contents drawer. */
+  (function () {
+    var btn = document.getElementById("menuBtn");
+    var backdrop = document.getElementById("backdrop");
+    var sidebar = document.getElementById("contents");
+    function setOpen(open) {
+      document.body.classList.toggle("nav-open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      backdrop.hidden = !open;
+      if (open) {
+        var first = sidebar.querySelector("a");
+        if (first) first.focus();
+      }
+    }
+    btn.addEventListener("click", function () { setOpen(!document.body.classList.contains("nav-open")); });
+    backdrop.addEventListener("click", function () { setOpen(false); });
+    sidebar.addEventListener("click", function (event) {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && document.body.classList.contains("nav-open")) setOpen(false);
+    });
+  })();
+
+  /* Scrollspy for the contents rail. */
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+    var map = {};
+    links.forEach(function (link) { map[link.getAttribute("href").slice(1)] = link; });
+    var sections = Array.prototype.slice.call(document.querySelectorAll("main section[id]"));
+    if (!("IntersectionObserver" in window)) return;
+    var current = null;
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var link = map[entry.target.id];
+        if (!link || link === current) return;
+        links.forEach(function (item) { item.removeAttribute("aria-current"); });
+        link.setAttribute("aria-current", "true");
+        current = link;
+      });
+    }, { rootMargin: "-18% 0px -68% 0px", threshold: 0 });
+    sections.forEach(function (section) { observer.observe(section); });
+  })();
+
+  /* Filter the task cards. */
+  (function () {
+    var input = document.getElementById("taskFilter");
+    if (!input) return;
+    var cards = Array.prototype.slice.call(document.querySelectorAll("#taskGrid .task-card"));
+    var count = document.getElementById("taskCount");
+    var empty = document.getElementById("taskEmpty");
+    function apply() {
+      var query = input.value.trim().toLowerCase();
+      var shown = 0;
+      cards.forEach(function (card) {
+        var haystack = (card.getAttribute("data-keywords") || "") + " " + card.textContent.toLowerCase();
+        var match = !query || haystack.indexOf(query) !== -1;
+        card.hidden = !match;
+        if (match) shown++;
+      });
+      count.textContent = shown + (shown === 1 ? " task" : " tasks");
+      empty.style.display = shown ? "none" : "block";
+    }
+    input.addEventListener("input", apply);
+    apply();
+  })();
+</script>
