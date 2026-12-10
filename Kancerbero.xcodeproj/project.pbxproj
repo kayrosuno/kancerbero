@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		ABCDEF000000000000000152 /* KancerberoMenuBar.app in Embed Login Item */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000140 /* KancerberoMenuBar.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		ABCDEF000000000000000154 /* KancerberoMenuBar.app in Embed Login Item */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000140 /* KancerberoMenuBar.app */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		ABCDEF000000000000000155 /* libKancerberoFilterContract.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000025 /* libKancerberoFilterContract.a */; };
 		ABCDEF000000000000000081 /* libKancerberoC.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000020 /* libKancerberoC.a */; };
 		ABCDEF000000000000000082 /* libKancerberoC.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000020 /* libKancerberoC.a */; };
 		ABCDEF000000000000000083 /* libKancerberoC.a in Frameworks */ = {isa = PBXBuildFile; fileRef = ABCDEF000000000000000020 /* libKancerberoC.a */; };
@@ -28,6 +31,27 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		ABCDEF00000000000000014C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ABCDEF000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ABCDEF000000000000000015;
+			remoteInfo = KancerberoFilterContract;
+		};
+		ABCDEF00000000000000014E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ABCDEF000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ABCDEF000000000000000143;
+			remoteInfo = KancerberoMenuBar;
+		};
+		ABCDEF000000000000000150 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ABCDEF000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ABCDEF000000000000000143;
+			remoteInfo = KancerberoMenuBar;
+		};
 		ABCDEF000000000000000071 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = ABCDEF000000000000000001 /* Project object */;
@@ -115,6 +139,28 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		ABCDEF000000000000000151 /* Embed Login Item */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LoginItems;
+			dstSubfolderSpec = 1;
+			files = (
+				ABCDEF000000000000000152 /* KancerberoMenuBar.app in Embed Login Item */,
+			);
+			name = "Embed Login Item";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ABCDEF000000000000000153 /* Embed Login Item */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library/LoginItems;
+			dstSubfolderSpec = 1;
+			files = (
+				ABCDEF000000000000000154 /* KancerberoMenuBar.app in Embed Login Item */,
+			);
+			name = "Embed Login Item";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ABCDEF00000000000000004B /* Embed Daemon Plist */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -162,6 +208,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		ABCDEF000000000000000140 /* KancerberoMenuBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KancerberoMenuBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ABCDEF000000000000000156 /* KancerberoMenuBar.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = KancerberoMenuBar.xcconfig; sourceTree = "<group>"; };
 		A9C68BDB3091523B00171609 /* architecture.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = architecture.md; sourceTree = "<group>"; };
 		A9C68BDC3091523B00171609 /* private-apis.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "private-apis.md"; sourceTree = "<group>"; };
 		A9C68BDD3091523B00171609 /* security.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = security.md; sourceTree = "<group>"; };
@@ -203,6 +251,16 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		ABCDEF000000000000000141 /* KancerberoShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KancerberoShared;
+			sourceTree = "<group>";
+		};
+		ABCDEF000000000000000142 /* KancerberoMenuBar */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KancerberoMenuBar;
+			sourceTree = "<group>";
+		};
 		ABCDEF000000000000000030 /* KancerberoC */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = KancerberoC;
@@ -241,6 +299,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		ABCDEF000000000000000145 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ABCDEF000000000000000155 /* libKancerberoFilterContract.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ABCDEF000000000000000041 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -335,6 +401,7 @@
 				ABCDEF000000000000000025 /* libKancerberoFilterContract.a */,
 				ABCDEF000000000000000026 /* uno.kayros.kancerbero.filter.systemextension */,
 				ABCDEF000000000000000101 /* KancerberoAppStore.app */,
+				ABCDEF000000000000000140 /* KancerberoMenuBar.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -349,6 +416,8 @@
 				ABCDEF000000000000000034 /* KancerberoProbe */,
 				ABCDEF000000000000000035 /* KancerberoFilter */,
 				ABCDEF000000000000000036 /* KancerberoFilterContract */,
+				ABCDEF000000000000000141 /* KancerberoShared */,
+				ABCDEF000000000000000142 /* KancerberoMenuBar */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -368,6 +437,7 @@
 				ABCDEF00000000000000009E /* KancerberoFilter.xcconfig */,
 				ABCDEF0000000000000000E8 /* AppStore.xcconfig */,
 				ABCDEF000000000000000117 /* KancerberoAppStore.xcconfig */,
+				ABCDEF000000000000000156 /* KancerberoMenuBar.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -449,6 +519,28 @@
 /* End PBXVariantGroup section */
 
 /* Begin PBXNativeTarget section */
+		ABCDEF000000000000000143 /* KancerberoMenuBar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ABCDEF000000000000000147 /* Build configuration list for PBXNativeTarget "KancerberoMenuBar" */;
+			buildPhases = (
+				ABCDEF000000000000000144 /* Sources */,
+				ABCDEF000000000000000145 /* Frameworks */,
+				ABCDEF000000000000000146 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				ABCDEF00000000000000014B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				ABCDEF000000000000000141 /* KancerberoShared */,
+				ABCDEF000000000000000142 /* KancerberoMenuBar */,
+			);
+			name = KancerberoMenuBar;
+			productName = KancerberoMenuBar;
+			productReference = ABCDEF000000000000000140 /* KancerberoMenuBar.app */;
+			productType = "com.apple.product-type.application";
+		};
 		ABCDEF000000000000000010 /* KancerberoC */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = ABCDEF000000000000000050 /* Build configuration list for PBXNativeTarget "KancerberoC" */;
@@ -518,6 +610,7 @@
 				ABCDEF00000000000000004B /* Embed Daemon Plist */,
 				ABCDEF00000000000000011B /* Embed Daemon Executable */,
 				ABCDEF0000000000000000B4 /* Embed Filter Extension */,
+				ABCDEF000000000000000151 /* Embed Login Item */,
 				ABCDEF0000000000000000D3 /* Re-sign Sparkle helpers */,
 			);
 			buildRules = (
@@ -527,9 +620,11 @@
 				ABCDEF000000000000000079 /* PBXTargetDependency */,
 				ABCDEF0000000000000000BC /* PBXTargetDependency */,
 				ABCDEF0000000000000000BD /* PBXTargetDependency */,
+				ABCDEF00000000000000014D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				ABCDEF000000000000000033 /* Kancerbero */,
+				ABCDEF000000000000000141 /* KancerberoShared */,
 			);
 			name = Kancerbero;
 			packageProductDependencies = (
@@ -606,6 +701,7 @@
 				ABCDEF000000000000000107 /* Frameworks */,
 				ABCDEF000000000000000108 /* Resources */,
 				ABCDEF000000000000000109 /* Embed Filter Extension */,
+				ABCDEF000000000000000153 /* Embed Login Item */,
 			);
 			buildRules = (
 			);
@@ -614,9 +710,11 @@
 				ABCDEF000000000000000110 /* PBXTargetDependency */,
 				ABCDEF000000000000000112 /* PBXTargetDependency */,
 				ABCDEF000000000000000114 /* PBXTargetDependency */,
+				ABCDEF00000000000000014F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				ABCDEF000000000000000033 /* Kancerbero */,
+				ABCDEF000000000000000141 /* KancerberoShared */,
 			);
 			name = KancerberoAppStore;
 			productName = KancerberoAppStore;
@@ -657,6 +755,9 @@
 					ABCDEF000000000000000100 = {
 						CreatedOnToolsVersion = 27.0;
 					};
+					ABCDEF000000000000000143 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 				};
 			};
 			buildConfigurationList = ABCDEF000000000000000003 /* Build configuration list for PBXProject "Kancerbero" */;
@@ -685,11 +786,19 @@
 				ABCDEF000000000000000015 /* KancerberoFilterContract */,
 				ABCDEF000000000000000016 /* KancerberoFilter */,
 				ABCDEF000000000000000100 /* KancerberoAppStore */,
+				ABCDEF000000000000000143 /* KancerberoMenuBar */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		ABCDEF000000000000000146 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ABCDEF000000000000000048 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -731,6 +840,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		ABCDEF000000000000000144 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ABCDEF000000000000000040 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -790,6 +906,21 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		ABCDEF00000000000000014B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ABCDEF000000000000000015 /* KancerberoFilterContract */;
+			targetProxy = ABCDEF00000000000000014C /* PBXContainerItemProxy */;
+		};
+		ABCDEF00000000000000014D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ABCDEF000000000000000143 /* KancerberoMenuBar */;
+			targetProxy = ABCDEF00000000000000014E /* PBXContainerItemProxy */;
+		};
+		ABCDEF00000000000000014F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ABCDEF000000000000000143 /* KancerberoMenuBar */;
+			targetProxy = ABCDEF000000000000000150 /* PBXContainerItemProxy */;
+		};
 		ABCDEF000000000000000070 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = ABCDEF000000000000000010 /* KancerberoC */;
@@ -853,6 +984,33 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		ABCDEF000000000000000148 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = ABCDEF000000000000000156 /* KancerberoMenuBar.xcconfig */;
+			buildSettings = {
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = AK37TK8X2Y;
+			};
+			name = Debug;
+		};
+		ABCDEF000000000000000149 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = ABCDEF000000000000000156 /* KancerberoMenuBar.xcconfig */;
+			buildSettings = {
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = AK37TK8X2Y;
+			};
+			name = Release;
+		};
+		ABCDEF00000000000000014A /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = ABCDEF000000000000000156 /* KancerberoMenuBar.xcconfig */;
+			buildSettings = {
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = AK37TK8X2Y;
+			};
+			name = AppStore;
+		};
 		ABCDEF000000000000000004 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = ABCDEF000000000000000091 /* Debug.xcconfig */;
@@ -1273,6 +1431,16 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		ABCDEF000000000000000147 /* Build configuration list for PBXNativeTarget "KancerberoMenuBar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ABCDEF000000000000000148 /* Debug */,
+				ABCDEF000000000000000149 /* Release */,
+				ABCDEF00000000000000014A /* AppStore */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		ABCDEF000000000000000003 /* Build configuration list for PBXProject "Kancerbero" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

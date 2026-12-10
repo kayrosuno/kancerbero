@@ -50,13 +50,11 @@ final class FilterModel {
     private var resyncRequestedWhileBusy = false
     private var resyncAttempts = 0
     private var lastResyncAt = Date.distantPast
+    private var storeObserver: FilterRuleStoreObserver?
 
     private static let resyncMinimumInterval: TimeInterval = 2
     private static let maxResyncAttempts = 2
 
-    private static let rulesKey = "filterRules.v1"
-    private static let rememberedKey = "filterRemembered.v1"
-    private static let blockAllKey = "filterBlockAll.v1"
     /// Serializes rule pushes so two quick changes cannot arrive out of order.
     private var rulePushTask: Task<Void, Never>?
 
@@ -110,6 +108,9 @@ final class FilterModel {
 
     func start() {
         loadPersistence()
+        storeObserver = FilterRuleStore.observe { [weak self] in
+            self?.reloadFromStore()
+        }
         dns.start()
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
@@ -144,6 +145,7 @@ final class FilterModel {
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
+        storeObserver = nil
         dns.stop()
         client?.disconnect()
         client = nil
@@ -326,6 +328,9 @@ final class FilterModel {
             activating: controller.state == .activating || controller.isActivating,
             connected: isConnected,
             providerRunning: status?.dnsProxyRunning)
+        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
+                                   dnsEnabled: dns.isManagerEnabled,
+                                   extensionBuild: runningExtensionBuild)
     }
 
     // MARK: - Rules
@@ -352,7 +357,7 @@ final class FilterModel {
                                     displayName: process.name,
                                     policy: .ask))
         }
-        persistRules()
+        persistSnapshot()
         schedulePushRules()
     }
 
@@ -371,7 +376,7 @@ final class FilterModel {
                                     displayName: process.name,
                                     policy: policy))
         }
-        persistRules()
+        persistSnapshot()
         schedulePushRules()
     }
 
@@ -382,7 +387,7 @@ final class FilterModel {
         guard let index = rules.firstIndex(where: { $0.id == id }),
               rules[index].policy != policy else { return }
         rules[index].policy = policy
-        persistRules()
+        persistSnapshot()
         schedulePushRules()
     }
 
@@ -398,15 +403,14 @@ final class FilterModel {
     func removeRemembered(id: UUID) {
         guard remembered.contains(where: { $0.id == id }) else { return }
         remembered.removeAll { $0.id == id }
-        persistRemembered()
+        persistSnapshot()
         schedulePushRules()
     }
 
     private func removeRule(atPath path: String) {
         rules.removeAll { $0.executablePath == path }
         remembered.removeAll { $0.executablePath == path }
-        persistRules()
-        persistRemembered()
+        persistSnapshot()
         schedulePushRules()
     }
 
@@ -416,7 +420,7 @@ final class FilterModel {
     func setBlockAllNewConnections(_ enabled: Bool) {
         guard blockAllNewConnections != enabled else { return }
         blockAllNewConnections = enabled
-        UserDefaults.standard.set(enabled, forKey: Self.blockAllKey)
+        persistSnapshot()
 
         if enabled {
             // The extension resolves paused flows when it receives the flag.
@@ -472,7 +476,7 @@ final class FilterModel {
                                                      destination: key,
                                                      allow: effectiveAllow))
             }
-            persistRemembered()
+            persistSnapshot()
         }
 
         let message = FilterDecisionMessage(flowID: request.id,
@@ -535,7 +539,9 @@ final class FilterModel {
         }
         isConnected = true
         syncDNSContext()
-        await pushRules()
+        if FilterRuleStore.isInitialized {
+            await pushRules()
+        }
 
         if let snapshot = await fetchSnapshot(client: client) {
             if !applySnapshot(snapshot, from: client) {
@@ -625,11 +631,10 @@ final class FilterModel {
 
     private func apply(_ snapshot: FilterSnapshot) {
         status = snapshot.status
-        if rules.isEmpty {
+        if !FilterRuleStore.isInitialized || rules.isEmpty {
             rules = snapshot.rules
             remembered = snapshot.remembered
-            persistRules()
-            persistRemembered()
+            persistSnapshot(postNotification: false)
         }
         flows = snapshot.flows
         // The snapshot is authoritative: if the extension still lists a request,
@@ -750,25 +755,43 @@ final class FilterModel {
     // MARK: - Persistence
 
     private func loadPersistence() {
-        let defaults = UserDefaults.standard
-        if let data = defaults.data(forKey: Self.rulesKey),
-           let value = try? JSONDecoder().decode([FilterRule].self, from: data) {
-            rules = value
+        FilterRuleStore.migrateFromLegacyIfNeeded()
+        if let payload = FilterRuleStore.load() {
+            rules = payload.snapshot.rules
+            remembered = payload.snapshot.remembered
+            blockAllNewConnections = payload.snapshot.blockAllNewConnections
+        } else {
+            // Debug/ad-hoc fallback when no shared suite is available yet.
+            let defaults = UserDefaults.standard
+            if let data = defaults.data(forKey: FilterRuleStore.legacyRulesKey),
+               let value = try? JSONDecoder().decode([FilterRule].self, from: data) {
+                rules = value
+            }
+            if let data = defaults.data(forKey: FilterRuleStore.legacyRememberedKey),
+               let value = try? JSONDecoder().decode([RememberedDecision].self, from: data) {
+                remembered = value
+            }
+            blockAllNewConnections = defaults.bool(forKey: FilterRuleStore.legacyBlockAllKey)
         }
-        if let data = defaults.data(forKey: Self.rememberedKey),
-           let value = try? JSONDecoder().decode([RememberedDecision].self, from: data) {
-            remembered = value
-        }
-        blockAllNewConnections = defaults.bool(forKey: Self.blockAllKey)
     }
 
-    private func persistRules() {
-        guard let data = try? JSONEncoder().encode(rules) else { return }
-        UserDefaults.standard.set(data, forKey: Self.rulesKey)
+    private func reloadFromStore() {
+        guard let payload = FilterRuleStore.load() else { return }
+        if payload.snapshot.rules != rules {
+            rules = payload.snapshot.rules
+        }
+        if payload.snapshot.remembered != remembered {
+            remembered = payload.snapshot.remembered
+        }
+        if payload.snapshot.blockAllNewConnections != blockAllNewConnections {
+            blockAllNewConnections = payload.snapshot.blockAllNewConnections
+        }
     }
 
-    private func persistRemembered() {
-        guard let data = try? JSONEncoder().encode(remembered) else { return }
-        UserDefaults.standard.set(data, forKey: Self.rememberedKey)
+    private func persistSnapshot(postNotification: Bool = true) {
+        FilterRuleStore.save(FilterRuleSnapshot(rules: rules,
+                                                remembered: remembered,
+                                                blockAllNewConnections: blockAllNewConnections),
+                             postNotification: postNotification)
     }
 }

@@ -27,11 +27,20 @@ struct KancerberoApp: App {
         UserDefaults.standard.set(KBPreferences.helpDelayMilliseconds,
                                   forKey: KBPreferences.initialToolTipDelayKey)
         KBAppearance.applyStored()
+        FilterLog.sink = { level, message in
+            switch level {
+            case .debug: KBLog.debug(message, category: .filter)
+            case .info: KBLog.info(message, category: .filter)
+            case .notice: KBLog.notice(message, category: .filter)
+            case .warning: KBLog.warning(message, category: .filter)
+            case .error: KBLog.error(message, category: .filter)
+            }
+        }
         _ = InstallStateStore.shared
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MainWindow.id) {
             RootView()
                 .environment(model)
                 .environment(disk)

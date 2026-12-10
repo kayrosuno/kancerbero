@@ -22,6 +22,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ApplicationLog.shared.terminate()
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            AppRouter.shared.handle(url)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication,
+                                       hasVisibleWindows flag: Bool) -> Bool {
+        true
+    }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let raw = UserDefaults.standard.string(forKey: KBPreferences.dockIconStyleKey)
             ?? KBPreferences.dockIconStyleDefault

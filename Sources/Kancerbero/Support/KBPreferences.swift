@@ -19,6 +19,9 @@ enum KBPreferences {
     static let dockIconStyleKey = "dockIconStyle"
     static let dockIconStyleDefault = DockIconStyle.applicationIcon.rawValue
 
+    static let menuBarIconKey = "showMenuBarIcon"
+    static let menuBarIconDefault = true
+
     static let diskUnitSystemKey = "diskByteUnitSystem"
     static let diskUnitSystemDefault = KBByteUnitSystem.decimal.rawValue
 

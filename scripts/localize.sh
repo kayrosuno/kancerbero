@@ -6,7 +6,7 @@ PROJECT="$ROOT/Kancerbero.xcodeproj"
 SCHEME="${SCHEME:-Kancerbero}"
 DERIVED="$ROOT/build"
 LOCALIZATIONS="$DERIVED/Localizations"
-CATALOG="$ROOT/Sources/Kancerbero/Localizable.xcstrings"
+CATALOG="$ROOT/Sources/KancerberoShared/Localizable.xcstrings"
 
 usage() {
     cat >&2 <<'EOF'

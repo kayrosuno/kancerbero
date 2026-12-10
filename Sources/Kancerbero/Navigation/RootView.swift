@@ -10,6 +10,7 @@ struct RootView: View {
     @Environment(FilterModel.self) private var filter
     @Environment(UIState.self) private var ui
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @AppStorage("selectedSection") private var sectionRaw = AppSection.networking.rawValue
     @AppStorage("networkingTab") private var tabRaw = NetworkingTab.interfaces.rawValue
     @AppStorage("diskTab") private var diskTabRaw = DiskTab.volumes.rawValue
@@ -277,10 +278,18 @@ struct RootView: View {
         .task {
             syncApproval(filter.pending)
             await autoOpenWindowsIfRequested()
+            consumeRoute()
+        }
+        .onOpenURL { url in
+            AppRouter.shared.handle(url)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .kbOpenRoute)) { _ in
+            consumeRoute()
         }
         .onReceive(NotificationCenter.default.publisher(
             for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refreshServiceStatus()
+            model.refreshMenuBarServiceStatus()
             Task {
                 await filter.refreshActivationState(recheckPending: true)
             }
@@ -307,6 +316,7 @@ struct RootView: View {
             toggleAllCards()
         }
         .frame(minWidth: minimumWidth, minHeight: 640)
+        .background(MainWindowReader().frame(width: 0, height: 0))
     }
 
     private func toggleAllCards() {
@@ -365,6 +375,27 @@ struct RootView: View {
         // Nothing on screen, or the presented request was just resolved:
         // show the next one (or close the sheet when there is none).
         approvalRequest = pending.first
+    }
+
+    /// Handles a `kancerbero://` route sent by the menu bar login item.
+    private func consumeRoute() {
+        guard let route = AppRouter.shared.consume() else { return }
+        switch route {
+        case .main:
+            MainWindowPresenter.open(using: openWindow)
+        case .filter:
+            sectionRaw = AppSection.networking.rawValue
+            tabRaw = NetworkingTab.filter.rawValue
+            MainWindowPresenter.open(using: openWindow)
+        case .rules:
+            openWindow(id: FilterRulesWindow.id)
+        case .settings:
+            openSettings()
+        case .systemStatus:
+            openWindow(id: SystemStatusWindow.id)
+        case .setup:
+            openWindow(id: SetupWindow.id)
+        }
     }
 
     /// First-run assistant and the `--show-setup` / `--show-status` hooks.

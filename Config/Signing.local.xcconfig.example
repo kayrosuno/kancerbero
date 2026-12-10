@@ -22,3 +22,8 @@
 
 KANCERBERO_APP_PROFILE = <Developer ID profile name or UUID for uno.kayros.kancerbero>
 KANCERBERO_FILTER_PROFILE = <Developer ID profile name or UUID for uno.kayros.kancerbero.filter>
+
+// Developer ID provisioning profile for the menu bar login item
+// (uno.kayros.kancerbero.menubar). It needs Network Extension (Content Filter
+// and DNS Proxy) and the App Group group.uno.kayros.kancerbero.
+KANCERBERO_MENUBAR_PROFILE = <Developer ID profile name or UUID for uno.kayros.kancerbero.menubar>

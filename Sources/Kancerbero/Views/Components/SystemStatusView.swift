@@ -501,6 +501,7 @@ struct SystemStatusView: View {
                     cardColumn {
                         approvalRow
                         daemonProcessRow
+                        menuBarRow
                         if model.daemonProcessesIncomplete {
                             processDataRow
                         }
@@ -940,6 +941,42 @@ struct SystemStatusView: View {
                          actionTitle: String(localized: "Retry", comment: "System status"),
                          actionDisabled: !canRetry,
                          action: { model.retryDaemonConnection() })
+    }
+
+    private var menuBarRow: some View {
+        let status = model.menuBarServiceStatus
+        let level: StatusLevel
+        let value: String
+        let detail: String
+        switch status {
+        case .enabled:
+            level = .ok
+            value = String(localized: "Enabled", comment: "System status")
+            detail = String(localized: "The login item runs independently of Kancerbero and keeps the menu bar icon visible.", comment: "System status")
+        case .requiresApproval:
+            level = .warning
+            value = String(localized: "Pending", comment: "System status")
+            detail = String(localized: "Approve Kancerbero Menu Bar under Allow in the Background in Login Items.", comment: "System status")
+        case .notRegistered:
+            level = .info
+            value = String(localized: "Not registered", comment: "System status")
+            detail = String(localized: "Open Kancerbero to register the menu bar login item.", comment: "System status")
+        case .notFound:
+            level = .error
+            value = String(localized: "Unavailable", comment: "System status")
+            detail = String(localized: "The menu bar helper is missing from this build.", comment: "System status")
+        @unknown default:
+            level = .info
+            value = String(localized: "Unknown", comment: "System status")
+            detail = String(localized: "macOS reported an unfamiliar menu bar service state.", comment: "System status")
+        }
+        return statusRow(level,
+                         title: String(localized: "Menu bar icon", comment: "System status"),
+                         value: value,
+                         detail: detail,
+                         actionTitle: String(localized: "Open Login Items", comment: "System status"),
+                         actionDisabled: model.menuBarServiceActionInFlight,
+                         action: { model.openLoginItemsSettings() })
     }
 
     private var daemonProcessRow: some View {

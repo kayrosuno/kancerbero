@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit and maintain Sources/Kancerbero/Localizable.xcstrings.
+"""Audit and maintain Sources/KancerberoShared/Localizable.xcstrings.
 
 Checks:
   * keys without a Spanish localization;
@@ -19,9 +19,11 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-CATALOG = os.path.join(ROOT, "Sources", "Kancerbero", "Localizable.xcstrings")
+CATALOG = os.path.join(ROOT, "Sources", "KancerberoShared", "Localizable.xcstrings")
 SOURCE_ROOTS = [
     os.path.join(ROOT, "Sources", "Kancerbero"),
+    os.path.join(ROOT, "Sources", "KancerberoShared"),
+    os.path.join(ROOT, "Sources", "KancerberoMenuBar"),
     os.path.join(ROOT, "Sources", "KancerberoCore"),
     os.path.join(ROOT, "Sources", "KancerberoFilterContract"),
 ]

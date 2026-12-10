@@ -68,8 +68,9 @@ Verify after the drag:
   spctl -a -vvv "$DEST"
   xcrun stapler validate "$DEST"
 
-Expected daemon layout: Contents/MacOS/KancerberoDaemon and only
-Contents/Library/LaunchDaemons/uno.kayros.kancerbero.daemon.service.plist.
+Expected layout: Contents/MacOS/KancerberoDaemon,
+Contents/Library/LaunchDaemons/uno.kayros.kancerbero.daemon.service.plist and
+Contents/Library/LoginItems/KancerberoMenuBar.app.
 
 EOF
 

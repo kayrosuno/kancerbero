@@ -15,6 +15,15 @@ private let filterLog = Logger(subsystem: "uno.kayros.kancerbero.filter", catego
 @MainActor
 @Observable
 final class FilterController: NSObject {
+    /// The login item owns its own NE configuration, but it does not embed the
+    /// extension and never installs or activates it.
+    enum Host: Equatable {
+        case app
+        case loginItem
+    }
+
+    let host: Host
+
     enum State: Equatable {
         case unsupported
         case notInstalled
@@ -55,7 +64,8 @@ final class FilterController: NSObject {
     /// Resumed when a caller awaits `ensureExtensionInstalled()`.
     private var installContinuation: CheckedContinuation<Bool, Never>?
 
-    override init() {
+    init(host: Host = .app) {
+        self.host = host
         super.init()
         delegate.controller = self
     }
@@ -64,14 +74,30 @@ final class FilterController: NSObject {
         ExtensionEntitlements.extensionURL(bundleIdentifier: FilterXPCNames.extensionBundleIdentifier)
     }
 
-    /// True when this build carries the restricted entitlements and embeds the
-    /// system extension, i.e. it can actually host the filter.
+    /// True when this process can configure the installed filter. The app must
+    /// embed the extension and carry the install entitlement; the login item
+    /// only needs the Network Extension entitlement because the app owns
+    /// installation.
     var isSupported: Bool {
-        ExtensionEntitlements.hasSystemExtensionInstall
-            && ExtensionEntitlements.supportsSystemExtension(
-                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
-                entitlementValues: ["content-filter-provider",
-                                    "content-filter-provider-systemextension"])
+        switch host {
+        case .app:
+            return ExtensionEntitlements.hasSystemExtensionInstall
+                && ExtensionEntitlements.supportsSystemExtension(
+                    bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
+                    entitlementValues: ["content-filter-provider",
+                                        "content-filter-provider-systemextension"])
+        case .loginItem:
+            return ["content-filter-provider", "content-filter-provider-systemextension"]
+                .contains(where: ExtensionEntitlements.hasNetworkExtensionValue)
+        }
+    }
+
+    /// Only the app can submit system-extension activation/deactivation
+    /// requests and it must embed the extension bundle.
+    var canInstallExtension: Bool {
+        host == .app
+            && ExtensionEntitlements.hasSystemExtensionInstall
+            && FileManager.default.fileExists(atPath: extensionURL.path)
     }
 
     /// True for Apple Development/ad-hoc builds. macOS refuses to activate a
@@ -159,8 +185,7 @@ final class FilterController: NSObject {
                         state = .enabled
                         lastError = nil
                         lastErrorDetail = nil
-                        KBLog.info("extension \(previous.title) -> \(state.title)",
-                                   category: .filter)
+                        FilterLog.info("extension \(previous.title) -> \(state.title)")
                     }
                     return
                 default:
@@ -176,7 +201,7 @@ final class FilterController: NSObject {
             state = .failed(error.localizedDescription)
         }
         if previous != state {
-            KBLog.info("extension \(previous.title) -> \(state.title)", category: .filter)
+            FilterLog.info("extension \(previous.title) -> \(state.title)")
         }
     }
 
@@ -197,9 +222,9 @@ final class FilterController: NSObject {
     /// touching the filter configuration. Used before enabling the DNS proxy,
     /// which is independent of the content filter.
     func ensureExtensionInstalled() async -> Bool {
-        guard isSupported else {
-            state = .unsupported
-            return false
+        guard canInstallExtension else {
+            if !isSupported { state = .unsupported }
+            return isSupported && state.isEnabled
         }
         // A running filter configuration proves the bundle is already active.
         if state.isEnabled { return true }
@@ -218,8 +243,8 @@ final class FilterController: NSObject {
     }
 
     private func submitActivation(enableWhenDone: Bool) {
-        guard isSupported else {
-            state = .unsupported
+        guard canInstallExtension else {
+            if !isSupported { state = .unsupported }
             return
         }
         // A request may already be awaiting approval. Keep it and upgrade its
@@ -244,8 +269,7 @@ final class FilterController: NSObject {
         requests.append(request)
         OSSystemExtensionManager.shared.submitRequest(request)
         filterLog.notice("submitted activation request, enableWhenDone=\(enableWhenDone, privacy: .public)")
-        KBLog.notice("extension activation requested enableWhenDone=\(enableWhenDone)",
-                     category: .filter)
+        FilterLog.notice("extension activation requested enableWhenDone=\(enableWhenDone)")
     }
 
     func enable() async {
@@ -259,7 +283,17 @@ final class FilterController: NSObject {
             if manager.providerConfiguration == nil {
                 let configuration = NEFilterProviderConfiguration()
                 configuration.filterSockets = true
+                if host == .loginItem {
+                    // The agent does not embed the extension; point the
+                    // configuration at the installed system extension.
+                    configuration.filterDataProviderBundleIdentifier =
+                        FilterXPCNames.extensionBundleIdentifier
+                }
                 manager.providerConfiguration = configuration
+            } else if host == .loginItem,
+                      manager.providerConfiguration?.filterDataProviderBundleIdentifier == nil {
+                manager.providerConfiguration?.filterDataProviderBundleIdentifier =
+                    FilterXPCNames.extensionBundleIdentifier
             }
             manager.localizedDescription = String(localized: "Kancerbero Network Filter", comment: "Network filter description")
             manager.grade = .firewall
@@ -268,12 +302,11 @@ final class FilterController: NSObject {
             state = .enabled
             lastError = nil
             lastErrorDetail = nil
-            KBLog.notice("filter configuration enabled", category: .filter)
+            FilterLog.notice("filter configuration enabled")
         } catch {
             lastError = error.localizedDescription
             state = .failed(error.localizedDescription)
-            KBLog.error("filter configuration enable failed", error: error,
-                        category: .filter)
+            FilterLog.error("filter configuration enable failed", error: error)
         }
     }
 
@@ -288,20 +321,19 @@ final class FilterController: NSObject {
             state = .disabled
             lastError = nil
             lastErrorDetail = nil
-            KBLog.notice("filter configuration disabled", category: .filter)
+            FilterLog.notice("filter configuration disabled")
         } catch {
             lastError = error.localizedDescription
             state = .failed(error.localizedDescription)
-            KBLog.error("filter configuration disable failed", error: error,
-                        category: .filter)
+            FilterLog.error("filter configuration disable failed", error: error)
         }
     }
 
     /// Removes both the filter configuration and the system extension.
     func uninstall() async {
         await disable()
-        guard isSupported else { return }
-        KBLog.notice("extension deactivation requested", category: .filter)
+        guard canInstallExtension else { return }
+        FilterLog.notice("extension deactivation requested")
         let request = OSSystemExtensionRequest.deactivationRequest(
             forExtensionWithIdentifier: FilterXPCNames.extensionBundleIdentifier,
             queue: .main
@@ -318,7 +350,7 @@ final class FilterController: NSObject {
         state = .requiresApproval
         finishInstall(false)
         filterLog.notice("system extension requires user approval")
-        KBLog.warning("extension requires user approval", category: .filter)
+        FilterLog.warning("extension requires user approval")
     }
 
     /// True when macOS staged a newer extension but will only run it after a
@@ -333,7 +365,7 @@ final class FilterController: NSObject {
         case .completed:
             requiresReboot = false
             finishInstall(true)
-            KBLog.notice("extension activation completed", category: .filter)
+            FilterLog.notice("extension activation completed")
             if enableAfterActivation {
                 enableAfterActivation = false
                 Task { await enable() }
@@ -345,7 +377,7 @@ final class FilterController: NSObject {
             requiresReboot = true
             state = .requiresApproval
             lastError = String(localized: "The filter extension will be active after the next reboot.", comment: "Filter activation message")
-            KBLog.warning("extension activation will complete after reboot", category: .filter)
+            FilterLog.warning("extension activation will complete after reboot")
             finishInstall(false)
         @unknown default:
             state = .failed(String(localized: "Unknown system extension result", comment: "Filter activation error"))
@@ -364,8 +396,7 @@ final class FilterController: NSObject {
         state = .failed(message)
         finishInstall(false)
         filterLog.error("system extension request failed: \(failure.rawDescription, privacy: .public)")
-        KBLog.error("extension activation failed: \(failure.rawDescription)",
-                    category: .filter)
+        FilterLog.error("extension activation failed: \(failure.rawDescription)")
     }
 
     // MARK: - Async wrappers

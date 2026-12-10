@@ -130,6 +130,13 @@ final class AppModel {
     var serviceNeedsApproval = false
     var serviceActionInFlight = false
 
+    var menuBarServiceStatus: SMAppService.Status = .notRegistered
+    var menuBarServiceError: String?
+    var menuBarServiceNeedsApproval = false
+    var menuBarServiceActionInFlight = false
+
+    static let menuBarServiceIdentifier = "uno.kayros.kancerbero.menubar"
+
     private var serviceStatusLabel: String {
         switch serviceStatus {
         case .notRegistered: return "notRegistered"
@@ -179,6 +186,44 @@ final class AppModel {
 
     private var daemonService: SMAppService {
         .daemon(plistName: Self.daemonServicePlist)
+    }
+
+    private var menuBarService: SMAppService {
+        .loginItem(identifier: Self.menuBarServiceIdentifier)
+    }
+
+    private var menuBarHelperURL: URL {
+        Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/LoginItems", isDirectory: true)
+            .appendingPathComponent("KancerberoMenuBar.app", isDirectory: true)
+    }
+
+    private var menuBarHelperExecutableURL: URL {
+        menuBarHelperURL
+            .appendingPathComponent("Contents/MacOS", isDirectory: true)
+            .appendingPathComponent("KancerberoMenuBar")
+    }
+
+    var menuBarHelperPresent: Bool {
+        FileManager.default.isExecutableFile(atPath: menuBarHelperExecutableURL.path)
+    }
+
+    /// Registration is only meaningful from an installed, signed app (the same
+    /// rule as the daemon). Debug builds run the helper manually for UI tests.
+    private var menuBarRegistrationAllowed: Bool {
+        #if DEBUG
+        return false
+        #else
+        return appIsInApplications
+        #endif
+    }
+
+    var canManageMenuBarService: Bool {
+        menuBarRegistrationAllowed && menuBarHelperPresent
+    }
+
+    var menuBarServiceDesired: Bool {
+        UserDefaults.standard.object(forKey: KBPreferences.menuBarIconKey) as? Bool ?? true
     }
     private enum SampleSource {
         case local
@@ -411,6 +456,8 @@ final class AppModel {
         connectDaemon()
 #endif
         refreshBatteryChargeGraph(force: true)
+        refreshMenuBarServiceStatus()
+        ensureMenuBarServiceRegistered()
 #if !APP_STORE
         scheduleRegistrationHealthCheck()
 #endif
@@ -603,6 +650,11 @@ final class AppModel {
             lastDaemonAttempt = .distantPast
             connectDaemon()
         }
+
+        // The menu bar login item is registered together with the daemon.
+        if menuBarServiceDesired {
+            await registerMenuBarService(openApprovalSettings: false)
+        }
     }
 
     func unregisterDaemonService() async {
@@ -751,6 +803,117 @@ final class AppModel {
         }
         lastDaemonAttempt = .distantPast
         connectDaemon()
+    }
+
+    // MARK: - Menu bar login item
+
+    func refreshMenuBarServiceStatus() {
+        menuBarServiceStatus = menuBarService.status
+        if menuBarServiceStatus == .enabled {
+            menuBarServiceNeedsApproval = false
+        }
+    }
+
+    /// Called at launch and when the daemon is (re)registered. Debug builds
+    /// skip this: SMAppService needs a signed app in /Applications.
+    func ensureMenuBarServiceRegistered() {
+        refreshMenuBarServiceStatus()
+        guard menuBarRegistrationAllowed, menuBarHelperPresent,
+              menuBarServiceDesired, !menuBarServiceActionInFlight else { return }
+        switch menuBarServiceStatus {
+        case .notRegistered:
+            Task { await registerMenuBarService(openApprovalSettings: false) }
+        case .enabled:
+            startMenuBarAgent()
+        default:
+            break
+        }
+    }
+
+    func registerMenuBarService(openApprovalSettings: Bool = true) async {
+        guard menuBarHelperPresent else {
+            menuBarServiceError = String(localized: "The menu bar helper is missing from this build.",
+                                         comment: "Menu bar service error")
+            return
+        }
+        // Debug/not-installed builds cannot register with SMAppService, but the
+        // embedded helper can still be launched for UI testing.
+        guard menuBarRegistrationAllowed else {
+            startMenuBarAgent()
+            return
+        }
+        guard !menuBarServiceActionInFlight else { return }
+        menuBarServiceActionInFlight = true
+        defer { menuBarServiceActionInFlight = false }
+
+        menuBarServiceError = nil
+        menuBarServiceNeedsApproval = false
+        let identifier = Self.menuBarServiceIdentifier
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try SMAppService.loginItem(identifier: identifier).register()
+            }.value
+        } catch {
+            let nsError = error as NSError
+            switch nsError.code {
+            case Self.smErrorAlreadyRegistered:
+                break
+            case Self.smErrorOperationNotPermitted:
+                menuBarServiceNeedsApproval = true
+                menuBarServiceError = String(
+                    localized: "Approve the menu bar login item in System Settings → General → Login Items & Extensions.",
+                    comment: "Menu bar service error")
+            default:
+                menuBarServiceError = nsError.localizedDescription
+            }
+        }
+        refreshMenuBarServiceStatus()
+        if menuBarServiceStatus == .requiresApproval {
+            if openApprovalSettings { openLoginItemsSettings() }
+        } else if menuBarServiceStatus == .enabled {
+            startMenuBarAgent()
+        }
+    }
+
+    func unregisterMenuBarService() async {
+        guard menuBarRegistrationAllowed else {
+            terminateMenuBarAgent()
+            return
+        }
+        guard !menuBarServiceActionInFlight else { return }
+        menuBarServiceActionInFlight = true
+        defer { menuBarServiceActionInFlight = false }
+
+        menuBarServiceError = nil
+        menuBarServiceNeedsApproval = false
+        let identifier = Self.menuBarServiceIdentifier
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try SMAppService.loginItem(identifier: identifier).unregister()
+            }.value
+        } catch {
+            let nsError = error as NSError
+            if nsError.code != Self.smErrorJobNotFound {
+                menuBarServiceError = nsError.localizedDescription
+            }
+        }
+        terminateMenuBarAgent()
+        refreshMenuBarServiceStatus()
+    }
+
+    func startMenuBarAgent() {
+        guard menuBarHelperPresent else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.openApplication(at: menuBarHelperURL,
+                                           configuration: configuration)
+    }
+
+    func terminateMenuBarAgent() {
+        for application in NSRunningApplication
+            .runningApplications(withBundleIdentifier: Self.menuBarServiceIdentifier) {
+            application.terminate()
+        }
     }
 
     func openLoginItemsSettings() {

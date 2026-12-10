@@ -17,6 +17,7 @@
                      BuildableIdentifier = "primary"
                      BlueprintIdentifier = "ABCDEF000000000000000013"
                      BuildableName = "Kancerbero.app"
+                     BlueprintName = "Kancerbero"
                      ReferencedContainer = "container:Kancerbero.xcodeproj">
                   </BuildableReference>
                </EnvironmentBuildable>
@@ -34,6 +35,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "ABCDEF000000000000000013"
                BuildableName = "Kancerbero.app"
+               BlueprintName = "Kancerbero"
                ReferencedContainer = "container:Kancerbero.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -76,6 +78,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "ABCDEF000000000000000013"
             BuildableName = "Kancerbero.app"
+            BlueprintName = "Kancerbero"
             ReferencedContainer = "container:Kancerbero.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -92,6 +95,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "ABCDEF000000000000000013"
             BuildableName = "Kancerbero.app"
+            BlueprintName = "Kancerbero"
             ReferencedContainer = "container:Kancerbero.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

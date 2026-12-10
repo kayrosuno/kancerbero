@@ -54,18 +54,27 @@ final class DNSProxyController {
     private var observer: NSObjectProtocol?
     private let log = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "dns-controller")
 
-    init() {
+    private let requireEmbeddedExtension: Bool
+
+    init(requireEmbeddedExtension: Bool = true) {
+        self.requireEmbeddedExtension = requireEmbeddedExtension
         context.supported = isSupported
         state = context.supported ? .disabled : .unsupported
     }
 
-    /// True when this build embeds the extension and carries the DNS proxy
-    /// entitlement (bare or Developer ID variant).
+    /// True when this process carries the DNS proxy entitlement (bare or
+    /// Developer ID variant). The app must also embed the extension; the login
+    /// item only configures the installed one.
     var isSupported: Bool {
-        ExtensionEntitlements.supportsSystemExtension(
-            bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
-            entitlementValues: ["dns-proxy", "dns-proxy-systemextension"])
-            && ExtensionEntitlements.hasSystemExtensionInstall
+        guard ["dns-proxy", "dns-proxy-systemextension"]
+            .contains(where: ExtensionEntitlements.hasNetworkExtensionValue) else {
+            return false
+        }
+        guard requireEmbeddedExtension else { return true }
+        return ExtensionEntitlements.hasSystemExtensionInstall
+            && ExtensionEntitlements.supportsSystemExtension(
+                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
+                entitlementValues: ["dns-proxy", "dns-proxy-systemextension"])
     }
 
     var isCapturing: Bool { state == .enabled }
@@ -275,6 +284,6 @@ final class DNSProxyController {
         managerError = text
         state = .failed(text)
         log.error("DNS proxy \(message, privacy: .public): \(detail, privacy: .public)")
-        KBLog.error("DNS proxy \(message): \(detail)", category: .filter)
+        FilterLog.error("DNS proxy \(message): \(detail)")
     }
 }

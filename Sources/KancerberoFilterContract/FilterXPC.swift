@@ -22,11 +22,15 @@ public enum FilterXPCNames {
     public static let appGroup = "group.uno.kayros.kancerbero"
     public static let machService = "group.uno.kayros.kancerbero.filter"
     public static let extensionBundleIdentifier = "uno.kayros.kancerbero.filter"
+    public static let menuBarAgentBundleIdentifier = "uno.kayros.kancerbero.menubar"
     public static let teamIdentifier = "AK37TK8X2Y"
 
     /// Code-signing requirement used by the extension to reject peers that are
-    /// not the Kancerbero app signed by this team.
+    /// neither the Kancerbero app nor its menu bar login item, both signed by
+    /// this team.
     public static let clientRequirement =
-        "identifier \"uno.kayros.kancerbero\" and anchor apple generic"
+        "(identifier \"uno.kayros.kancerbero\""
+        + " or identifier \"uno.kayros.kancerbero.menubar\")"
+        + " and anchor apple generic"
         + " and certificate leaf[subject.OU] = \"AK37TK8X2Y\""
 }

@@ -1,0 +1,35 @@
+#include "Base.xcconfig"
+
+// Per-user login-item app that owns the menu bar icon. Embedded in both app
+// variants under Contents/Library/LoginItems.
+PRODUCT_NAME = KancerberoMenuBar
+PRODUCT_BUNDLE_IDENTIFIER = uno.kayros.kancerbero.menubar
+MARKETING_VERSION = $(KANCERBERO_MARKETING_VERSION)
+CURRENT_PROJECT_VERSION = $(KANCERBERO_BUILD_VERSION)
+GENERATE_INFOPLIST_FILE = NO
+INFOPLIST_FILE = $(SRCROOT)/Resources/MenuBarAgent/Info.plist
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+MACOSX_DEPLOYMENT_TARGET = 15.6
+
+// Only the app extracts strings; the shared catalog is built by all targets.
+SWIFT_EMIT_LOC_STRINGS = NO
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+STRING_CATALOG_GENERATE_SYMBOLS = NO
+
+CODE_SIGN_ENTITLEMENTS = $(SRCROOT)/Resources/MenuBarAgent/KancerberoMenuBar.entitlements
+CODE_SIGN_ENTITLEMENTS[config=Debug] = $(SRCROOT)/Resources/MenuBarAgent/KancerberoMenuBar-Development.entitlements
+CODE_SIGN_ENTITLEMENTS[config=AppStore] = $(SRCROOT)/Resources/MenuBarAgent/KancerberoMenuBar-AppStore.entitlements
+
+CODE_SIGN_STYLE[config=Release] = Manual
+CODE_SIGN_STYLE[config=AppStore] = Automatic
+PROVISIONING_PROFILE_SPECIFIER[config=Release] = $(KANCERBERO_MENUBAR_PROFILE)
+ENABLE_HARDENED_RUNTIME = YES
+SKIP_INSTALL = YES
+ENABLE_APP_SANDBOX = NO
+ENABLE_APP_SANDBOX[config=AppStore] = YES
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=AppStore] = NO
+
+COPY_PHASE_STRIP = NO
+OTHER_LDFLAGS = $(inherited) -framework NetworkExtension -framework ServiceManagement -framework SystemExtensions -framework Security
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
+SWIFT_INCLUDE_PATHS = $(BUILT_PRODUCTS_DIR) $(inherited)

@@ -20,11 +20,11 @@ SIGNING="$ROOT/Config/Signing.local.xcconfig"
 if [[ ! -f "$SIGNING" ]]; then
     echo "missing $SIGNING" >&2
     echo "copy Config/Signing.local.xcconfig.example and fill in KANCERBERO_APP_PROFILE" >&2
-    echo "and KANCERBERO_FILTER_PROFILE with the Developer ID profile names/UUIDs" >&2
+    echo "and KANCERBERO_FILTER_PROFILE / KANCERBERO_MENUBAR_PROFILE with the Developer ID profile names/UUIDs" >&2
     exit 1
 fi
 
-for var in KANCERBERO_APP_PROFILE KANCERBERO_FILTER_PROFILE; do
+for var in KANCERBERO_APP_PROFILE KANCERBERO_FILTER_PROFILE KANCERBERO_MENUBAR_PROFILE; do
     if ! grep -Eq "^[[:space:]]*${var}[[:space:]]*=[[:space:]]*[^[:space:]]+" "$SIGNING"; then
         echo "$var is empty in $SIGNING" >&2
         echo "release builds need Developer ID provisioning profiles (see docs/verification.md)" >&2
@@ -92,17 +92,20 @@ require_developer_id_identity() {
 require_developer_id_identity Kancerbero
 require_developer_id_identity KancerberoFilter
 require_developer_id_identity KancerberoDaemon
+require_developer_id_identity KancerberoMenuBar
 require_setting Kancerbero CODE_SIGN_STYLE Manual
 require_setting KancerberoFilter CODE_SIGN_STYLE Manual
+require_setting KancerberoMenuBar CODE_SIGN_STYLE Manual
 require_setting Kancerbero DEVELOPMENT_TEAM "$TEAM"
 require_setting KancerberoFilter DEVELOPMENT_TEAM "$TEAM"
+require_setting KancerberoMenuBar DEVELOPMENT_TEAM "$TEAM"
 require_empty_setting KancerberoDaemon PRODUCT_BUNDLE_IDENTIFIER
 
-for target in Kancerbero KancerberoFilter; do
+for target in Kancerbero KancerberoFilter KancerberoMenuBar; do
     value="$(setting_value "$(target_settings "$target")" PROVISIONING_PROFILE_SPECIFIER)"
     if [[ -z "$value" ]]; then
         echo "$target Release: no PROVISIONING_PROFILE_SPECIFIER resolved" >&2
-        echo "check KANCERBERO_APP_PROFILE / KANCERBERO_FILTER_PROFILE in $SIGNING" >&2
+        echo "check KANCERBERO_APP_PROFILE / KANCERBERO_FILTER_PROFILE / KANCERBERO_MENUBAR_PROFILE in $SIGNING" >&2
         exit 1
     fi
 done
@@ -181,6 +184,33 @@ if [[ -e "$DAEMON_PLIST_DIR/KancerberoDaemon" ]]; then
     echo "the daemon executable must not live in Contents/Library/LaunchDaemons; move it to Contents/MacOS" >&2
     exit 1
 fi
+
+MENUBAR="$APP/Contents/Library/LoginItems/KancerberoMenuBar.app"
+if [[ ! -d "$MENUBAR" ]]; then
+    echo "missing embedded menu bar login item: $MENUBAR" >&2
+    exit 1
+fi
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$MENUBAR/Contents/Info.plist" 2>/dev/null)" != "true" ]]; then
+    echo "menu bar login item is not LSUIElement; it would show a Dock icon" >&2
+    exit 1
+fi
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MENUBAR/Contents/Info.plist" 2>/dev/null)" \
+      != "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null)" ]]; then
+    echo "menu bar login item version does not match the app" >&2
+    exit 1
+fi
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MENUBAR/Contents/Info.plist" 2>/dev/null)" \
+      != "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist" 2>/dev/null)" ]]; then
+    echo "menu bar login item build does not match the app" >&2
+    exit 1
+fi
+MENUBAR_ENTITLEMENTS="$(codesign -d --entitlements :- "$MENUBAR" 2>/dev/null || true)"
+for entitlement in content-filter-provider dns-proxy group.uno.kayros.kancerbero; do
+    if [[ "$MENUBAR_ENTITLEMENTS" != *"$entitlement"* ]]; then
+        echo "menu bar login item is missing entitlement $entitlement" >&2
+        exit 1
+    fi
+done
 
 # The built app is authoritative: the generated xcconfig may already belong to
 # a different build.

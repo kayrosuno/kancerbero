@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -13,6 +14,8 @@ struct SettingsView: View {
     private var startupInterval = KBPreferences.startupIntervalDefault
     @AppStorage(KBPreferences.dockIconStyleKey)
     private var dockIconStyle = KBPreferences.dockIconStyleDefault
+    @AppStorage(KBPreferences.menuBarIconKey)
+    private var showMenuBarIcon = KBPreferences.menuBarIconDefault
     @AppStorage(KBPreferences.appLanguageKey)
     private var appLanguageRaw = KBPreferences.appLanguageDefault
     @AppStorage(KBPreferences.activeWindowKey)
@@ -45,6 +48,32 @@ struct SettingsView: View {
             get: { updater.automaticallyDownloadsUpdates },
             set: { updater.setAutomaticallyDownloadsUpdates($0) }
         )
+    }
+
+    private var menuBarServiceBinding: Binding<Bool> {
+        Binding(
+            get: { model.menuBarServiceStatus == .enabled || showMenuBarIcon },
+            set: { value in
+                showMenuBarIcon = value
+                Task {
+                    if value {
+                        await model.registerMenuBarService()
+                    } else {
+                        await model.unregisterMenuBarService()
+                    }
+                }
+            }
+        )
+    }
+
+    private var menuBarServiceStatusText: LocalizedStringKey {
+        switch model.menuBarServiceStatus {
+        case .notRegistered: return "Not registered"
+        case .enabled: return "Enabled"
+        case .requiresApproval: return "Approval required"
+        case .notFound: return "Not found"
+        @unknown default: return "Unknown"
+        }
     }
 
     private var updateInterval: Binding<TimeInterval> {
@@ -414,6 +443,37 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                }
+            }
+
+            SettingsCard(title: "Menu bar",
+                         subtitle: "Runs as a login item, independent of the app window.",
+                         systemImage: "menubar.rectangle",
+                         tint: Color(red: 0.20, green: 0.70, blue: 0.62)) {
+                SettingsRow(title: "Show status icon in the menu bar",
+                            detail: "The login item shows filter health, rule count, pending approvals, block-all and DNS capture state, and keeps running when Kancerbero is closed.") {
+                    Toggle("", isOn: menuBarServiceBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .accessibilityLabel("Show status icon in the menu bar")
+                }
+
+                SettingsDivider()
+
+                SettingsRow(title: "Login item", detail: menuBarServiceStatusText) {
+                    Button("Open Login Items…") {
+                        model.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                if let error = model.menuBarServiceError, !error.isEmpty {
+                    SettingsDivider()
+                    SettingsCallout(verbatim: error,
+                                    systemImage: "exclamationmark.triangle",
+                                    style: .info)
                 }
             }
         }
