@@ -118,9 +118,7 @@ struct MetricTile: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     Spacer(minLength: 2)
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(tint)
+                    checkmark
                         .opacity(isSelected ? 1 : 0)
                         .frame(width: 12)
                 }
@@ -136,11 +134,17 @@ struct MetricTile: View {
             }
         case .compact:
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                HStack(spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    checkmark
+                        .opacity(isSelected ? 1 : 0)
+                        .frame(width: 12)
+                }
                 Text(value)
                     .font(.system(size: valueSize, weight: .semibold, design: .rounded))
                     .monospacedDigit()
@@ -158,6 +162,12 @@ struct MetricTile: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    private var checkmark: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(tint)
     }
 
     private var valueText: some View {

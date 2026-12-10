@@ -140,7 +140,7 @@ struct DiskAnalyzerView: View {
 #else
             TextField("Folder or volume path", text: pathDraft)
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 240)
+                .frame(width: 280)
                 .onSubmit { scan() }
 
             Button("Choose…") { chooseFolder() }
