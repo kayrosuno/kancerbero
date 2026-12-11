@@ -1723,19 +1723,24 @@ compila Release y `./scripts/build-release.sh` mantiene la firma Developer ID.
   (`security find-identity -v -p codesigning | grep "Developer ID Application"`). Una identidad
   Apple Distribution no sirve para system extensions.
 - App ID `uno.kayros.kancerbero` con **System Extension** y Network Extensions; App ID
-  `uno.kayros.kancerbero.filter` con Network Extensions. El entitlement es de autoservicio: no
+  `uno.kayros.kancerbero.filter` con Network Extensions; App ID
+  `uno.kayros.kancerbero.menubar` (login item) con **App Groups** y
+  `group.uno.kayros.kancerbero`. El entitlement es de autoservicio: no
   hay que pedir aprobación a Apple.
-- Dos provisioning profiles **Developer ID** (app y extensión), instalados en el Mac. Los perfiles
-  Developer ID añaden automáticamente el sufijo `-systemextension` a los valores de Network
-  Extension; los de desarrollo no.
-- `Config/Signing.local.xcconfig` (ver el `.example`) con `KANCERBERO_APP_PROFILE` y
-  `KANCERBERO_FILTER_PROFILE`. `scripts/build-release.sh` falla si el archivo o las variables
-  faltan, o si no hay identidad Developer ID.
+- Tres provisioning profiles **Developer ID** (app, extensión y login item), instalados en el Mac.
+  Los perfiles Developer ID añaden automáticamente el sufijo `-systemextension` a los valores de
+  Network Extension; los de desarrollo no. El del login item solo necesita el App Group.
+- `Config/Signing.local.xcconfig` (ver el `.example`) con `KANCERBERO_APP_PROFILE`,
+  `KANCERBERO_FILTER_PROFILE` y `KANCERBERO_MENUBAR_PROFILE`. `scripts/build-release.sh` falla si
+  el archivo o las variables faltan, o si no hay identidad Developer ID.
 - Debug firma automático con **Apple Development**: usa
   `Resources/App/Kancerbero-Development.entitlements` y
   `Resources/Filter/KancerberoFilter-Development.entitlements` (valor `content-filter-provider`,
   sin sufijo). Release usa `Resources/App/Kancerbero.entitlements` y
-  `Resources/Filter/KancerberoFilter.entitlements` (valor `-systemextension`).
+  `Resources/Filter/KancerberoFilter.entitlements` (valor `-systemextension`). El login item usa
+  `Resources/MenuBarAgent/KancerberoMenuBar-Development.entitlements` en Debug y
+  `Resources/MenuBarAgent/KancerberoMenuBar.entitlements` en Release; en ambos casos solo el App
+  Group.
 - `systemextensionsctl developer on` (para activar builds fuera de `/Applications`) solo está
   disponible con **SIP desactivado**; con SIP activo un build Debug no puede activar la extensión.
 
@@ -1745,19 +1750,23 @@ compila Release y `./scripts/build-release.sh` mantiene la firma Developer ID.
 ./scripts/build-release.sh
 APP=build/Build/Products/Release/Kancerbero.app
 EXT="$APP/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension"
+MB="$APP/Contents/Library/LoginItems/KancerberoMenuBar.app"
 codesign -dv --entitlements :- "$APP"
 codesign -dv --entitlements :- "$EXT"
+codesign -dv --entitlements :- "$MB"
 security cms -D -i "$APP/Contents/embedded.provisionprofile" | plutil -p - | grep -A6 Entitlements
+test -f "$MB/Contents/embedded.provisionprofile" && echo "login item profile ok"
 codesign --verify --deep --strict --verbose=2 "$APP"
 ./scripts/notarize.sh
 ./scripts/install-app.sh
 open /Applications/Kancerbero.app
 ```
 
-Comprobar que app, extensión y daemon tienen `Authority=Developer ID Application`, hardened
-runtime y timestamp; que la app no lleva `get-task-allow`; que ambas firmas llevan
+Comprobar que app, extensión, daemon y login item tienen `Authority=Developer ID Application`,
+hardened runtime y timestamp; que la app no lleva `get-task-allow`; que ambas firmas llevan
 `com.apple.developer.networking.networkextension` con el valor `-systemextension` (la app además
-`com.apple.developer.system-extension.install`); y que app y extensión tienen
+`com.apple.developer.system-extension.install`); que el login item lleva
+`group.uno.kayros.kancerbero`; y que app, extensión y login item embeben su
 `Contents/embedded.provisionprofile`. `spctl -a -vvv -t exec` debe aceptar la app como
 `Notarized Developer ID`.
 

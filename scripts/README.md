@@ -143,8 +143,8 @@ artefacto distribuible. Antes de compilar exige:
 
 - El árbol de trabajo limpio (`git status --porcelain` vacío): el release sale siempre de un
   commit. Si hay cambios sin commitear, falla antes de borrar o compilar nada.
-- `Config/Signing.local.xcconfig` (ignorado por git) con `KANCERBERO_APP_PROFILE` y
-  `KANCERBERO_FILTER_PROFILE` no vacíos.
+- `Config/Signing.local.xcconfig` (ignorado por git) con `KANCERBERO_APP_PROFILE`,
+  `KANCERBERO_FILTER_PROFILE` y `KANCERBERO_MENUBAR_PROFILE` no vacíos.
 - Una identidad `Developer ID Application` en el llavero.
 - Ajustes resueltos correctos en los targets: firma manual, `DEVELOPMENT_TEAM` (por defecto
   `AK37TK8X2Y`, configurable con `DEVELOPMENT_TEAM`), identidad Developer ID, y daemon **sin**

@@ -205,7 +205,7 @@ if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MENUBAR/Contents/
     exit 1
 fi
 MENUBAR_ENTITLEMENTS="$(codesign -d --entitlements :- "$MENUBAR" 2>/dev/null || true)"
-for entitlement in content-filter-provider dns-proxy group.uno.kayros.kancerbero; do
+for entitlement in group.uno.kayros.kancerbero; do
     if [[ "$MENUBAR_ENTITLEMENTS" != *"$entitlement"* ]]; then
         echo "menu bar login item is missing entitlement $entitlement" >&2
         exit 1
@@ -273,7 +273,7 @@ if [[ ! -d "$EXT" ]]; then
     exit 1
 fi
 
-for binary in "$APP" "$EXT" "$DAEMON"; do
+for binary in "$APP" "$EXT" "$DAEMON" "$MENUBAR"; do
     if [[ "$(signature_info "$binary")" != *"Authority=Developer ID Application"* ]]; then
         echo "$binary is not signed with a Developer ID Application certificate" >&2
         exit 1
@@ -371,7 +371,7 @@ if [[ "$(entitlements_of "$EXT")" == *"get-task-allow"* ]]; then
     exit 1
 fi
 
-for bundle in "$APP" "$EXT"; do
+for bundle in "$APP" "$EXT" "$MENUBAR"; do
     if [[ ! -f "$bundle/Contents/embedded.provisionprofile" ]]; then
         echo "missing embedded.provisionprofile in $bundle" >&2
         exit 1

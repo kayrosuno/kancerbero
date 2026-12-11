@@ -238,8 +238,9 @@ cd kancerbero
 ./scripts/verify.sh           # compare collectors with netstat, lsof and Activity Monitor
 ```
 
-A Developer ID certificate and two Developer ID provisioning profiles (app and filter) are
-required for the release build; see [`docs/kancerbero.md`](docs/kancerbero.md) and
+A Developer ID certificate and three Developer ID provisioning profiles (app, filter and menu
+bar login item) are required for the release build; see
+[`docs/kancerbero.md`](docs/kancerbero.md) and
 [`docs/verification.md`](docs/verification.md).
 
 ## Documentation
