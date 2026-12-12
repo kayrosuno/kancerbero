@@ -2463,6 +2463,16 @@
         }
       }
     },
+    "Allowed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitidos"
+          }
+        }
+      }
+    },
     "Allows this connection; Remember makes it permanent." : {
       "localizations" : {
         "es" : {
@@ -2522,6 +2532,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Analizador"
+          }
+        }
+      }
+    },
+    "Analyzing flows…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizando flujos…"
           }
         }
       }

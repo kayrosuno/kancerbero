@@ -179,11 +179,10 @@ final class MenuBarAgentModel {
             // `FilterSnapshot` carries rules/decisions but not the block-all
             // flag; that lives in the shared store and is pushed via setRules.
             FilterRuleStore.save(storeSnapshot, postNotification: false)
-        } else if snapshot.rules.count != rules.count {
-            rules = snapshot.rules
-            remembered = snapshot.remembered
-            FilterRuleStore.save(storeSnapshot, postNotification: false)
         }
+        // Once the shared store is initialized it is the source of truth for
+        // rules: adopting them from a snapshot could resurrect a rule the
+        // standalone rules window just deleted or undo a policy change.
     }
 
     private func apply(_ push: FilterPush) {
@@ -278,6 +277,29 @@ final class MenuBarAgentModel {
                                             remember: .none,
                                             executablePath: request.executablePath)
         _ = await client?.request(FilterCodec.envelope(.decide, value: message))
+    }
+
+    func setPolicy(_ policy: FilterPolicy, forRuleID id: FilterRule.ID) {
+        guard let index = rules.firstIndex(where: { $0.id == id }),
+              rules[index].policy != policy else { return }
+        rules[index].policy = policy
+        FilterRuleStore.save(storeSnapshot)
+        schedulePushRules()
+    }
+
+    func removeRule(id: FilterRule.ID) {
+        guard let rule = rules.first(where: { $0.id == id }) else { return }
+        rules.removeAll { $0.executablePath == rule.executablePath }
+        remembered.removeAll { $0.executablePath == rule.executablePath }
+        FilterRuleStore.save(storeSnapshot)
+        schedulePushRules()
+    }
+
+    func removeRemembered(id: RememberedDecision.ID) {
+        guard remembered.contains(where: { $0.id == id }) else { return }
+        remembered.removeAll { $0.id == id }
+        FilterRuleStore.save(storeSnapshot)
+        schedulePushRules()
     }
 
     func openRoute(_ route: AppRoute) {

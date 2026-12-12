@@ -31,7 +31,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private var newHistory: [FlowRecord] = []
     private var startedAt: Date?
     /// Counters for this extension session. `processedFlows` counts every new
-    /// flow the filter sees; allowed/denied count final verdicts.
+    /// flow the filter sees; `allowedFlows` counts every flow it lets through
+    /// (explicitly allowed or with no matching rule) and `deniedFlows` every
+    /// rejected flow.
     private var processedFlows = 0
     private var allowedFlows = 0
     private var deniedFlows = 0
@@ -242,7 +244,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
             if !isOwnRelay {
                 processedFlows += 1
-                if state == .allowed { allowedFlows += 1 }
+                // `.observing` is a flow with no matching rule that was let
+                // through; it counts as allowed too.
+                if state == .allowed || state == .observing { allowedFlows += 1 }
                 if state == .denied { deniedFlows += 1 }
                 verdict.shouldReport = true
                 verdict.statisticsReportFrequency = .medium

@@ -5,6 +5,7 @@ import KancerberoFilterContract
 /// Panel shown when the login-item menu bar item is clicked.
 struct MenuBarPanelView: View {
     @Environment(MenuBarAgentModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var host = MenuBarPanelWindowBox()
 
     private var status: MenuBarStatus { model.menuBarStatus }
@@ -65,12 +66,23 @@ struct MenuBarPanelView: View {
                     .frame(width: 8, height: 8)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Filter")
+                    Text("Network filter")
                         .font(.system(size: 12, weight: .semibold))
-                    Text(status.health.systemValue)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    HStack(spacing: 4) {
+                        Text(status.health.systemValue)
+                            .font(.system(size: 10))
+                            .foregroundStyle(status.health.tint)
+                        if status.isAnalyzingFlows {
+                            Text(verbatim: "·")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            ProgressView()
+                                .controlSize(.mini)
+                            Text("Analyzing flows…")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 Spacer(minLength: 6)
@@ -87,7 +99,7 @@ struct MenuBarPanelView: View {
             HStack(alignment: .top, spacing: 10) {
                 flowMetric("Processed", status.processedFlows, tint: .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                flowMetric("Approved", status.allowedFlows, tint: KBTheme.approvalAllowTint)
+                flowMetric("Allowed", status.allowedFlows, tint: KBTheme.approvalAllowTint)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 flowMetric("Denied", status.deniedFlows, tint: KBTheme.approvalDenyTint)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +134,8 @@ struct MenuBarPanelView: View {
                     Spacer(minLength: 6)
 
                     Button("Filter Rules…") {
-                        model.openRoute(.rules)
+                        openWindow(id: MenuBarRulesWindow.id)
+                        NSApp.activate(ignoringOtherApps: true)
                         closePanel()
                     }
                     .controlSize(.small)

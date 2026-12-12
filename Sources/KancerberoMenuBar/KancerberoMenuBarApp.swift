@@ -29,5 +29,14 @@ struct KancerberoMenuBarApp: App {
                 .environment(model)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Filter rules", id: MenuBarRulesWindow.id) {
+            MenuBarRulesView()
+                .environment(model)
+        }
+        .defaultSize(width: 780, height: 560)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.suppressed)
     }
 }

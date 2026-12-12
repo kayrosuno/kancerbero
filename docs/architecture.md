@@ -925,6 +925,17 @@
   estado compartida añade un chip rojo **Blocking** (o naranja **Block armed** si la extensión no
   corre, y **Block outdated** si la que corre es una build anterior). Filas de estado en
   **System status**.
+- **Panel del login item**: `MenuBarPanelView` muestra el estado real del filtro de red
+  (`Network filter` + valor de `FilterHealth`), un indicador `Analyzing flows…` mientras la
+  extensión está conectada y los contadores de la sesión `Processed`, `Allowed` y `Denied`
+  (`FilterStatus.processedFlows`/`allowedFlows`/`deniedFlows`). `allowedFlows` cuenta todos
+  los flujos que pasan, incluidos los que no tienen ninguna regla (estado `.observing`);
+  `deniedFlows` cuenta todos los rechazos, por regla o no. **Filter Rules…** abre una
+  `Window` propia del login item (`MenuBarRulesView`), no la app: el panel no envía
+  `kancerbero://rules`. Esa ventana edita políticas y borra reglas/decisiones en el store
+  compartido y empuja el snapshot por `setRules`, igual que `FilterModel`; una vez
+  inicializado el store, el agente no adopta reglas de snapshots para no revertir ediciones
+  locales.
 - Entitlements: en Release, `content-filter-provider-systemextension` en app y extensión,
   `system-extension.install` en la app y `app-sandbox` en la extensión; ambos se firman con
   Developer ID + provisioning profile. En Debug se usan los archivos `-Development.entitlements`

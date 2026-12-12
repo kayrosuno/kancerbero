@@ -1911,6 +1911,25 @@ para no reintroducirlo en el build Mac App Store.
      resync, sin bucles. Contra una extensión antigua, `sequence` es nil, no hay mensajes de
      hueco y Filter/DNS siguen actualizándose.
 
+### Panel del login item y ventana de reglas independiente
+
+1. Con la app y el login item corriendo, pulsar el icono de la barra de menús:
+   - La tarjeta muestra **Network filter** y el estado real (Running/Disabled/Failed…).
+   - Con el filtro conectado aparece un spinner y **Analyzing flows…**; al desactivarlo
+     desaparece.
+   - Se ven **Processed**, **Allowed** y **Denied**. `Processed` cuenta cada flujo nuevo;
+     `Allowed` incluye los flujos permitidos por regla, por decisión recordada, por
+     aprobación manual y los procesos sin regla que pasan; `Denied` incluye todos los
+     rechazos (regla Deny, recordada, manual, `block all`, timeout).
+2. Pulsar **Filter Rules…**: debe abrirse únicamente la ventana de reglas del login item.
+   No debe aparecer la ventana principal de Kancerbero ni lanzarse el proceso de la app
+   (`pgrep -fl '/Kancerbero.app/Contents/MacOS/Kancerbero'` solo muestra procesos ya
+   existentes, no uno nuevo por la pulsación).
+3. En esa ventana, cambiar una política Ask/Allow/Deny, borrar una regla y borrar una
+   decisión recordada. Los cambios deben persistir, reflejarse en la app si está abierta y
+   aplicarse en la extensión sin reiniciar. Cerrar la ventana no debe afectar al icono de
+   la barra de menús.
+
 ### Desinstalación
 
 - **Disable** desactiva `NEFilterManager` y elimina su configuración.
