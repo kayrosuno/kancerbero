@@ -194,6 +194,13 @@ if [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$MENUBAR/Contents/Info
     echo "menu bar login item is not LSUIElement; it would show a Dock icon" >&2
     exit 1
 fi
+# Defense in depth: LaunchServices must not open a second copy. smd/launchd
+# launches are handled by AppModel and the helper's file lock.
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSMultipleInstancesProhibited' \
+        "$MENUBAR/Contents/Info.plist" 2>/dev/null)" != "true" ]]; then
+    echo "menu bar login item does not set LSMultipleInstancesProhibited" >&2
+    exit 1
+fi
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MENUBAR/Contents/Info.plist" 2>/dev/null)" \
       != "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null)" ]]; then
     echo "menu bar login item version does not match the app" >&2

@@ -255,6 +255,7 @@ final class AppModel {
     private var unresolvedHostNames: Set<String> = []
     private var resolvingHostNames: Set<String> = []
     private var registrationCheckTask: Task<Void, Never>?
+    private var menuBarAgentFallbackTask: Task<Void, Never>?
     private static let daemonFingerprintKey = "daemon.registrationFingerprint"
     /// Bumped when the embedded daemon layout or BundleProgram changes. The app
     /// repairs the registration once after such an update.
@@ -824,7 +825,9 @@ final class AppModel {
         case .notRegistered:
             Task { await registerMenuBarService(openApprovalSettings: false) }
         case .enabled:
-            startMenuBarAgent()
+            // launchd owns this login item; a blind NSWorkspace launch creates
+            // a second process (and a second menu bar icon).
+            scheduleMenuBarAgentFallback(after: .seconds(2))
         default:
             break
         }
@@ -871,7 +874,9 @@ final class AppModel {
         if menuBarServiceStatus == .requiresApproval {
             if openApprovalSettings { openLoginItemsSettings() }
         } else if menuBarServiceStatus == .enabled {
-            startMenuBarAgent()
+            // register() normally starts the login item; fall back if smd did
+            // not, without spawning a duplicate when it did.
+            scheduleMenuBarAgentFallback(after: .milliseconds(500))
         }
     }
 
@@ -898,21 +903,59 @@ final class AppModel {
             }
         }
         terminateMenuBarAgent()
+        await waitForMenuBarAgentExit()
         refreshMenuBarServiceStatus()
     }
 
+    private var menuBarAgentIsRunning: Bool {
+        !NSRunningApplication
+            .runningApplications(withBundleIdentifier: Self.menuBarServiceIdentifier)
+            .isEmpty
+    }
+
     func startMenuBarAgent() {
-        guard menuBarHelperPresent else { return }
+        guard menuBarHelperPresent, !menuBarAgentIsRunning else { return }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
+        configuration.createsNewApplicationInstance = false
         NSWorkspace.shared.openApplication(at: menuBarHelperURL,
                                            configuration: configuration)
     }
 
+    /// Coalesced, guarded launch after a delay. smd and LaunchServices are
+    /// independent launch domains, so give the login item time to appear
+    /// before deciding it is missing.
+    private func scheduleMenuBarAgentFallback(after delay: Duration) {
+        menuBarAgentFallbackTask?.cancel()
+        guard menuBarServiceDesired, !menuBarAgentIsRunning else {
+            menuBarAgentFallbackTask = nil
+            return
+        }
+        menuBarAgentFallbackTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled,
+                  self.menuBarServiceDesired,
+                  self.menuBarServiceStatus == .enabled,
+                  !self.menuBarAgentIsRunning else { return }
+            self.startMenuBarAgent()
+        }
+    }
+
     func terminateMenuBarAgent() {
+        menuBarAgentFallbackTask?.cancel()
+        menuBarAgentFallbackTask = nil
         for application in NSRunningApplication
             .runningApplications(withBundleIdentifier: Self.menuBarServiceIdentifier) {
             application.terminate()
+        }
+    }
+
+    /// terminate() is asynchronous; a quick off/on would otherwise see the old
+    /// process as running and skip the new launch (and collide with its lock).
+    private func waitForMenuBarAgentExit() async {
+        for _ in 0..<10 {
+            if !menuBarAgentIsRunning { return }
+            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 

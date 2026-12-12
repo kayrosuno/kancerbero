@@ -50,6 +50,25 @@ if pgrep -x Kancerbero >/dev/null 2>&1; then
     done
 fi
 
+# The login item outlives Kancerbero.app. Stop both launch domains so the next
+# launch starts the newly installed binary and stale helpers die. LaunchServices
+# uses the executable path as argv[0]; the SMAppService job uses the bundle id.
+HELPER_EXEC="$DEST/Contents/Library/LoginItems/KancerberoMenuBar.app/Contents/MacOS/KancerberoMenuBar"
+if pgrep -f "$HELPER_EXEC" >/dev/null 2>&1 \
+   || pgrep -f '^uno\.kayros\.kancerbero\.menubar$' >/dev/null 2>&1; then
+    echo "closing KancerberoMenuBar"
+    pkill -f "$HELPER_EXEC" >/dev/null 2>&1 || true
+    pkill -f '^uno\.kayros\.kancerbero\.menubar$' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -f "$HELPER_EXEC" >/dev/null 2>&1 \
+            || pgrep -f '^uno\.kayros\.kancerbero\.menubar$' >/dev/null 2>&1 \
+            || break
+        sleep 0.3
+    done
+    pkill -9 -f "$HELPER_EXEC" >/dev/null 2>&1 || true
+    pkill -9 -f '^uno\.kayros\.kancerbero\.menubar$' >/dev/null 2>&1 || true
+fi
+
 cat <<EOF
 
 Install Kancerbero with Finder (no terminal copy needed):
