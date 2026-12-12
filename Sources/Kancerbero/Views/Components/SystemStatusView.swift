@@ -1023,10 +1023,13 @@ struct SystemStatusView: View {
         let actionTitle: String?
         let action: (() -> Void)?
         switch health {
-        case .notInstalled, .requiresApproval, .configuredNotRunning:
+        case .notInstalled:
             actionTitle = String(localized: "How to activate…", comment: "System status action")
             action = { guide = .networkExtension }
-        case .disabled, .failed, .running, .activating, .unsupported:
+        case .disabled, .requiresApproval, .configuredNotRunning, .failed:
+            actionTitle = String(localized: "Open Login Items", comment: "System status action")
+            action = { model.openLoginItemsSettings() }
+        case .running, .activating, .unsupported:
             actionTitle = nil
             action = nil
         }
