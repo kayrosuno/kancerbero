@@ -817,8 +817,6 @@ struct SystemStatusView: View {
             detail = model.daemonProcessRunning
                 ? String(localized: "macOS has the background helper registered and its process is running.", comment: "System status")
                 : String(localized: "macOS has the background helper registered, but no daemon process is running.", comment: "System status")
-            actionTitle = String(localized: "Open Login Items", comment: "System status action")
-            action = { model.openLoginItemsSettings() }
         case .requiresApproval:
             level = .warning
             value = String(localized: "Needs approval", comment: "System status")
@@ -831,8 +829,6 @@ struct SystemStatusView: View {
                 level = .error
                 value = String(localized: "Disabled", comment: "System status")
                 detail = String(localized: "macOS has disabled the background item. Enable Kancerbero in Login Items and try again.", comment: "System status")
-                actionTitle = String(localized: "Open Login Items", comment: "System status action")
-                action = { model.openLoginItemsSettings() }
             } else {
                 level = .warning
                 value = String(localized: "Not registered", comment: "System status")
@@ -973,10 +969,7 @@ struct SystemStatusView: View {
         return statusRow(level,
                          title: String(localized: "Menu bar icon", comment: "System status"),
                          value: value,
-                         detail: detail,
-                         actionTitle: String(localized: "Open Login Items", comment: "System status"),
-                         actionDisabled: model.menuBarServiceActionInFlight,
-                         action: { model.openLoginItemsSettings() })
+                         detail: detail)
     }
 
     private var daemonProcessRow: some View {
@@ -1033,13 +1026,7 @@ struct SystemStatusView: View {
         case .notInstalled, .requiresApproval, .configuredNotRunning:
             actionTitle = String(localized: "How to activate…", comment: "System status action")
             action = { guide = .networkExtension }
-        case .disabled:
-            actionTitle = String(localized: "Enable", comment: "System status action")
-            action = { Task { await filter.enableFilter() } }
-        case .failed:
-            actionTitle = String(localized: "Retry", comment: "System status action")
-            action = { Task { await filter.enableFilter() } }
-        case .running, .activating, .unsupported:
+        case .disabled, .failed, .running, .activating, .unsupported:
             actionTitle = nil
             action = nil
         }
