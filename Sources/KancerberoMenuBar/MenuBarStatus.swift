@@ -25,11 +25,13 @@ struct MenuBarStatus {
     let allowCount: Int
     let denyCount: Int
     let askCount: Int
+    let processedFlows: Int
+    let allowedFlows: Int
+    let deniedFlows: Int
     let pendingCount: Int
     let blockAllArmed: Bool
     let blockAllEnforced: Bool
     let dnsCapturing: Bool
-    let dnsState: DNSProxyController.DNSProxyState
 
     init(model: MenuBarAgentModel) {
         var allow = 0
@@ -47,11 +49,13 @@ struct MenuBarStatus {
         allowCount = allow
         denyCount = deny
         askCount = ask
+        processedFlows = model.status?.processedFlows ?? 0
+        allowedFlows = model.status?.allowedFlows ?? 0
+        deniedFlows = model.status?.deniedFlows ?? 0
         pendingCount = model.pending.count
         blockAllArmed = model.blockAllNewConnections
         blockAllEnforced = model.blockAllNewConnections && model.filterHealth == .running
         dnsCapturing = model.dnsCapturing
-        dnsState = model.dnsState
     }
 
     var indicator: Indicator {

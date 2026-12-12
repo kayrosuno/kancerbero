@@ -13,13 +13,13 @@ struct MenuBarPanelView: View {
         VStack(alignment: .leading, spacing: 11) {
             header
             filterCard
+            flowsCard
             rulesCard
             if !model.pending.isEmpty {
                 pendingCard
             }
             Divider()
             blockAllCard
-            dnsCard
             Divider()
             footer
         }
@@ -80,6 +80,33 @@ struct MenuBarPanelView: View {
             }
         }
         .help(Text(status.health.help))
+    }
+
+    private var flowsCard: some View {
+        card {
+            HStack(alignment: .top, spacing: 10) {
+                flowMetric("Processed", status.processedFlows, tint: .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                flowMetric("Approved", status.allowedFlows, tint: KBTheme.approvalAllowTint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                flowMetric("Denied", status.deniedFlows, tint: KBTheme.approvalDenyTint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func flowMetric(_ title: LocalizedStringKey,
+                            _ value: Int,
+                            tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            Text(verbatim: "\(value)")
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(tint)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var rulesCard: some View {
@@ -205,34 +232,6 @@ struct MenuBarPanelView: View {
                 }
             }
         }
-    }
-
-    private var dnsCard: some View {
-        card {
-            HStack(spacing: 9) {
-                Image(systemName: "globe")
-                    .foregroundStyle(status.dnsCapturing ? KBTheme.dnsTint : Color.secondary)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("DNS capture")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(model.dnsState.title)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 6)
-
-                dnsAction
-            }
-        }
-    }
-
-    private var dnsAction: some View {
-        Button(model.dnsConfigEnabled ? "Turn Off" : "Enable DNS Capture") {
-            model.openRoute(model.isConnected ? .filter : .setup)
-        }
-        .controlSize(.small)
     }
 
     private var footer: some View {

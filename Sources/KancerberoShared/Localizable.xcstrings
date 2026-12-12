@@ -12027,6 +12027,16 @@
         }
       }
     },
+    "Processed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procesados"
+          }
+        }
+      }
+    },
     "Processes" : {
       "comment" : "Networking focus\nNetworking tab",
       "localizations" : {

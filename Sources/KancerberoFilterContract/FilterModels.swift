@@ -243,6 +243,11 @@ public struct FilterStatus: Codable, Sendable, Equatable {
     public var clientCount: Int
     public var pausedFlows: Int
     public var observedFlows: Int
+    /// Cumulative counters for the current extension session. Nil from an
+    /// older extension build.
+    public var processedFlows: Int?
+    public var allowedFlows: Int?
+    public var deniedFlows: Int?
     public var lastError: String?
     /// Generic error from the DNS proxy engine (never contains query names).
     public var dnsLastError: String?
@@ -256,6 +261,9 @@ public struct FilterStatus: Codable, Sendable, Equatable {
                 clientCount: Int = 0,
                 pausedFlows: Int = 0,
                 observedFlows: Int = 0,
+                processedFlows: Int? = nil,
+                allowedFlows: Int? = nil,
+                deniedFlows: Int? = nil,
                 lastError: String? = nil,
                 dnsLastError: String? = nil,
                 dnsProxyRunning: Bool? = nil) {
@@ -265,6 +273,9 @@ public struct FilterStatus: Codable, Sendable, Equatable {
         self.clientCount = clientCount
         self.pausedFlows = pausedFlows
         self.observedFlows = observedFlows
+        self.processedFlows = processedFlows
+        self.allowedFlows = allowedFlows
+        self.deniedFlows = deniedFlows
         self.lastError = lastError
         self.dnsLastError = dnsLastError
         self.dnsProxyRunning = dnsProxyRunning

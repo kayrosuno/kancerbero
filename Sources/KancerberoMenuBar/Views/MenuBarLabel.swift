@@ -24,10 +24,6 @@ struct MenuBarLabel: View {
                     .accessibilityHidden(true)
             }
 
-            Text(verbatim: "\(status.ruleCount)")
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                .foregroundStyle(status.ruleCount == 0 ? .secondary : .primary)
-
             if status.pendingCount > 0 {
                 Text(verbatim: status.pendingCount > 9 ? "9+" : "\(status.pendingCount)")
                     .font(.system(size: 9, weight: .bold).monospacedDigit())

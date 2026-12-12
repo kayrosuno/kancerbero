@@ -30,6 +30,11 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private var removedFlows: Set<UUID> = []
     private var newHistory: [FlowRecord] = []
     private var startedAt: Date?
+    /// Counters for this extension session. `processedFlows` counts every new
+    /// flow the filter sees; allowed/denied count final verdicts.
+    private var processedFlows = 0
+    private var allowedFlows = 0
+    private var deniedFlows = 0
     private var lastError: String?
     /// Monotonic counter for broadcast pushes. The app uses a gap to request a
     /// fresh snapshot after a lost push.
@@ -111,6 +116,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private func activateLockedIfNeeded() {
         guard listener == nil else { return }
         startedAt = Date()
+        processedFlows = 0
+        allowedFlows = 0
+        deniedFlows = 0
         loadCacheLocked()
         startListenerLocked()
         startFlushTimerLocked()
@@ -128,6 +136,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         clients.removeAll()
         dns.reset()
         startedAt = nil
+        processedFlows = 0
+        allowedFlows = 0
+        deniedFlows = 0
         log.info("network extension idle")
     }
 
@@ -230,6 +241,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             }
 
             if !isOwnRelay {
+                processedFlows += 1
+                if state == .allowed { allowedFlows += 1 }
+                if state == .denied { deniedFlows += 1 }
                 verdict.shouldReport = true
                 verdict.statisticsReportFrequency = .medium
                 var record = FlowRecord(id: flowID,
@@ -380,6 +394,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         // A decision can race the global block; while it is on, nothing is
         // allowed and no remembered allow/deny is stored.
         let allow = message.allow && !blockAllNewConnections
+        if allow { allowedFlows += 1 } else { deniedFlows += 1 }
         let verdict: NEFilterNewFlowVerdict = allow ? .allow() : .drop()
         verdict.shouldReport = true
         verdict.statisticsReportFrequency = .medium
@@ -442,6 +457,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private func expireLocked(_ id: UUID) {
         guard let flow = paused.removeValue(forKey: id) else { return }
         pending.removeValue(forKey: id)
+        deniedFlows += 1
         let verdict: NEFilterNewFlowVerdict = .drop()
         verdict.shouldReport = true
         verdict.statisticsReportFrequency = .medium
@@ -459,6 +475,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     @discardableResult
     private func dropAllPausedLocked(reason: String) -> [UUID] {
         let dropped = Array(paused.keys)
+        deniedFlows += dropped.count
         for (id, flow) in paused {
             let verdict: NEFilterNewFlowVerdict = .drop()
             verdict.shouldReport = true
@@ -582,6 +599,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                      clientCount: clients.count,
                      pausedFlows: paused.count,
                      observedFlows: flows.count,
+                     processedFlows: processedFlows,
+                     allowedFlows: allowedFlows,
+                     deniedFlows: deniedFlows,
                      lastError: lastError,
                      dnsLastError: dns.errorDescription,
                      dnsProxyRunning: dnsProvider != nil)
