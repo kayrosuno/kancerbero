@@ -56,7 +56,6 @@ struct MenuBarLabel: View {
     private var logo: some View {
         if NSImage(named: "MenuBarIcon") != nil {
             Image("MenuBarIcon")
-                .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 18, height: 18)
