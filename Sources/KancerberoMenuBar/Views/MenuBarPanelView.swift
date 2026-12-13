@@ -68,21 +68,9 @@ struct MenuBarPanelView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Network filter")
                         .font(.system(size: 12, weight: .semibold))
-                    HStack(spacing: 4) {
-                        Text(status.health.systemValue)
-                            .font(.system(size: 10))
-                            .foregroundStyle(status.health.tint)
-                        if status.isAnalyzingFlows {
-                            Text(verbatim: "·")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                            ProgressView()
-                                .controlSize(.mini)
-                            Text("Analyzing flows…")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    Text(status.health.systemValue)
+                        .font(.system(size: 10))
+                        .foregroundStyle(status.health.tint)
                 }
 
                 Spacer(minLength: 6)

@@ -28,7 +28,6 @@ struct MenuBarStatus {
     let processedFlows: Int
     let allowedFlows: Int
     let deniedFlows: Int
-    let isAnalyzingFlows: Bool
     let pendingCount: Int
     let blockAllArmed: Bool
     let blockAllEnforced: Bool
@@ -53,7 +52,6 @@ struct MenuBarStatus {
         processedFlows = model.status?.processedFlows ?? 0
         allowedFlows = model.status?.allowedFlows ?? 0
         deniedFlows = model.status?.deniedFlows ?? 0
-        isAnalyzingFlows = health == .running && model.isConnected
         pendingCount = model.pending.count
         blockAllArmed = model.blockAllNewConnections
         blockAllEnforced = model.blockAllNewConnections && model.filterHealth == .running

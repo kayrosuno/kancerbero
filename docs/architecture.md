@@ -926,8 +926,7 @@
   corre, y **Block outdated** si la que corre es una build anterior). Filas de estado en
   **System status**.
 - **Panel del login item**: `MenuBarPanelView` muestra el estado real del filtro de red
-  (`Network filter` + valor de `FilterHealth`), un indicador `Analyzing flows…` mientras la
-  extensión está conectada y los contadores de la sesión `Processed`, `Allowed` y `Denied`
+  (`Network filter` + valor de `FilterHealth`) y los contadores de la sesión `Processed`, `Allowed` y `Denied`
   (`FilterStatus.processedFlows`/`allowedFlows`/`deniedFlows`). `allowedFlows` cuenta todos
   los flujos que pasan, incluidos los que no tienen ninguna regla (estado `.observing`);
   `deniedFlows` cuenta todos los rechazos, por regla o no. **Filter Rules…** abre una

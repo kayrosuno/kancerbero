@@ -2536,16 +2536,6 @@
         }
       }
     },
-    "Analyzing flows…" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Analizando flujos…"
-          }
-        }
-      }
-    },
     "Animate status bar values" : {
       "localizations" : {
         "es" : {

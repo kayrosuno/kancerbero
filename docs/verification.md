@@ -1915,8 +1915,6 @@ para no reintroducirlo en el build Mac App Store.
 
 1. Con la app y el login item corriendo, pulsar el icono de la barra de menús:
    - La tarjeta muestra **Network filter** y el estado real (Running/Disabled/Failed…).
-   - Con el filtro conectado aparece un spinner y **Analyzing flows…**; al desactivarlo
-     desaparece.
    - Se ven **Processed**, **Allowed** y **Denied**. `Processed` cuenta cada flujo nuevo;
      `Allowed` incluye los flujos permitidos por regla, por decisión recordada, por
      aprobación manual y los procesos sin regla que pasan; `Denied` incluye todos los
