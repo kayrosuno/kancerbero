@@ -12,9 +12,7 @@ struct MenuBarFilterPowerButton: View {
         } label: {
             ZStack(alignment: model.filterConfigEnabled ? .trailing : .leading) {
                 Capsule()
-                    .fill(model.filterConfigEnabled
-                          ? Color.accentColor
-                          : Color.secondary.opacity(0.35))
+                    .fill(Color.gray.opacity(model.filterConfigEnabled ? 0.7 : 0.3))
                     .frame(width: 38, height: 22)
                 Circle()
                     .fill(Color.white)
