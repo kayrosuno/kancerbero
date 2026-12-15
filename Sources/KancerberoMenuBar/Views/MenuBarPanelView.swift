@@ -11,21 +11,36 @@ struct MenuBarPanelView: View {
     private var status: MenuBarStatus { model.menuBarStatus }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 1) {
             header
-            filterCard
-            flowsCard
-            rulesCard
+            statusDetails
+
             if !model.pending.isEmpty {
-                pendingCard
+                sectionHeader("Waiting for approval")
+                pendingSection
             }
-            Divider()
-            blockAllCard
-            Divider()
-            footer
+
+            sectionHeader("Rules")
+            rulesSection
+
+            sectionHeader("Protection")
+            blockAllSection
+
+            Spacer(minLength: 6)
+
+            MenuRow("Open Kancerbero") {
+                model.openRoute(.main)
+                closePanel()
+            }
+
+            MenuRow("Settings…") {
+                model.openRoute(.settings)
+                closePanel()
+            }
         }
-        .padding(14)
-        .frame(width: 330)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .frame(width: 290)
         .background {
             MenuBarHostWindowReader(box: host)
         }
@@ -35,112 +50,74 @@ struct MenuBarPanelView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 9) {
-            AppLogoView(size: 26)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Kancerbero")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Network filter")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
+        HStack(spacing: 10) {
+            Text("Kancerbero")
+                .font(.system(size: 15, weight: .semibold))
 
             Spacer(minLength: 6)
 
-            Text(status.health.shortLabel)
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(status.indicator.tint.opacity(0.16)))
-                .foregroundStyle(status.indicator.tint)
-                .help(Text(status.health.help))
+            MenuBarFilterPowerButton()
         }
+        .padding(.horizontal, 7)
+        .padding(.bottom, 4)
     }
 
-    private var filterCard: some View {
-        card {
+    private var statusDetails: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 9) {
-                Circle()
-                    .fill(status.indicator.tint)
-                    .frame(width: 8, height: 8)
+                ZStack {
+                    Circle()
+                        .fill(status.indicator.tint.opacity(0.18))
+                        .frame(width: 28, height: 28)
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(status.indicator.tint)
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Network filter")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 14))
                     Text(status.health.systemValue)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(status.health.tint)
                 }
 
                 Spacer(minLength: 6)
-
-                MenuBarFilterPowerButton()
-                    .controlSize(.small)
             }
-        }
-        .help(Text(status.health.help))
-    }
+            .help(Text(status.health.help))
 
-    private var flowsCard: some View {
-        card {
-            HStack(alignment: .top, spacing: 10) {
-                flowMetric("Processed", status.processedFlows, tint: .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                flowMetric("Allowed", status.allowedFlows, tint: KBTheme.approvalAllowTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                flowMetric("Denied", status.deniedFlows, tint: KBTheme.approvalDenyTint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                DetailRow("Processed", value: "\(status.processedFlows)")
+                DetailRow("Allowed", value: "\(status.allowedFlows)")
+                DetailRow("Denied", value: "\(status.deniedFlows)")
             }
+            .padding(.leading, 37)
         }
     }
 
-    private func flowMetric(_ title: LocalizedStringKey,
-                            _ value: Int,
-                            tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title)
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-            Text(verbatim: "\(value)")
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .foregroundStyle(tint)
-        }
-        .accessibilityElement(children: .combine)
-    }
+    private var rulesSection: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            MenuRow("Filter Rules…", value: "\(status.ruleCount)") {
+                openWindow(id: MenuBarRulesWindow.id)
+                NSApp.activate(ignoringOtherApps: true)
+                closePanel()
+            }
 
-    private var rulesCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 7) {
-                    Text("Rules")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(verbatim: "\(status.ruleCount)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.secondary)
-
-                    Spacer(minLength: 6)
-
-                    Button("Filter Rules…") {
-                        openWindow(id: MenuBarRulesWindow.id)
-                        NSApp.activate(ignoringOtherApps: true)
-                        closePanel()
-                    }
-                    .controlSize(.small)
+            if status.ruleCount == 0 {
+                Text("No rules yet. Watch a process from Processes (shield button or context menu).")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 7)
+                    .padding(.top, 1)
+            } else {
+                HStack(spacing: 12) {
+                    policyCount(.allow, status.allowCount)
+                    policyCount(.deny, status.denyCount)
+                    policyCount(.ask, status.askCount)
                 }
-
-                if status.ruleCount == 0 {
-                    Text("No rules yet. Watch a process from Processes (shield button or context menu).")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    HStack(spacing: 10) {
-                        policyCount(.allow, status.allowCount)
-                        policyCount(.deny, status.denyCount)
-                        policyCount(.ask, status.askCount)
-                    }
-                }
+                .padding(.leading, 37)
+                .padding(.top, 1)
             }
         }
     }
@@ -149,25 +126,26 @@ struct MenuBarPanelView: View {
         HStack(spacing: 4) {
             PolicyBadge(policy: policy)
             Text(verbatim: "\(count)")
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "\(policy.title): \(count)"))
     }
 
-    private var pendingCard: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 9) {
+    private var pendingSection: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(.orange)
+                    .padding(.top, 1)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(model.pending.count) waiting for approval")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     if let request = model.pending.first {
                         Text(pendingDetail(request))
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -198,12 +176,11 @@ struct MenuBarPanelView: View {
                     .controlSize(.small)
                     .buttonStyle(.borderless)
                 }
+                .padding(.leading, 26)
             }
         }
-        .padding(9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
     }
 
     private func pendingDetail(_ request: FilterRequest) -> String {
@@ -213,57 +190,111 @@ struct MenuBarPanelView: View {
         return request.processName
     }
 
-    private var blockAllCard: some View {
-        card {
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("Block all new connections", isOn: Binding(
+    private var blockAllSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Text("Block all new connections")
+                    .font(.system(size: 13))
+
+                Spacer(minLength: 6)
+
+                Toggle("", isOn: Binding(
                     get: { model.blockAllNewConnections },
                     set: { model.setBlockAllNewConnections($0) }
                 ))
+                .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)
+                .controlSize(.mini)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
 
-                if model.blockAllNewConnections {
-                    Text(status.blockAllEnforced
-                         ? "All new connections are being denied."
-                         : "Armed. It applies when the filter is running.")
-                        .font(.system(size: 10))
-                        .foregroundStyle(status.blockAllEnforced ? KBTheme.approvalDenyTint : .secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            if model.blockAllNewConnections {
+                Text(status.blockAllEnforced
+                     ? "All new connections are being denied."
+                     : "Armed. It applies when the filter is running.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(status.blockAllEnforced ? KBTheme.approvalDenyTint : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 7)
             }
         }
     }
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            Button("Open Kancerbero") {
-                model.openRoute(.main)
-                closePanel()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
-            Spacer(minLength: 4)
-
-            Button("Settings…") {
-                model.openRoute(.settings)
-                closePanel()
-            }
-            .controlSize(.small)
-        }
-    }
-
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
-            .padding(9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.gray.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.top, 10)
+            .padding(.bottom, 3)
     }
 
     private func closePanel() {
         host.window?.orderOut(nil)
+    }
+}
+
+// MARK: - Rows
+
+private struct DetailRow: View {
+    let label: LocalizedStringKey
+    let value: String
+
+    init(_ label: LocalizedStringKey, value: String) {
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(label)
+            Spacer(minLength: 6)
+            Text(value)
+                .monospacedDigit()
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MenuRow: View {
+    let title: LocalizedStringKey
+    let value: String?
+    let action: () -> Void
+    @State private var hovering = false
+
+    init(_ title: LocalizedStringKey, value: String? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.value = value
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 13))
+                Spacer(minLength: 6)
+                if let value {
+                    Text(value)
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(hovering ? Color.white.opacity(0.85) : Color.secondary)
+                }
+            }
+            .foregroundStyle(hovering ? Color.white : Color.primary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(hovering ? Color.accentColor : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 
