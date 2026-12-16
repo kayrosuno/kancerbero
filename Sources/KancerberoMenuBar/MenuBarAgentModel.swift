@@ -26,10 +26,12 @@ final class MenuBarAgentModel {
     var lastError: String?
 
     private var client: FilterXPCClient?
+    private let controller = FilterController(host: .loginItem)
     private var reconnectTask: Task<Void, Never>?
     private var rulePushTask: Task<Void, Never>?
     private var storeObserver: DarwinNotificationObserver?
     private var runtimeObserver: DarwinNotificationObserver?
+    private var powerObserver: DarwinNotificationObserver?
     private var connecting = false
     private var lastSnapshotRequest = Date.distantPast
 
@@ -68,14 +70,25 @@ final class MenuBarAgentModel {
         runtimeObserver = FilterRuntimeState.observe { [weak self] in
             self?.reloadRuntimeState()
         }
+        powerObserver = DarwinNotificationObserver(
+            name: FilterPowerRequest.requestNotification
+        ) { [weak self] in
+            self?.handlePowerRequest()
+        }
 
         reconnectTask = Task { [weak self] in
             guard let self else { return }
+            if FilterOwnership.isAgentOwned {
+                await self.refreshOwnedFilter(applyDesired: true)
+            }
             if self.anyConfigEnabled {
                 await self.connect()
             }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
+                if FilterOwnership.isAgentOwned {
+                    await self.refreshOwnedFilter(applyDesired: false)
+                }
                 self.reloadRuntimeState()
                 if self.anyConfigEnabled && !self.isConnected && !self.connecting {
                     await self.connect()
@@ -96,8 +109,82 @@ final class MenuBarAgentModel {
 
     // MARK: - Runtime state and store
 
+    private var extensionInstalled: Bool {
+        FileManager.default.fileExists(
+            atPath: ExtensionEntitlements.extensionURL(
+                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier).path)
+    }
+
+    private func refreshOwnedFilter(applyDesired: Bool) async {
+        await controller.refresh()
+        if applyDesired,
+           !controller.state.isEnabled,
+           FilterOwnership.desiredEnabled,
+           extensionInstalled {
+            await controller.enable()
+        }
+        filterConfigEnabled = controller.state.isEnabled
+        FilterRuntimeState.publish(
+            filterEnabled: controller.state.isEnabled,
+            dnsEnabled: FilterRuntimeState.dnsEnabled,
+            extensionBuild: runningExtensionBuild ?? FilterRuntimeState.extensionBuild)
+    }
+
+    private func publishOwnedFilterState() {
+        FilterRuntimeState.publish(
+            filterEnabled: controller.state.isEnabled,
+            dnsEnabled: FilterRuntimeState.dnsEnabled,
+            extensionBuild: runningExtensionBuild ?? FilterRuntimeState.extensionBuild)
+    }
+
+    private func handlePowerRequest() {
+        guard FilterOwnership.isAgentOwned,
+              let enabled = FilterPowerRequest.consume() else { return }
+        Task { [weak self] in
+            await self?.applyOwnedFilter(enabled)
+        }
+    }
+
+    private func applyOwnedFilter(_ enabled: Bool) async {
+        guard controller.isSupported else {
+            openRoute(.setup)
+            return
+        }
+        if enabled && !extensionInstalled {
+            openRoute(.setup)
+            return
+        }
+        await controller.refresh()
+        if enabled {
+            if !controller.state.isEnabled {
+                await controller.enable()
+            }
+        } else {
+            await controller.disable()
+        }
+        FilterOwnership.setDesiredEnabled(controller.state.isEnabled)
+        filterConfigEnabled = controller.state.isEnabled
+        publishOwnedFilterState()
+        if filterConfigEnabled {
+            if !isConnected && !connecting {
+                await connect()
+            }
+        } else if !dnsConfigEnabled {
+            client?.disconnect()
+            client = nil
+            isConnected = false
+        }
+    }
+
     private func reloadRuntimeState() {
-        filterConfigEnabled = FilterRuntimeState.filterEnabled
+        if FilterOwnership.isAgentOwned {
+            filterConfigEnabled = controller.state.isEnabled
+            if controller.state.isEnabled != FilterRuntimeState.filterEnabled {
+                publishOwnedFilterState()
+            }
+        } else {
+            filterConfigEnabled = FilterRuntimeState.filterEnabled
+        }
         dnsConfigEnabled = FilterRuntimeState.dnsEnabled
         if let build = FilterRuntimeState.extensionBuild {
             runningExtensionBuild = build
@@ -308,6 +395,12 @@ final class MenuBarAgentModel {
 
     func setFilterEnabled(_ enabled: Bool) {
         lastError = nil
-        AppLauncher.setFilterEnabled(enabled)
+        if FilterOwnership.isAgentOwned {
+            Task { [weak self] in
+                await self?.applyOwnedFilter(enabled)
+            }
+        } else {
+            AppLauncher.setFilterEnabled(enabled)
+        }
     }
 }

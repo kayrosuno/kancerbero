@@ -30,6 +30,7 @@ enum AppStartup {
             await model.unlockVolume(request)
         }
         filter.start()
+        await filter.migrateFilterOwnershipIfNeeded()
         dockIcon.start(model: model)
         ApplicationLog.shared.launch(model: model, filter: filter, store: .shared)
         Task {
@@ -88,17 +89,16 @@ final class HeadlessFilterPower {
     private let controller = FilterController(host: .app)
 
     func setEnabled(_ enabled: Bool) async {
-        await controller.refresh()
-        if enabled {
-            if !controller.state.isEnabled, controller.isSupported {
-                await controller.enable()
-            }
-        } else {
-            await controller.disable()
+        guard !FilterOwnership.isAgentOwned else {
+            FilterOwnership.setDesiredEnabled(enabled)
+            FilterPowerRequest.send(enabled: enabled)
+            return
         }
-        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
-                                   dnsEnabled: FilterRuntimeState.dnsEnabled,
-                                   extensionBuild: FilterRuntimeState.extensionBuild)
+        await controller.refresh()
+        await controller.disable()
+        FilterOwnership.markAgentOwned(desiredEnabled: enabled)
+        controller.applyExternal(enabled: enabled)
+        FilterPowerRequest.send(enabled: enabled)
     }
 }
 

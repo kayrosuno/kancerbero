@@ -57,6 +57,19 @@ final class FilterController: NSObject {
     private(set) var isActivating = false
 
     var isEnabled: Bool { state.isEnabled }
+
+    /// Mirrors the filter state published by the login item once it owns the
+    /// NE configuration. The app no longer reads its own NEFilterManager.
+    func applyExternal(enabled: Bool) {
+        guard host == .app else { return }
+        let newState: State = enabled ? .enabled : .disabled
+        guard state != newState else { return }
+        state = newState
+        if enabled {
+            lastError = nil
+            lastErrorDetail = nil
+        }
+    }
     private let delegate = FilterExtensionDelegate()
     private var requests: [OSSystemExtensionRequest] = []
     private var activationPending = false

@@ -86,6 +86,15 @@ final class FilterModel {
     /// that was granted outside the in-flight request gets a new activation
     /// request (throttled) so macOS can complete it.
     func refreshActivationState(recheckPending: Bool = false) async {
+        if FilterOwnership.isAgentOwned {
+            controller.applyExternal(enabled: FilterRuntimeState.filterEnabled)
+            await dns.refresh()
+            syncDNSContext()
+            if controller.state.isEnabled, !isConnected, !connecting {
+                await connect()
+            }
+            return
+        }
         if recheckPending,
            controller.state == .requiresApproval,
            !controller.requiresReboot,
@@ -115,11 +124,15 @@ final class FilterModel {
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
             guard let self else { return }
-            await self.controller.refresh()
+            if FilterOwnership.isAgentOwned {
+                self.controller.applyExternal(enabled: FilterRuntimeState.filterEnabled)
+            } else {
+                await self.controller.refresh()
+            }
             await self.dns.refresh()
             self.syncDNSContext()
             if self.anyCaptureEnabled {
-                if self.controller.state.isEnabled {
+                if self.controller.state.isEnabled, !FilterOwnership.isAgentOwned {
                     // Repair installs where the filter configuration survived
                     // but the system extension was never activated.
                     self.controller.ensureInstalled()
@@ -129,6 +142,13 @@ final class FilterModel {
             var dnsTick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
+                if FilterOwnership.isAgentOwned {
+                    let published = FilterRuntimeState.filterEnabled
+                    if self.controller.isEnabled != published {
+                        self.controller.applyExternal(enabled: published)
+                        self.syncDNSContext()
+                    }
+                }
                 dnsTick += 1
                 if dnsTick >= 5 {
                     dnsTick = 0
@@ -169,6 +189,12 @@ final class FilterModel {
         defer { isBusy = false }
         requestNotificationAuthorization()
 
+        if FilterOwnership.isAgentOwned {
+            FilterOwnership.setDesiredEnabled(true)
+            FilterPowerRequest.send(enabled: true)
+            return
+        }
+
         switch controller.state {
         case .enabled:
             await connect()
@@ -187,6 +213,11 @@ final class FilterModel {
         KBLog.info("disableFilter requested", category: .filter)
         isBusy = true
         defer { isBusy = false }
+        if FilterOwnership.isAgentOwned {
+            FilterOwnership.setDesiredEnabled(false)
+            FilterPowerRequest.send(enabled: false)
+            return
+        }
         await controller.disable()
         flows.removeAll()
         pending.removeAll()
@@ -329,9 +360,25 @@ final class FilterModel {
             activating: controller.state == .activating || controller.isActivating,
             connected: isConnected,
             providerRunning: status?.dnsProxyRunning)
-        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
+        let filterEnabled = FilterOwnership.isAgentOwned
+            ? FilterRuntimeState.filterEnabled
+            : controller.state.isEnabled
+        FilterRuntimeState.publish(filterEnabled: filterEnabled,
                                    dnsEnabled: dns.isManagerEnabled,
                                    extensionBuild: runningExtensionBuild)
+    }
+
+    /// One-time handover: remove the app-owned NE configuration and let the
+    /// login item create and control its own configuration from now on.
+    func migrateFilterOwnershipIfNeeded() async {
+        guard !FilterOwnership.isAgentOwned else { return }
+        await controller.refresh()
+        let wasEnabled = controller.state.isEnabled
+        await controller.disable()
+        FilterOwnership.markAgentOwned(desiredEnabled: wasEnabled)
+        controller.applyExternal(enabled: wasEnabled)
+        FilterPowerRequest.send(enabled: wasEnabled)
+        syncDNSContext()
     }
 
     // MARK: - Rules

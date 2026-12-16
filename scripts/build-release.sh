@@ -212,9 +212,12 @@ if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MENUBAR/Contents/
     exit 1
 fi
 MENUBAR_ENTITLEMENTS="$(codesign -d --entitlements :- "$MENUBAR" 2>/dev/null || true)"
-for entitlement in group.uno.kayros.kancerbero; do
+for entitlement in group.uno.kayros.kancerbero \
+                   com.apple.developer.networking.networkextension \
+                   content-filter-provider-systemextension; do
     if [[ "$MENUBAR_ENTITLEMENTS" != *"$entitlement"* ]]; then
         echo "menu bar login item is missing entitlement $entitlement" >&2
+        echo "enable Content Filter on the login item app ID and regenerate its Developer ID profile" >&2
         exit 1
     fi
 done
