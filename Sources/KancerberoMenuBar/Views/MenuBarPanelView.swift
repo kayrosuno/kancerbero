@@ -12,7 +12,9 @@ struct MenuBarPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            filterSection
+            filterHeader
+            sectionDivider
+            filterStatusSection
 
             if !model.pending.isEmpty {
                 sectionDivider
@@ -39,21 +41,29 @@ struct MenuBarPanelView: View {
         }
     }
 
-    private var filterSection: some View {
+    private var filterHeader: some View {
+        HStack(spacing: 10) {
+            Text("Kancerbero network filter")
+                .font(.system(size: 13, weight: .semibold))
+
+            Spacer(minLength: 6)
+
+            MenuBarFilterPowerButton()
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private var filterStatusSection: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 10) {
-                Text("Kancerbero network filter")
-                    .font(.system(size: 13, weight: .semibold))
-
-                Spacer(minLength: 6)
-
-                MenuBarFilterPowerButton()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(status.health.systemValue)
+                    .font(.system(size: 12, weight: .medium))
+                Text(filterStatusDescription)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            Text(status.health.systemValue)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .help(Text(status.health.help))
+            .help(Text(status.health.help))
 
             HStack(spacing: 14) {
                 metric("Processed", status.processedFlows)
@@ -63,6 +73,27 @@ struct MenuBarPanelView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
+    }
+
+    private var filterStatusDescription: LocalizedStringKey {
+        switch status.health {
+        case .running:
+            return "Active and filtering new connections."
+        case .configuredNotRunning:
+            return "Enabled, but the network extension is not running."
+        case .disabled:
+            return "Off. New connections are not being filtered."
+        case .notInstalled:
+            return "The filter extension is not installed."
+        case .requiresApproval:
+            return "Waiting for approval in System Settings."
+        case .activating:
+            return "Starting the network extension…"
+        case .unsupported:
+            return "This build does not support the filter."
+        case .failed:
+            return "The filter stopped with an error."
+        }
     }
 
     private func metric(_ title: LocalizedStringKey, _ value: Int) -> some View {
@@ -77,12 +108,22 @@ struct MenuBarPanelView: View {
     }
 
     private var rulesSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            MenuRow("Filter Rules…", value: "\(status.ruleCount)") {
-                openWindow(id: MenuBarRulesWindow.id)
-                NSApp.activate(ignoringOtherApps: true)
-                closePanel()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Filter Rules")
+                    .font(.system(size: 13, weight: .semibold))
+
+                Spacer(minLength: 6)
+
+                Button("Open…") {
+                    openWindow(id: MenuBarRulesWindow.id)
+                    NSApp.activate(ignoringOtherApps: true)
+                    closePanel()
+                }
+                .controlSize(.small)
+                .buttonStyle(.borderless)
             }
+            .padding(.horizontal, 8)
 
             if status.ruleCount == 0 {
                 Text("No rules yet. Watch a process from Processes (shield button or context menu).")
@@ -91,10 +132,15 @@ struct MenuBarPanelView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 8)
             } else {
-                HStack(spacing: 16) {
-                    policyCount(.allow, status.allowCount)
-                    policyCount(.deny, status.denyCount)
-                    policyCount(.ask, status.askCount)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Active rules: \(status.ruleCount)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 16) {
+                        policyCount(.allow, status.allowCount)
+                        policyCount(.deny, status.denyCount)
+                        policyCount(.ask, status.askCount)
+                    }
                 }
                 .padding(.horizontal, 8)
             }
