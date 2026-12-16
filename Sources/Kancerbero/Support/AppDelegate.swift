@@ -12,6 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CommandLine.arguments.contains("--system-status-only")
     }
 
+    private var filterLaunch: Bool? {
+        if CommandLine.arguments.contains("--filter-on") { return true }
+        if CommandLine.arguments.contains("--filter-off") { return false }
+        return nil
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         let bundle = Bundle.main
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
@@ -37,6 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 NSApp.activate(ignoringOtherApps: true)
             }
+        } else if let enabled = filterLaunch {
+            NSApp.setActivationPolicy(.accessory)
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            Task { @MainActor in
+                await AppServices.shared.setFilterEnabled(enabled)
+            }
         }
     }
 
@@ -45,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        var activate = true
         for url in urls {
             guard let route = AppRoute.from(url) else { continue }
             switch route {
@@ -54,12 +69,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor in
                     AppWindowBridge.shared.open(SystemStatusWindow.id)
                 }
+            case .filterOn, .filterOff:
+                activate = false
+                let enabled = route == .filterOn
+                Task { @MainActor in
+                    await AppServices.shared.setFilterEnabled(enabled)
+                }
             default:
                 ensureMainWindow()
                 AppRouter.shared.handle(url)
             }
         }
-        NSApp.activate(ignoringOtherApps: true)
+        if activate {
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication,

@@ -40,6 +40,46 @@ enum AppStartup {
     }
 }
 
+
+/// App-wide references to the models owned by `KancerberoApp`, so AppKit entry
+/// points can run headless actions (filter power, standalone windows) against
+/// the same instances the UI uses.
+@MainActor
+final class AppServices {
+    static let shared = AppServices()
+
+    private var model: AppModel?
+    private var disk: DiskModel?
+    private var filterModel: FilterModel?
+    private var dockIcon: DockIconController?
+
+    func configure(model: AppModel,
+                   disk: DiskModel,
+                   filter: FilterModel,
+                   dockIcon: DockIconController) {
+        self.model = model
+        self.disk = disk
+        self.filterModel = filter
+        self.dockIcon = dockIcon
+    }
+
+    func startIfNeeded() async {
+        guard let model, let disk, let filterModel, let dockIcon else { return }
+        await AppStartup.run(model: model, disk: disk,
+                             filter: filterModel, dockIcon: dockIcon)
+    }
+
+    func setFilterEnabled(_ enabled: Bool) async {
+        await startIfNeeded()
+        guard let filterModel else { return }
+        if enabled {
+            await filterModel.enableFilter()
+        } else {
+            await filterModel.disableFilter()
+        }
+    }
+}
+
 /// Captures SwiftUI's `openWindow` action so AppKit entry points (URL routes,
 /// cold settings-only launches) can present the main window.
 @MainActor

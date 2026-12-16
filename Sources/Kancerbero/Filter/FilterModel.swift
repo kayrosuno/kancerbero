@@ -180,6 +180,7 @@ final class FilterModel {
             // request's intent instead of submitting a duplicate.
             controller.installAndEnable()
         }
+        syncDNSContext()
     }
 
     func disableFilter() async {

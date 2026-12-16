@@ -305,4 +305,9 @@ final class MenuBarAgentModel {
     func openRoute(_ route: AppRoute) {
         AppLauncher.open(route)
     }
+
+    func setFilterEnabled(_ enabled: Bool) {
+        lastError = nil
+        AppLauncher.setFilterEnabled(enabled)
+    }
 }

@@ -393,6 +393,10 @@ struct RootView: View {
             openSettings()
         case .systemStatus:
             openWindow(id: SystemStatusWindow.id)
+        case .filterOn:
+            Task { await filter.enableFilter() }
+        case .filterOff:
+            Task { await filter.disableFilter() }
         case .setup:
             openWindow(id: SetupWindow.id)
         }

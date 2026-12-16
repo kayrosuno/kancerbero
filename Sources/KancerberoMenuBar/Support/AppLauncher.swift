@@ -34,6 +34,22 @@ enum AppLauncher {
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
     }
 
+    /// Asks the app to enable or disable the network filter in the background,
+    /// without presenting any window.
+    static func setFilterEnabled(_ enabled: Bool) {
+        let bundleID = "uno.kayros.kancerbero"
+        let route: AppRoute = enabled ? .filterOn : .filterOff
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+            if NSWorkspace.shared.open(route.url) { return }
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: bundleID) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = [enabled ? "--filter-on" : "--filter-off"]
+        configuration.activates = false
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
     /// Opens the app's System status window without presenting the main window.
     static func openSystemStatus() {
         let bundleID = "uno.kayros.kancerbero"

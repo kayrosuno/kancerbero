@@ -37,6 +37,8 @@ struct KancerberoApp: App {
             }
         }
         _ = InstallStateStore.shared
+        AppServices.shared.configure(model: model, disk: disk,
+                                     filter: filter, dockIcon: dockIcon)
     }
 
     private var settingsOnlyLaunch: Bool {
@@ -45,6 +47,11 @@ struct KancerberoApp: App {
 
     private var systemStatusOnlyLaunch: Bool {
         CommandLine.arguments.contains("--system-status-only")
+    }
+
+    private var filterOnlyLaunch: Bool {
+        CommandLine.arguments.contains("--filter-on")
+            || CommandLine.arguments.contains("--filter-off")
     }
 
     var body: some Scene {
@@ -64,7 +71,7 @@ struct KancerberoApp: App {
                 }
         }
         .defaultLaunchBehavior(settingsOnlyLaunch || systemStatusOnlyLaunch
-                               ? .suppressed : .presented)
+                               || filterOnlyLaunch ? .suppressed : .presented)
         .defaultSize(width: 1440, height: 860)
         .windowStyle(.titleBar)
         .windowResizability(.contentMinSize)

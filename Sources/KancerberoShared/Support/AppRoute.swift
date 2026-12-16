@@ -8,6 +8,8 @@ enum AppRoute: String, CaseIterable, Sendable {
     case rules
     case settings
     case systemStatus = "system-status"
+    case filterOn = "filter-on"
+    case filterOff = "filter-off"
     case setup
 
     var url: URL {
