@@ -12,23 +12,17 @@ struct MenuBarPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-
-            sectionDivider
-            statusDetails
+            filterSection
 
             if !model.pending.isEmpty {
                 sectionDivider
-                sectionHeader("Waiting for approval")
                 pendingSection
             }
 
             sectionDivider
-            sectionHeader("Rules")
             rulesSection
 
             sectionDivider
-            sectionHeader("Protection")
             blockAllSection
 
             sectionDivider
@@ -36,7 +30,7 @@ struct MenuBarPanelView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
-        .frame(width: 310)
+        .frame(width: 300)
         .background {
             MenuBarHostWindowReader(box: host)
         }
@@ -45,52 +39,41 @@ struct MenuBarPanelView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text("Kancerbero")
-                .font(.system(size: 16, weight: .semibold))
-
-            Spacer(minLength: 6)
-
-            MenuBarFilterPowerButton()
-        }
-        .padding(.horizontal, 8)
-    }
-
-    private var statusDetails: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var filterSection: some View {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(Color.primary.opacity(0.08))
-                        .frame(width: 32, height: 32)
-                    Image(systemName: "shield.lefthalf.filled")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Network filter")
-                        .font(.system(size: 14, weight: .medium))
-                    Text(status.health.systemValue)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
+                Text("Kancerbero network filter")
+                    .font(.system(size: 13, weight: .semibold))
 
                 Spacer(minLength: 6)
-            }
-            .help(Text(status.health.help))
 
-            VStack(alignment: .leading, spacing: 5) {
-                DetailRow("Processed", value: "\(status.processedFlows)")
-                DetailRow("Allowed", value: "\(status.allowedFlows)")
-                DetailRow("Denied", value: "\(status.deniedFlows)")
+                MenuBarFilterPowerButton()
             }
-            .padding(.leading, 42)
-            .padding(.trailing, 8)
+
+            Text(status.health.systemValue)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .help(Text(status.health.help))
+
+            HStack(spacing: 14) {
+                metric("Processed", status.processedFlows)
+                metric("Allowed", status.allowedFlows)
+                metric("Denied", status.deniedFlows)
+            }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+    }
+
+    private func metric(_ title: LocalizedStringKey, _ value: Int) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Text(verbatim: "\(value)")
+                .font(.system(size: 11).monospacedDigit())
+        }
+        .font(.system(size: 11))
+        .accessibilityElement(children: .combine)
     }
 
     private var rulesSection: some View {
@@ -113,11 +96,9 @@ struct MenuBarPanelView: View {
                     policyCount(.deny, status.denyCount)
                     policyCount(.ask, status.askCount)
                 }
-                .padding(.leading, 42)
-                .padding(.trailing, 8)
+                .padding(.horizontal, 8)
             }
         }
-        .padding(.bottom, 4)
     }
 
     private func policyCount(_ policy: FilterPolicy, _ count: Int) -> some View {
@@ -134,23 +115,15 @@ struct MenuBarPanelView: View {
 
     private var pendingSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 1)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(model.pending.count) waiting for approval")
-                        .font(.system(size: 12, weight: .semibold))
-                    if let request = model.pending.first {
-                        Text(pendingDetail(request))
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(model.pending.count) waiting for approval")
+                    .font(.system(size: 12, weight: .semibold))
+                if let request = model.pending.first {
+                    Text(pendingDetail(request))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-
-                Spacer(minLength: 6)
             }
 
             if let request = model.pending.first {
@@ -174,11 +147,9 @@ struct MenuBarPanelView: View {
                     .controlSize(.small)
                     .buttonStyle(.borderless)
                 }
-                .padding(.leading, 25)
             }
         }
         .padding(.horizontal, 8)
-        .padding(.bottom, 4)
     }
 
     private func pendingDetail(_ request: FilterRequest) -> String {
@@ -217,7 +188,6 @@ struct MenuBarPanelView: View {
                     .padding(.horizontal, 8)
             }
         }
-        .padding(.bottom, 6)
     }
 
     private var footerActions: some View {
@@ -228,19 +198,10 @@ struct MenuBarPanelView: View {
             }
 
             MenuRow("Settings…") {
-                model.openRoute(.settings)
+                AppLauncher.openSettings()
                 closePanel()
             }
         }
-    }
-
-    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.top, 4)
-            .padding(.bottom, 5)
     }
 
     private var sectionDivider: some View {
@@ -257,28 +218,6 @@ struct MenuBarPanelView: View {
 }
 
 // MARK: - Rows
-
-private struct DetailRow: View {
-    let label: LocalizedStringKey
-    let value: String
-
-    init(_ label: LocalizedStringKey, value: String) {
-        self.label = label
-        self.value = value
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-            Spacer(minLength: 6)
-            Text(value)
-                .monospacedDigit()
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-    }
-}
 
 private struct MenuRow: View {
     let title: LocalizedStringKey

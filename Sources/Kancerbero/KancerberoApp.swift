@@ -39,6 +39,10 @@ struct KancerberoApp: App {
         _ = InstallStateStore.shared
     }
 
+    private var settingsOnlyLaunch: Bool {
+        CommandLine.arguments.contains("--settings-only")
+    }
+
     var body: some Scene {
         WindowGroup(id: MainWindow.id) {
             RootView()
@@ -49,34 +53,13 @@ struct KancerberoApp: App {
                 .environment(filter)
                 .environment(homebrew)
                 .environment(updater)
+                .registerAppWindowBridge()
                 .task {
-#if !APP_STORE
-                    if CommandLine.arguments.contains("--register-service") {
-                        await model.registerDaemonService(openApprovalSettings: false)
-                        print("service status: \(model.serviceStatus)")
-                    } else if CommandLine.arguments.contains("--unregister-service") {
-                        await model.unregisterDaemonService()
-                        print("service status: \(model.serviceStatus)")
-                    }
-#endif
-                    model.start()
-                    // Privileged fallback for unlocking encrypted volumes; the
-                    // app tries in-process first and only escalates on a
-                    // privilege failure.
-                    disk.unlockEscalation = { request in
-                        await model.unlockVolume(request)
-                    }
-                    filter.start()
-                    dockIcon.start(model: model)
-                    ApplicationLog.shared.launch(model: model, filter: filter,
-                                                  store: .shared)
-                    Task {
-                        await filter.refreshActivationState()
-                        ApplicationLog.shared.recordStateChange("startup")
-                    }
-                    await ScreenshotMode.runIfRequested(model: model)
+                    await AppStartup.run(model: model, disk: disk,
+                                         filter: filter, dockIcon: dockIcon)
                 }
         }
+        .defaultLaunchBehavior(settingsOnlyLaunch ? .suppressed : .presented)
         .defaultSize(width: 1440, height: 860)
         .windowStyle(.titleBar)
         .windowResizability(.contentMinSize)
@@ -236,6 +219,11 @@ struct KancerberoApp: App {
                 .environment(model)
                 .environment(filter)
                 .environment(updater)
+                .registerAppWindowBridge()
+                .task {
+                    await AppStartup.run(model: model, disk: disk,
+                                         filter: filter, dockIcon: dockIcon)
+                }
         }
         .defaultSize(width: 940, height: 680)
         .windowResizability(.contentMinSize)

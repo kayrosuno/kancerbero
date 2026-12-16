@@ -4,6 +4,10 @@ import AppKit
 /// `dockIconStyle` preference as the Dock Icon menu and Settings; the dock tile
 /// itself is rendered by `DockIconController`, which polls that key.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var settingsOnlyLaunch: Bool {
+        CommandLine.arguments.contains("--settings-only")
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         let bundle = Bundle.main
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
@@ -18,20 +22,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard settingsOnlyLaunch else { return }
+        NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.presentSettings()
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         ApplicationLog.shared.terminate()
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
-            AppRouter.shared.handle(url)
+            guard let route = AppRoute.from(url) else { continue }
+            if route == .settings {
+                presentSettings()
+            } else {
+                ensureMainWindow()
+                AppRouter.shared.handle(url)
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication,
                                        hasVisibleWindows flag: Bool) -> Bool {
-        true
+        if settingsOnlyLaunch || NSApp.activationPolicy() == .accessory {
+            ensureMainWindow()
+        }
+        return true
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
@@ -61,5 +82,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let raw = sender.representedObject as? String,
               DockIconStyle(rawValue: raw) != nil else { return }
         UserDefaults.standard.set(raw, forKey: KBPreferences.dockIconStyleKey)
+    }
+
+    /// Presents the SwiftUI `Settings` scene without touching the main window.
+    private func presentSettings() {
+        NSApp.activate(ignoringOtherApps: true)
+        let show = Selector(("showSettingsWindow:"))
+        if !NSApp.sendAction(show, to: nil, from: nil) {
+            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
+        }
+    }
+
+    /// Brings the main window back when a non-settings route arrives in a
+    /// settings-only process (or after the dashboard was closed).
+    private func ensureMainWindow() {
+        if NSApp.activationPolicy() == .accessory {
+            NSApp.setActivationPolicy(.regular)
+        }
+        Task { @MainActor in
+            AppWindowBridge.shared.openMainWindow()
+        }
     }
 }

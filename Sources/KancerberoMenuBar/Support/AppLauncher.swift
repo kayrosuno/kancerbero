@@ -17,4 +17,20 @@ enum AppLauncher {
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
     }
+
+    /// Opens the app's Settings window without presenting the main window.
+    /// A running instance handles the URL; a cold launch starts in
+    /// settings-only mode so the dashboard stays suppressed.
+    static func openSettings() {
+        let bundleID = "uno.kayros.kancerbero"
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+            if NSWorkspace.shared.open(AppRoute.settings.url) { return }
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: bundleID) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = ["--settings-only"]
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
 }
