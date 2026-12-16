@@ -38,9 +38,9 @@ enum AppLauncher {
     /// without presenting any window.
     static func setFilterEnabled(_ enabled: Bool) {
         let bundleID = "uno.kayros.kancerbero"
-        let route: AppRoute = enabled ? .filterOn : .filterOff
         if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-            if NSWorkspace.shared.open(route.url) { return }
+            FilterPowerRequest.send(enabled: enabled)
+            return
         }
         guard let url = NSWorkspace.shared.urlForApplication(
             withBundleIdentifier: bundleID) else { return }

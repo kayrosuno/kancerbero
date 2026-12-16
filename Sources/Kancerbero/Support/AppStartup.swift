@@ -80,6 +80,28 @@ final class AppServices {
     }
 }
 
+/// Minimal filter power path for a cold headless launch: touches only the NE
+/// configuration and publishes the runtime state, without starting the app
+/// models, Dock icon, notifications or the filter XPC client.
+@MainActor
+final class HeadlessFilterPower {
+    private let controller = FilterController(host: .app)
+
+    func setEnabled(_ enabled: Bool) async {
+        await controller.refresh()
+        if enabled {
+            if !controller.state.isEnabled, controller.isSupported {
+                await controller.enable()
+            }
+        } else {
+            await controller.disable()
+        }
+        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
+                                   dnsEnabled: FilterRuntimeState.dnsEnabled,
+                                   extensionBuild: FilterRuntimeState.extensionBuild)
+    }
+}
+
 /// Captures SwiftUI's `openWindow` action so AppKit entry points (URL routes,
 /// cold settings-only launches) can present the main window.
 @MainActor

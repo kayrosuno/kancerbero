@@ -4,6 +4,8 @@ import AppKit
 /// `dockIconStyle` preference as the Dock Icon menu and Settings; the dock tile
 /// itself is rendered by `DockIconController`, which polls that key.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var filterRequestObserver: DarwinNotificationObserver?
+
     private var settingsOnlyLaunch: Bool {
         CommandLine.arguments.contains("--settings-only")
     }
@@ -19,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        if filterLaunch != nil {
+            NSApp.setActivationPolicy(.accessory)
+        }
         let bundle = Bundle.main
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
             as? String ?? "—"
@@ -33,6 +38,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        filterRequestObserver = DarwinNotificationObserver(
+            name: FilterPowerRequest.requestNotification
+        ) { [weak self] in
+            self?.handleFilterRequest()
+        }
+
         if settingsOnlyLaunch {
             NSApp.setActivationPolicy(.accessory)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
@@ -44,12 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.activate(ignoringOtherApps: true)
             }
         } else if let enabled = filterLaunch {
-            NSApp.setActivationPolicy(.accessory)
-            DispatchQueue.main.async {
-                NSApp.activate(ignoringOtherApps: true)
-            }
             Task { @MainActor in
-                await AppServices.shared.setFilterEnabled(enabled)
+                let power = HeadlessFilterPower()
+                await power.setEnabled(enabled)
+                NSApp.terminate(nil)
             }
         }
     }
@@ -121,6 +130,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let raw = sender.representedObject as? String,
               DockIconStyle(rawValue: raw) != nil else { return }
         UserDefaults.standard.set(raw, forKey: KBPreferences.dockIconStyleKey)
+    }
+
+    private func handleFilterRequest() {
+        guard let enabled = FilterPowerRequest.consume() else { return }
+        Task { @MainActor in
+            await AppServices.shared.setFilterEnabled(enabled)
+        }
     }
 
     /// Presents the SwiftUI `Settings` scene without touching the main window.

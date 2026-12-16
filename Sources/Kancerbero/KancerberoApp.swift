@@ -72,6 +72,7 @@ struct KancerberoApp: App {
         }
         .defaultLaunchBehavior(settingsOnlyLaunch || systemStatusOnlyLaunch
                                || filterOnlyLaunch ? .suppressed : .presented)
+        .restorationBehavior(.disabled)
         .defaultSize(width: 1440, height: 860)
         .windowStyle(.titleBar)
         .windowResizability(.contentMinSize)
