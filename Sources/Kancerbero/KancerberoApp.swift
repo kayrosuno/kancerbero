@@ -43,6 +43,10 @@ struct KancerberoApp: App {
         CommandLine.arguments.contains("--settings-only")
     }
 
+    private var systemStatusOnlyLaunch: Bool {
+        CommandLine.arguments.contains("--system-status-only")
+    }
+
     var body: some Scene {
         WindowGroup(id: MainWindow.id) {
             RootView()
@@ -59,7 +63,8 @@ struct KancerberoApp: App {
                                          filter: filter, dockIcon: dockIcon)
                 }
         }
-        .defaultLaunchBehavior(settingsOnlyLaunch ? .suppressed : .presented)
+        .defaultLaunchBehavior(settingsOnlyLaunch || systemStatusOnlyLaunch
+                               ? .suppressed : .presented)
         .defaultSize(width: 1440, height: 860)
         .windowStyle(.titleBar)
         .windowResizability(.contentMinSize)
@@ -167,7 +172,13 @@ struct KancerberoApp: App {
             SystemStatusView()
                 .environment(model)
                 .environment(filter)
+                .registerAppWindowBridge()
+                .task {
+                    await AppStartup.run(model: model, disk: disk,
+                                         filter: filter, dockIcon: dockIcon)
+                }
         }
+        .defaultLaunchBehavior(systemStatusOnlyLaunch ? .presented : .suppressed)
         .defaultSize(width: 1180, height: 760)
         .windowResizability(.contentMinSize)
 

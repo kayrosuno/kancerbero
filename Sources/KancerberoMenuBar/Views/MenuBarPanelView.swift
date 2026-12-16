@@ -197,6 +197,11 @@ struct MenuBarPanelView: View {
                 closePanel()
             }
 
+            MenuRow("System Status…") {
+                AppLauncher.openSystemStatus()
+                closePanel()
+            }
+
             MenuRow("Settings…") {
                 AppLauncher.openSettings()
                 closePanel()

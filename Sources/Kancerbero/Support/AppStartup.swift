@@ -56,6 +56,11 @@ final class AppWindowBridge {
         }
         openWindow?(id: MainWindow.id)
     }
+
+    func open(_ windowID: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow?(id: windowID)
+    }
 }
 
 private struct AppWindowBridgeModifier: ViewModifier {

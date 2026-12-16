@@ -33,4 +33,18 @@ enum AppLauncher {
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
     }
+
+    /// Opens the app's System status window without presenting the main window.
+    static func openSystemStatus() {
+        let bundleID = "uno.kayros.kancerbero"
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+            if NSWorkspace.shared.open(AppRoute.systemStatus.url) { return }
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: bundleID) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = ["--system-status-only"]
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
 }

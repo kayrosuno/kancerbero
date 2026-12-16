@@ -8,6 +8,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CommandLine.arguments.contains("--settings-only")
     }
 
+    private var systemStatusOnlyLaunch: Bool {
+        CommandLine.arguments.contains("--system-status-only")
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         let bundle = Bundle.main
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
@@ -23,10 +27,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard settingsOnlyLaunch else { return }
-        NSApp.setActivationPolicy(.accessory)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            self?.presentSettings()
+        if settingsOnlyLaunch {
+            NSApp.setActivationPolicy(.accessory)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.presentSettings()
+            }
+        } else if systemStatusOnlyLaunch {
+            NSApp.setActivationPolicy(.accessory)
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
     }
 
@@ -37,9 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard let route = AppRoute.from(url) else { continue }
-            if route == .settings {
+            switch route {
+            case .settings:
                 presentSettings()
-            } else {
+            case .systemStatus:
+                Task { @MainActor in
+                    AppWindowBridge.shared.open(SystemStatusWindow.id)
+                }
+            default:
                 ensureMainWindow()
                 AppRouter.shared.handle(url)
             }
@@ -49,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication,
                                        hasVisibleWindows flag: Bool) -> Bool {
-        if settingsOnlyLaunch || NSApp.activationPolicy() == .accessory {
+        if settingsOnlyLaunch || systemStatusOnlyLaunch
+            || NSApp.activationPolicy() == .accessory {
             ensureMainWindow()
         }
         return true
