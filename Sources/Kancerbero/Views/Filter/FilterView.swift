@@ -456,29 +456,22 @@ struct FilterView: View {
     }
 }
 
-/// Small red pulse matching `LiveDot`'s state-driven animation (a repeating
-/// `symbolEffect` broke offscreen window captures).
+/// Small red pulse matching `LiveDot` (a repeating `symbolEffect` broke
+/// offscreen window captures).
 private struct BlockingPulse: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsing = false
 
     var body: some View {
         ZStack {
             if !reduceMotion {
-                Circle()
-                    .stroke(KBTheme.approvalDenyTint.opacity(0.5), lineWidth: 1)
-                    .frame(width: 8, height: 8)
-                    .scaleEffect(pulsing ? 2.4 : 1)
-                    .opacity(pulsing ? 0 : 0.9)
-                    .animation(.easeOut(duration: 1.5).repeatForever(autoreverses: false),
-                               value: pulsing)
+                PulseRing(color: KBTheme.approvalDenyTint.opacity(0.5),
+                          diameter: 8)
             }
             Circle()
                 .fill(KBTheme.approvalDenyTint)
                 .frame(width: 7, height: 7)
         }
         .frame(width: 16, height: 16)
-        .onAppear { pulsing = true }
         .accessibilityHidden(true)
     }
 }
