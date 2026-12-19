@@ -51,6 +51,7 @@ final class FilterModel {
     private var resyncAttempts = 0
     private var lastResyncAt = Date.distantPast
     private var storeObserver: FilterRuleStoreObserver?
+    private var runtimeObserver: DarwinNotificationObserver?
 
     private static let resyncMinimumInterval: TimeInterval = 2
     private static let maxResyncAttempts = 2
@@ -120,6 +121,9 @@ final class FilterModel {
         storeObserver = FilterRuleStore.observe { [weak self] in
             self?.reloadFromStore()
         }
+        runtimeObserver = FilterRuntimeState.observe { [weak self] in
+            self?.applyPublishedRuntimeState()
+        }
         dns.start()
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
@@ -142,13 +146,7 @@ final class FilterModel {
             var dnsTick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if FilterOwnership.isAgentOwned {
-                    let published = FilterRuntimeState.filterEnabled
-                    if self.controller.isEnabled != published {
-                        self.controller.applyExternal(enabled: published)
-                        self.syncDNSContext()
-                    }
-                }
+                self.applyPublishedRuntimeState()
                 dnsTick += 1
                 if dnsTick >= 5 {
                     dnsTick = 0
@@ -162,10 +160,28 @@ final class FilterModel {
         }
     }
 
+    /// Applies the filter state published by the login item, which owns the
+    /// configuration. Driven by the Darwin notification for an immediate UI
+    /// update, with the periodic loop as a fallback.
+    private func applyPublishedRuntimeState() {
+        guard FilterOwnership.isAgentOwned else { return }
+        let published = FilterRuntimeState.filterEnabled
+        if controller.isEnabled != published {
+            controller.applyExternal(enabled: published)
+            syncDNSContext()
+        }
+        if published, !isConnected, !connecting {
+            Task { [weak self] in
+                await self?.connect()
+            }
+        }
+    }
+
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
         storeObserver = nil
+        runtimeObserver = nil
         dns.stop()
         client?.disconnect()
         client = nil
