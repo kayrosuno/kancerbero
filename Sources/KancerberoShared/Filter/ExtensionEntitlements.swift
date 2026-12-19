@@ -28,8 +28,9 @@ enum ExtensionEntitlements {
         networkExtensionValues.contains(candidate)
     }
 
-    static func extensionURL(bundleIdentifier: String) -> URL {
-        Bundle.main.bundleURL
+    static func extensionURL(bundleIdentifier: String,
+                             in bundleURL: URL = Bundle.main.bundleURL) -> URL {
+        bundleURL
             .appendingPathComponent("Contents/Library/SystemExtensions", isDirectory: true)
             .appendingPathComponent("\(bundleIdentifier).systemextension", isDirectory: true)
     }

@@ -109,10 +109,32 @@ final class MenuBarAgentModel {
 
     // MARK: - Runtime state and store
 
+    /// Bundle that embeds the filter extension. The login item runs from
+    /// `Kancerbero.app/Contents/Library/LoginItems/KancerberoMenuBar.app`, so
+    /// ascending four levels reaches the host app. A standalone helper (e.g.
+    /// launched from a test build directory) falls back to LaunchServices.
+    private var extensionHostBundleURL: URL {
+        let ownBundle = Bundle.main.bundleURL
+        let enclosingApp = ownBundle
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let enclosingExtension = ExtensionEntitlements.extensionURL(
+            bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
+            in: enclosingApp)
+        if FileManager.default.fileExists(atPath: enclosingExtension.path) {
+            return enclosingApp
+        }
+        return NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: "uno.kayros.kancerbero") ?? ownBundle
+    }
+
     private var extensionInstalled: Bool {
         FileManager.default.fileExists(
             atPath: ExtensionEntitlements.extensionURL(
-                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier).path)
+                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
+                in: extensionHostBundleURL).path)
     }
 
     private func refreshOwnedFilter(applyDesired: Bool) async {
