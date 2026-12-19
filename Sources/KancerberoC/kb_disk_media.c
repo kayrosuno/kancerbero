@@ -5,6 +5,7 @@
 #include <IOKit/IOKitLib.h>
 #include <IOKit/storage/IOMedia.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/attr.h>
@@ -503,8 +504,39 @@ int kb_disk_media_list(kb_disk_media **out, size_t *count)
         return -1;
     }
 
+    /* getmntinfo uses a process-global buffer that concurrent inventory
+     * snapshots (UI refresh and Disk operations) would free under each other.
+     * Use its underlying API with caller-owned storage instead, like
+     * kb_filesystems.c. NOWAIT avoids hanging on an unavailable network
+     * server. */
     struct statfs *mounts = NULL;
-    int mount_count = getmntinfo(&mounts, MNT_NOWAIT);
+    int mount_count = 0;
+    int mount_capacity = getfsstat(NULL, 0, MNT_NOWAIT);
+    for (int attempt = 0; attempt < 4 && mount_capacity > 0; attempt++) {
+        if (mount_capacity > INT_MAX / (int)sizeof(*mounts) - 16) {
+            break;
+        }
+        mount_capacity += 16;
+        mounts = calloc((size_t)mount_capacity, sizeof(*mounts));
+        if (!mounts) {
+            break;
+        }
+        int mounted = getfsstat(mounts,
+                                mount_capacity * (int)sizeof(*mounts),
+                                MNT_NOWAIT);
+        if (mounted < 0) {
+            free(mounts);
+            mounts = NULL;
+            break;
+        }
+        if (mounted < mount_capacity) {
+            mount_count = mounted;
+            break;
+        }
+        free(mounts);
+        mounts = NULL;
+        mount_capacity = mounted;
+    }
     for (int index = 0; index < mount_count; index++) {
         const char *device = mounts[index].f_mntfromname;
         const char *bsd_name = device;
@@ -534,6 +566,7 @@ int kb_disk_media_list(kb_disk_media **out, size_t *count)
             break;
         }
     }
+    free(mounts);
 
     /* APFS volumes share the container's free space. Propagate it upward.
        A container with no mounted child keeps free_bytes == used_bytes == 0;

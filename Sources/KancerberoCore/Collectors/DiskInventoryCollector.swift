@@ -4,7 +4,7 @@ import Foundation
 ///
 /// IOKit provides the IORegistry hierarchy (physical medium -> partition ->
 /// APFS container -> APFS volume) and the APFS metadata. DiskArbitration adds
-/// volume names, mount points, UUIDs and device metadata. `getmntinfo` and
+/// volume names, mount points, UUIDs and device metadata. `getfsstat` and
 /// `getattrlist(ATTR_VOL_*)` provide mounted capacities, including per-volume
 /// APFS used space. A container without a mounted volume keeps used/free at
 /// zero, which consumers must treat as "unknown", not "empty". No external
