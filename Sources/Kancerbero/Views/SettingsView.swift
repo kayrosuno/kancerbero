@@ -249,13 +249,12 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             Image(systemName: category.systemImage)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
                 .frame(width: 46, height: 46)
                 .background {
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(KBTheme.gradient(category.tint))
+                        .fill(Color.primary.opacity(0.08))
                 }
-                .shadow(color: category.tint.opacity(0.35), radius: 8, y: 3)
             VStack(alignment: .leading, spacing: 2) {
                 Text(category.title)
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
@@ -705,11 +704,11 @@ private struct SettingsCard<Content: View>: View {
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.primary)
                     .frame(width: 26, height: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(KBTheme.gradient(tint))
+                            .fill(Color.primary.opacity(0.08))
                     }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
@@ -736,11 +735,7 @@ private struct SettingsCard<Content: View>: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.cardRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [tint.opacity(0.24), Color.white.opacity(0.04)],
-                                   startPoint: .topLeading,
-                                   endPoint: .bottomTrailing),
-                    lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
