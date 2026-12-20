@@ -28,7 +28,7 @@ struct ConnectionHistoryView: View {
         KBByteUnitSystem(rawValue: storedUnitSystem) ?? .decimal
     }
 
-    private var allEntries: [ProcessConnectionHistoryEntry] {
+    private func allEntries(pathsByPID: [Int32: String]) -> [ProcessConnectionHistoryEntry] {
         ProcessConnectionHistory.entries(
             filterHistory: filter.history,
             filterFlows: filter.flows,
@@ -38,15 +38,21 @@ struct ConnectionHistoryView: View {
             processPath: "",
             networkStartDate: { model.connectionStartDate(for: $0) },
             networkPath: { source in
-                model.processes.first { $0.pid == source.pid }?.path ?? ""
+                pathsByPID[source.pid] ?? ""
             })
     }
 
-    private var rows: [ProcessGroupRow] {
-        ProcessConnectionHistory.groups(from: allEntries).map { group in
-            let running = model.processes.contains { process in
-                process.pid == group.pid
-                    && (group.path.isEmpty || process.path == group.path)
+    private func makeRows(from entries: [ProcessConnectionHistoryEntry]) -> [ProcessGroupRow] {
+        var runningPathsByPID: [Int32: Set<String>] = [:]
+        for process in model.processes {
+            runningPathsByPID[process.pid, default: []].insert(process.path)
+        }
+        return ProcessConnectionHistory.groups(from: entries).map { group in
+            let running: Bool
+            if let paths = runningPathsByPID[group.pid] {
+                running = group.path.isEmpty || paths.contains(group.path)
+            } else {
+                running = false
             }
             let exitDate = running
                 ? nil
@@ -55,8 +61,8 @@ struct ConnectionHistoryView: View {
         }
     }
 
-    private var filteredRows: [ProcessGroupRow] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    private func filterRows(_ rows: [ProcessGroupRow], query rawQuery: String) -> [ProcessGroupRow] {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return rows }
         return rows.filter { row in
             row.group.name.lowercased().contains(query)
@@ -65,17 +71,24 @@ struct ConnectionHistoryView: View {
         }
     }
 
-    private var selectedRow: ProcessGroupRow? {
+    private func selectRow(in rows: [ProcessGroupRow]) -> ProcessGroupRow? {
         if let selectedGroupID,
-           let selected = filteredRows.first(where: { $0.id == selectedGroupID }) {
+           let selected = rows.first(where: { $0.id == selectedGroupID }) {
             return selected
         }
-        return filteredRows.first
+        return rows.first
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
+        let pathsByPID = Dictionary(model.processes.map { ($0.pid, $0.path) },
+                                    uniquingKeysWith: { _, latest in latest })
+        let rows = makeRows(from: allEntries(pathsByPID: pathsByPID))
+        let visibleRows = filterRows(rows, query: search)
+        let selected = selectRow(in: visibleRows)
+        let rowIDs = rows.map(\.id)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            header(processCount: rows.count)
             Divider().opacity(0.4)
             if rows.isEmpty {
                 ContentUnavailableView(
@@ -85,9 +98,9 @@ struct ConnectionHistoryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 HStack(alignment: .top, spacing: 12) {
-                    processList
+                    processList(rows: visibleRows, selectedID: selected?.id)
                         .frame(minWidth: 260, idealWidth: 300, maxWidth: 340)
-                    processDetail
+                    processDetail(row: selected)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -96,7 +109,7 @@ struct ConnectionHistoryView: View {
         .padding(14)
         .frame(minWidth: 1_280, minHeight: 600)
         .background { KBTheme.background }
-        .onChange(of: rows.map(\.id), initial: true) { _, ids in
+        .onChange(of: rowIDs, initial: true) { _, ids in
             if let selectedGroupID, ids.contains(selectedGroupID) { return }
             selectedGroupID = ids.first
         }
@@ -104,7 +117,7 @@ struct ConnectionHistoryView: View {
 
     // MARK: - Header
 
-    private var header: some View {
+    private func header(processCount: Int) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "clock.arrow.circlepath")
                 .font(.system(size: 18, weight: .semibold))
@@ -120,7 +133,7 @@ struct ConnectionHistoryView: View {
 
             Spacer(minLength: 8)
 
-            Text("\(rows.count) processes")
+            Text("\(processCount) processes")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
 
@@ -131,10 +144,9 @@ struct ConnectionHistoryView: View {
 
     // MARK: - Process list
 
-    private var processList: some View {
-        let visibleRows = filteredRows
-        let selectedID = selectedRow?.id
-        return VStack(alignment: .leading, spacing: 8) {
+    private func processList(rows visibleRows: [ProcessGroupRow],
+                             selectedID: String?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             TextField("Filter processes", text: $search)
                 .textFieldStyle(.roundedBorder)
                 .help("Filter by process name, path or PID")
@@ -246,8 +258,8 @@ struct ConnectionHistoryView: View {
     // MARK: - Process detail
 
     @ViewBuilder
-    private var processDetail: some View {
-        if let row = selectedRow {
+    private func processDetail(row: ProcessGroupRow?) -> some View {
+        if let row {
             VStack(alignment: .leading, spacing: 10) {
                 processDetailHeader(row)
                 Divider().opacity(0.4)

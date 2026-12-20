@@ -173,10 +173,15 @@ enum ProcessConnectionHistory {
         }
 
         var kept: [ProcessConnectionHistoryEntry] = []
+        var keptByKey: [String: [ProcessConnectionHistoryEntry]] = [:]
         var seenIDs = Set<String>()
         for candidate in closedFilter + openFilter + openNetwork + closedNetwork {
             guard seenIDs.insert(candidate.id).inserted else { continue }
-            if kept.contains(where: { isDuplicate($0, candidate) }) { continue }
+            let key = candidate.dedupKey
+            if keptByKey[key, default: []].contains(where: { overlaps($0, candidate) }) {
+                continue
+            }
+            keptByKey[key, default: []].append(candidate)
             kept.append(candidate)
         }
 
@@ -250,6 +255,11 @@ enum ProcessConnectionHistory {
     static func isDuplicate(_ lhs: ProcessConnectionHistoryEntry,
                             _ rhs: ProcessConnectionHistoryEntry) -> Bool {
         guard lhs.dedupKey == rhs.dedupKey else { return false }
+        return overlaps(lhs, rhs)
+    }
+
+    private static func overlaps(_ lhs: ProcessConnectionHistoryEntry,
+                                 _ rhs: ProcessConnectionHistoryEntry) -> Bool {
         let lhsEnd = lhs.endedAt.map { $0.addingTimeInterval(overlapTolerance) } ?? .distantFuture
         let rhsEnd = rhs.endedAt.map { $0.addingTimeInterval(overlapTolerance) } ?? .distantFuture
         let lhsStart = lhs.startedAt.addingTimeInterval(-overlapTolerance)
