@@ -167,29 +167,22 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(selected
-                                  ? AnyShapeStyle(Color.white.opacity(0.22))
-                                  : AnyShapeStyle(KBTheme.gradient(item.tint)))
-                    }
-                Text(item.title)
                     .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                    .frame(width: 22, height: 22)
+                Text(item.title)
+                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.82))
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(selected ? Color.white : Color.primary)
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(KBTheme.gradient(item.tint))
+                        .fill(Color.primary.opacity(0.09))
                         .matchedGeometryEffect(id: "railSelection", in: railNamespace)
-                        .shadow(color: item.tint.opacity(0.32), radius: 5, y: 2)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
