@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import KancerberoFilterContract
 
 /// One-shot app startup shared by the main window and the standalone Settings
 /// window, so Settings works without the dashboard ever being created.
@@ -30,7 +31,6 @@ enum AppStartup {
             await model.unlockVolume(request)
         }
         filter.start()
-        await filter.migrateFilterOwnershipIfNeeded()
         dockIcon.start(model: model)
         ApplicationLog.shared.launch(model: model, filter: filter, store: .shared)
         Task {
@@ -81,24 +81,33 @@ final class AppServices {
     }
 }
 
-/// Minimal filter power path for a cold headless launch: touches only the NE
-/// configuration and publishes the runtime state, without starting the app
-/// models, Dock icon, notifications or the filter XPC client.
+/// Minimal filter power path for a cold headless launch: updates the logical
+/// switch in the shared store, prepares the app-owned NE configuration when
+/// needed and publishes the runtime state, without starting the app models,
+/// Dock icon, notifications or the filter XPC client.
 @MainActor
 final class HeadlessFilterPower {
     private let controller = FilterController(host: .app)
 
     func setEnabled(_ enabled: Bool) async {
-        guard !FilterOwnership.isAgentOwned else {
-            FilterOwnership.setDesiredEnabled(enabled)
-            FilterPowerRequest.send(enabled: enabled)
-            return
+        FilterRuleStore.migrateFilterActiveIfNeeded()
+        if let payload = FilterRuleStore.load() {
+            if payload.snapshot.filterActive != enabled {
+                var snapshot = payload.snapshot
+                snapshot.filterActive = enabled
+                FilterRuleStore.save(snapshot)
+            }
+        } else {
+            FilterRuleStore.save(FilterRuleSnapshot(filterActive: enabled))
         }
+
         await controller.refresh()
-        await controller.disable()
-        FilterOwnership.markAgentOwned(desiredEnabled: enabled)
-        controller.applyExternal(enabled: enabled)
-        FilterPowerRequest.send(enabled: enabled)
+        if enabled, !controller.state.isEnabled, controller.isSupported {
+            await controller.enable()
+        }
+        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
+                                   dnsEnabled: FilterRuntimeState.dnsEnabled,
+                                   extensionBuild: FilterRuntimeState.extensionBuild)
     }
 }
 

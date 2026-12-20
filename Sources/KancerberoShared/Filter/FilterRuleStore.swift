@@ -19,6 +19,7 @@ enum FilterRuleStore {
     static let legacyRememberedKey = "filterRemembered.v1"
     static let legacyBlockAllKey = "filterBlockAll.v1"
     static let migratedKey = "filterStore.migratedFromStandard.v2"
+    static let filterActiveMigratedKey = "filterRules.store.filterActiveMigrated"
 
     static var defaults: UserDefaults { AppGroupDefaults.shared }
 
@@ -64,6 +65,25 @@ enum FilterRuleStore {
             CFNotificationCenterGetDarwinNotifyCenter(),
             CFNotificationName(darwinNotification as CFString),
             nil, nil, true)
+    }
+
+    /// Seeds the logical `filterActive` switch once for stores written before
+    /// it existed. In the legacy agent-owned layout the last intent lives in
+    /// `FilterOwnership.desiredEnabled`; otherwise `filterRuntime.filterEnabled`
+    /// was the app-published on/off state. Both processes call this at launch;
+    /// the shared marker makes it idempotent.
+    static func migrateFilterActiveIfNeeded() {
+        let defaults = defaults
+        guard !defaults.bool(forKey: filterActiveMigratedKey) else { return }
+        defaults.set(true, forKey: filterActiveMigratedKey)
+        defaults.synchronize()
+        guard var snapshot = load()?.snapshot else { return }
+        let legacyActive = FilterOwnership.isAgentOwned
+            ? FilterOwnership.desiredEnabled
+            : FilterRuntimeState.filterEnabled
+        guard snapshot.filterActive != legacyActive else { return }
+        snapshot.filterActive = legacyActive
+        save(snapshot, postNotification: true)
     }
 
     /// Copies the legacy app-local defaults into the shared store once. The

@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// The agent does not own the NE configuration (it is per signing app), so it
-/// asks the main app to complete power changes in the background. The label
-/// reflects the published state.
+/// Toggles the logical filter switch stored in the shared rule store. The
+/// extension enforces it over XPC, so the login item does not need to launch
+/// the main app or touch the app-owned NE configuration.
 struct MenuBarFilterPowerButton: View {
     @Environment(MenuBarAgentModel.self) private var model
 
     var body: some View {
         Button {
-            model.setFilterEnabled(!model.filterConfigEnabled)
+            model.setFilterEnabled(!model.filterActive)
         } label: {
-            ZStack(alignment: model.filterConfigEnabled ? .trailing : .leading) {
+            ZStack(alignment: model.filterActive ? .trailing : .leading) {
                 Capsule()
-                    .fill(model.filterConfigEnabled
+                    .fill(model.filterActive
                           ? Color.accentColor
                           : Color.gray.opacity(0.3))
                     .frame(width: 38, height: 22)
@@ -24,6 +24,6 @@ struct MenuBarFilterPowerButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.filterConfigEnabled ? "Disable filter" : "Enable filter")
+        .accessibilityLabel(model.filterActive ? "Disable filter" : "Enable filter")
     }
 }

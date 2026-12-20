@@ -83,7 +83,7 @@ struct FilterView: View {
             blockAllBanner
             if !filter.controller.isSupported {
                 unsupportedState
-            } else if !filter.controller.state.isEnabled {
+            } else if !filter.isFilterOn {
                 disabledState
             } else {
                 flowsContent
@@ -106,7 +106,7 @@ struct FilterView: View {
 
             Spacer()
 
-            if filter.controller.isEnabled {
+            if filter.isFilterOn {
                 Text("\(displayRows.count) flows · \(filter.watchedCount) watched")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
@@ -223,7 +223,7 @@ struct FilterView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
-                if active && !filter.controller.state.isEnabled {
+                if active && !filter.isFilterOn {
                     Text("The filter is off — blocking starts when you enable it.")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.orange)

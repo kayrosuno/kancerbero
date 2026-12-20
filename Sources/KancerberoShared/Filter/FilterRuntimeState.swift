@@ -2,11 +2,12 @@ import Foundation
 import KancerberoFilterContract
 
 /// Runtime record the app publishes so the login-item agent can show the real
-/// filter/DNS state without touching the app's own NE configuration.
+/// configuration/DNS state without touching the app's own NE configuration.
 ///
-/// Network Extension preferences are per signing app. Until the helper-owned
-/// configuration migration is validated with a signed build, the app remains
-/// the NE configuration owner and the agent mirrors this record.
+/// `filterEnabled` means the app-owned `NEFilterManager` configuration is
+/// enabled (the extension is expected to be attached). The user-facing on/off
+/// switch is `filterActive`, stored in the shared rule snapshot and enforced
+/// by the extension.
 enum FilterRuntimeState {
     static let filterEnabledKey = "filterRuntime.filterEnabled"
     static let dnsEnabledKey = "filterRuntime.dnsEnabled"

@@ -1,9 +1,10 @@
 import Foundation
 import KancerberoFilterContract
 
-/// One-time handover of the content-filter NE configuration from the main app
-/// to the menu bar login item. The login item owns its own NEFilterManager
-/// configuration once this flag is set.
+/// Legacy handover flag from the experimental agent-owned NE configuration.
+/// macOS never started the content-filter provider for the login item, so the
+/// app is again the only `NEFilterManager` owner. The login item reads
+/// `agentOwned` at launch to delete its stale configuration and then clears it.
 enum FilterOwnership {
     static let agentOwnedKey = "filterOwnership.agentOwned"
     static let desiredEnabledKey = "filterOwnership.desiredEnabled"
@@ -11,18 +12,13 @@ enum FilterOwnership {
     static var defaults: UserDefaults { AppGroupDefaults.shared }
 
     static var isAgentOwned: Bool { defaults.bool(forKey: agentOwnedKey) }
+    /// Last on/off intent recorded by the legacy login-item ownership. Read
+    /// once during the `filterActive` store migration.
     static var desiredEnabled: Bool { defaults.bool(forKey: desiredEnabledKey) }
 
-    static func markAgentOwned(desiredEnabled: Bool) {
+    static func clearLegacyAgentOwned() {
         let defaults = defaults
-        defaults.set(true, forKey: agentOwnedKey)
-        defaults.set(desiredEnabled, forKey: desiredEnabledKey)
-        defaults.synchronize()
-    }
-
-    static func setDesiredEnabled(_ enabled: Bool) {
-        let defaults = defaults
-        defaults.set(enabled, forKey: desiredEnabledKey)
+        defaults.set(false, forKey: agentOwnedKey)
         defaults.synchronize()
     }
 }

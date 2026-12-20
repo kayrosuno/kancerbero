@@ -1047,7 +1047,7 @@ struct SystemStatusView: View {
 
     private var filterConfigurationRow: some View {
         let health = filter.filterHealth
-        let enabled = filter.controller.isEnabled
+        let enabled = filter.isFilterOn
         let level: StatusLevel
         let value: String
         let detail: String

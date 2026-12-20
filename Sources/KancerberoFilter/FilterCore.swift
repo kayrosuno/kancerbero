@@ -20,6 +20,10 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
     private var rules: [FilterRule] = []
     private var remembered: [RememberedDecision] = []
     private var blockAllNewConnections = false
+    /// Logical user-facing switch. The content-filter configuration stays
+    /// enabled so the login item can toggle this without launching the app;
+    /// while false every flow is allowed without observing or recording.
+    private var filterActive = true
     private var flows: [UUID: FlowRecord] = [:]
     private var lastReport: [UUID: (inbound: UInt64, outbound: UInt64)] = [:]
     private var paused: [UUID: NEFilterFlow] = [:]
@@ -148,6 +152,10 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
         queue.sync {
+            // Filter switched off: pass everything through untouched, without
+            // reporting or counting it. The provider stays attached so the
+            // login item can switch it back on without the app running.
+            guard filterActive else { return .allow() }
             let flowID = flow.identifier
             let identity = FilterProcessIdentity.resolve(flow)
             let endpoints = FilterFlowEndpoints.describe(flow)
@@ -332,19 +340,31 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                                             value: FilterAck(ok: true, message: FilterVersion.build))
             case .setRules:
                 let snapshot = try FilterCodec.decodePayload(FilterRuleSnapshot.self, from: envelope)
+                let previousActive = filterActive
                 rules = snapshot.rules
                 remembered = snapshot.remembered
                 blockAllNewConnections = snapshot.blockAllNewConnections
+                filterActive = snapshot.filterActive
                 saveCacheLocked()
                 let blockLabel = blockAllNewConnections ? "on" : "off"
-                log.info("setRules: \(self.rules.count, privacy: .public) rules, global block \(blockLabel, privacy: .public)")
+                log.info("setRules: \(self.rules.count, privacy: .public) rules, global block \(blockLabel, privacy: .public), filter \(self.filterActive ? "on" : "off", privacy: .public)")
 
                 // Arming the global block resolves any flow already paused for
                 // approval; the resolved IDs let the app close its sheet.
-                let dropped = blockAllNewConnections
+                var dropped = blockAllNewConnections
                     ? dropAllPausedLocked(reason: "block all")
                     : []
-                flushLocked(resolved: dropped)
+                if previousActive != filterActive {
+                    applyFilterActiveTransitionLocked(from: previousActive, resolved: &dropped)
+                    flushLocked(resolved: dropped)
+                    if filterActive {
+                        // The deactivation push may be empty; always announce
+                        // the fresh session counters and active flag.
+                        deliverLocked(FilterPush(status: statusLocked()))
+                    }
+                } else {
+                    flushLocked(resolved: dropped)
+                }
                 // The message lets the app detect a stale extension build. Old
                 // extensions report their marketing version (or nothing), so a
                 // build-number mismatch means the staged copy is outdated.
@@ -497,6 +517,34 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         return dropped
     }
 
+    /// Applies the logical on/off switch. Turning it off resolves paused
+    /// approvals and clears the live flow table so the app removes every row;
+    /// turning it on starts a fresh session with zeroed counters.
+    private func applyFilterActiveTransitionLocked(from previous: Bool,
+                                                   resolved: inout [UUID]) {
+        guard previous != filterActive else { return }
+        if !filterActive {
+            resolved.append(contentsOf: dropAllPausedLocked(reason: "filter off"))
+            for id in flows.keys {
+                removedFlows.insert(id)
+            }
+            flows.removeAll()
+            lastReport.removeAll()
+            dirtyFlows.removeAll()
+            pending.removeAll()
+            processedFlows = 0
+            allowedFlows = 0
+            deniedFlows = 0
+        } else {
+            processedFlows = 0
+            allowedFlows = 0
+            deniedFlows = 0
+            dirtyFlows.removeAll()
+            removedFlows.removeAll()
+            newHistory.removeAll()
+        }
+    }
+
     // MARK: - Flows and statistics
 
     private func accumulateLocked(_ record: inout FlowRecord,
@@ -608,7 +656,8 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                      deniedFlows: deniedFlows,
                      lastError: lastError,
                      dnsLastError: dns.errorDescription,
-                     dnsProxyRunning: dnsProvider != nil)
+                     dnsProxyRunning: dnsProvider != nil,
+                     filterActive: filterActive)
     }
 
     private var cacheURL: URL? {
@@ -634,13 +683,15 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         rules = snapshot.rules
         remembered = snapshot.remembered
         blockAllNewConnections = snapshot.blockAllNewConnections
+        filterActive = snapshot.filterActive
     }
 
     private func saveCacheLocked() {
         guard let url = cacheURL else { return }
         let snapshot = FilterRuleSnapshot(rules: rules,
                                           remembered: remembered,
-                                          blockAllNewConnections: blockAllNewConnections)
+                                          blockAllNewConnections: blockAllNewConnections,
+                                          filterActive: filterActive)
         guard let data = try? PropertyListEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: .atomic)
     }

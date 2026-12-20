@@ -98,7 +98,8 @@ final class InstallStateStore {
         // app itself can reach it by auto-registering on a fresh launch.
         guard model.serviceStatus == .enabled
                 || filter.controller.state.isEnabled
-                || filter.dns.isManagerEnabled else { return }
+                || filter.dns.isManagerEnabled
+                || FilterRuleStore.isInitialized else { return }
         state.onboarding.completedAt = Date()
         state.onboarding.migratedExistingUser = true
         save(reason: "adopt-existing-install")

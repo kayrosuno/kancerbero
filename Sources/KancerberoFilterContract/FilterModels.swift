@@ -254,6 +254,9 @@ public struct FilterStatus: Codable, Sendable, Equatable {
     /// True while a `NEDNSProxyProvider` is attached to the shared extension
     /// process. Nil from an older extension build.
     public var dnsProxyRunning: Bool?
+    /// Logical user-facing filter switch enforced by the extension. The NE
+    /// configuration may stay attached while this is false (passthrough).
+    public var filterActive: Bool?
 
     public init(version: String = FilterVersion.current,
                 startedAt: Date? = nil,
@@ -266,7 +269,8 @@ public struct FilterStatus: Codable, Sendable, Equatable {
                 deniedFlows: Int? = nil,
                 lastError: String? = nil,
                 dnsLastError: String? = nil,
-                dnsProxyRunning: Bool? = nil) {
+                dnsProxyRunning: Bool? = nil,
+                filterActive: Bool? = nil) {
         self.version = version
         self.startedAt = startedAt
         self.ruleCount = ruleCount
@@ -279,6 +283,7 @@ public struct FilterStatus: Codable, Sendable, Equatable {
         self.lastError = lastError
         self.dnsLastError = dnsLastError
         self.dnsProxyRunning = dnsProxyRunning
+        self.filterActive = filterActive
     }
 }
 
@@ -288,27 +293,37 @@ public struct FilterRuleSnapshot: Codable, Sendable, Equatable {
     /// Global override: deny every new flow, regardless of rules or remembered
     /// decisions. It is not a `FilterRule` and never appears in the rules list.
     public var blockAllNewConnections: Bool
+    /// Logical filter switch enforced by the extension. The app-owned
+    /// `NEFilterManager` configuration stays enabled so the login item can
+    /// turn filtering on and off without launching the app.
+    public var filterActive: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case rules, remembered, blockAllNewConnections
+        case rules, remembered, blockAllNewConnections, filterActive
     }
 
     public init(rules: [FilterRule] = [],
                 remembered: [RememberedDecision] = [],
-                blockAllNewConnections: Bool = false) {
+                blockAllNewConnections: Bool = false,
+                filterActive: Bool = true) {
         self.rules = rules
         self.remembered = remembered
         self.blockAllNewConnections = blockAllNewConnections
+        self.filterActive = filterActive
     }
 
     /// Added after the first release: old app payloads and the extension's
     /// cached `rules.plist` do not carry it, so decode it as false.
+    /// `filterActive` is also optional for payloads written before the logical
+    /// switch existed; an attached filter was active by definition.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         rules = try container.decode([FilterRule].self, forKey: .rules)
         remembered = try container.decode([RememberedDecision].self, forKey: .remembered)
         blockAllNewConnections = try container.decodeIfPresent(
             Bool.self, forKey: .blockAllNewConnections) ?? false
+        filterActive = try container.decodeIfPresent(
+            Bool.self, forKey: .filterActive) ?? true
     }
 }
 

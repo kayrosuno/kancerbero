@@ -7,10 +7,11 @@ import KancerberoFilterContract
 /// extension as the app and keeps the connection alive while the agent runs,
 /// so "ask" flows still have a client when Kancerbero.app is closed.
 ///
-/// NE preferences are per signing app. Until the helper-owned configuration
-/// migration is validated with a signed build, the app remains the owner of
-/// `NEFilterManager`/`NEDNSProxyManager` and publishes its runtime state; the
-/// agent mirrors it and routes power changes back to the app.
+/// The app owns the `NEFilterManager` configuration and keeps it enabled; the
+/// logical on/off switch lives in the shared rule store (`filterActive`) and is
+/// enforced by the extension. The agent can therefore enable or disable
+/// filtering by updating the store and pushing it over XPC, without launching
+/// or messaging Kancerbero.app.
 @MainActor
 @Observable
 final class MenuBarAgentModel {
@@ -19,26 +20,29 @@ final class MenuBarAgentModel {
     private(set) var pending: [FilterRequest] = []
     private(set) var status: FilterStatus?
     private(set) var blockAllNewConnections = false
+    private(set) var filterActive = false
     private(set) var isConnected = false
     private(set) var runningExtensionBuild: String?
+    /// Published by the app: its NE filter configuration is enabled. The
+    /// extension is expected to be attached when this is true.
     private(set) var filterConfigEnabled = false
     private(set) var dnsConfigEnabled = false
     var lastError: String?
 
     private var client: FilterXPCClient?
-    private let controller = FilterController(host: .loginItem)
     private var reconnectTask: Task<Void, Never>?
     private var rulePushTask: Task<Void, Never>?
     private var storeObserver: DarwinNotificationObserver?
     private var runtimeObserver: DarwinNotificationObserver?
-    private var powerObserver: DarwinNotificationObserver?
+    private var legacyCleanupDone = false
     private var connecting = false
     private var lastSnapshotRequest = Date.distantPast
 
     private static let snapshotMinimumInterval: TimeInterval = 1
 
     var filterHealth: FilterHealth {
-        guard filterConfigEnabled else { return .disabled }
+        guard filterActive else { return .disabled }
+        guard filterConfigEnabled else { return .configuredNotRunning }
         return isConnected ? .running : .configuredNotRunning
     }
 
@@ -55,7 +59,7 @@ final class MenuBarAgentModel {
     var menuBarStatus: MenuBarStatus { MenuBarStatus(model: self) }
 
     var anyConfigEnabled: Bool {
-        filterConfigEnabled || dnsConfigEnabled
+        filterConfigEnabled || dnsConfigEnabled || filterActive
     }
 
     // MARK: - Lifecycle
@@ -70,25 +74,15 @@ final class MenuBarAgentModel {
         runtimeObserver = FilterRuntimeState.observe { [weak self] in
             self?.reloadRuntimeState()
         }
-        powerObserver = DarwinNotificationObserver(
-            name: FilterPowerRequest.requestNotification
-        ) { [weak self] in
-            self?.handlePowerRequest()
-        }
 
         reconnectTask = Task { [weak self] in
             guard let self else { return }
-            if FilterOwnership.isAgentOwned {
-                await self.refreshOwnedFilter(applyDesired: true)
-            }
+            await self.cleanupLegacyOwnershipIfNeeded()
             if self.anyConfigEnabled {
                 await self.connect()
             }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                if FilterOwnership.isAgentOwned {
-                    await self.refreshOwnedFilter(applyDesired: false)
-                }
                 self.reloadRuntimeState()
                 if self.anyConfigEnabled && !self.isConnected && !self.connecting {
                     await self.connect()
@@ -109,104 +103,25 @@ final class MenuBarAgentModel {
 
     // MARK: - Runtime state and store
 
-    /// Bundle that embeds the filter extension. The login item runs from
-    /// `Kancerbero.app/Contents/Library/LoginItems/KancerberoMenuBar.app`, so
-    /// ascending four levels reaches the host app. A standalone helper (e.g.
-    /// launched from a test build directory) falls back to LaunchServices.
-    private var extensionHostBundleURL: URL {
-        let ownBundle = Bundle.main.bundleURL
-        let enclosingApp = ownBundle
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let enclosingExtension = ExtensionEntitlements.extensionURL(
-            bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
-            in: enclosingApp)
-        if FileManager.default.fileExists(atPath: enclosingExtension.path) {
-            return enclosingApp
-        }
-        return NSWorkspace.shared.urlForApplication(
-            withBundleIdentifier: "uno.kayros.kancerbero") ?? ownBundle
-    }
-
-    private var extensionInstalled: Bool {
-        FileManager.default.fileExists(
-            atPath: ExtensionEntitlements.extensionURL(
-                bundleIdentifier: FilterXPCNames.extensionBundleIdentifier,
-                in: extensionHostBundleURL).path)
-    }
-
-    private func refreshOwnedFilter(applyDesired: Bool) async {
-        await controller.refresh()
-        if applyDesired,
-           !controller.state.isEnabled,
-           FilterOwnership.desiredEnabled,
-           extensionInstalled {
-            await controller.enable()
-        }
-        filterConfigEnabled = controller.state.isEnabled
-        FilterRuntimeState.publish(
-            filterEnabled: controller.state.isEnabled,
-            dnsEnabled: FilterRuntimeState.dnsEnabled,
-            extensionBuild: runningExtensionBuild ?? FilterRuntimeState.extensionBuild)
-    }
-
-    private func publishOwnedFilterState() {
-        FilterRuntimeState.publish(
-            filterEnabled: controller.state.isEnabled,
-            dnsEnabled: FilterRuntimeState.dnsEnabled,
-            extensionBuild: runningExtensionBuild ?? FilterRuntimeState.extensionBuild)
-    }
-
-    private func handlePowerRequest() {
-        guard FilterOwnership.isAgentOwned,
-              let enabled = FilterPowerRequest.consume() else { return }
-        Task { [weak self] in
-            await self?.applyOwnedFilter(enabled)
-        }
-    }
-
-    private func applyOwnedFilter(_ enabled: Bool) async {
-        guard controller.isSupported else {
-            openRoute(.setup)
+    /// Removes the stale configuration created when the login item briefly
+    /// owned `NEFilterManager`. Only the owning signing app can delete it.
+    private func cleanupLegacyOwnershipIfNeeded() async {
+        guard !legacyCleanupDone else { return }
+        legacyCleanupDone = true
+        guard FilterOwnership.isAgentOwned else { return }
+        let legacy = FilterController(host: .loginItem)
+        await legacy.disable()
+        if case .failed = legacy.state {
+            FilterLog.warning("could not remove legacy login-item filter configuration")
             return
         }
-        if enabled && !extensionInstalled {
-            openRoute(.setup)
-            return
-        }
-        await controller.refresh()
-        if enabled {
-            if !controller.state.isEnabled {
-                await controller.enable()
-            }
-        } else {
-            await controller.disable()
-        }
-        FilterOwnership.setDesiredEnabled(controller.state.isEnabled)
-        filterConfigEnabled = controller.state.isEnabled
-        publishOwnedFilterState()
-        if filterConfigEnabled {
-            if !isConnected && !connecting {
-                await connect()
-            }
-        } else if !dnsConfigEnabled {
-            client?.disconnect()
-            client = nil
-            isConnected = false
-        }
+        FilterOwnership.clearLegacyAgentOwned()
+        FilterLog.notice("removed legacy login-item filter configuration")
+        reloadRuntimeState()
     }
 
     private func reloadRuntimeState() {
-        if FilterOwnership.isAgentOwned {
-            filterConfigEnabled = controller.state.isEnabled
-            if controller.state.isEnabled != FilterRuntimeState.filterEnabled {
-                publishOwnedFilterState()
-            }
-        } else {
-            filterConfigEnabled = FilterRuntimeState.filterEnabled
-        }
+        filterConfigEnabled = FilterRuntimeState.filterEnabled
         dnsConfigEnabled = FilterRuntimeState.dnsEnabled
         if let build = FilterRuntimeState.extensionBuild {
             runningExtensionBuild = build
@@ -214,10 +129,12 @@ final class MenuBarAgentModel {
     }
 
     private func loadStore() {
+        FilterRuleStore.migrateFilterActiveIfNeeded()
         guard let payload = FilterRuleStore.load() else { return }
         rules = payload.snapshot.rules
         remembered = payload.snapshot.remembered
         blockAllNewConnections = payload.snapshot.blockAllNewConnections
+        filterActive = payload.snapshot.filterActive
     }
 
     private func reloadFromStore() {
@@ -231,12 +148,22 @@ final class MenuBarAgentModel {
         if payload.snapshot.blockAllNewConnections != blockAllNewConnections {
             blockAllNewConnections = payload.snapshot.blockAllNewConnections
         }
+        if payload.snapshot.filterActive != filterActive {
+            filterActive = payload.snapshot.filterActive
+            if !filterActive {
+                pending.removeAll()
+            }
+            if isConnected {
+                schedulePushRules()
+            }
+        }
     }
 
     private var storeSnapshot: FilterRuleSnapshot {
         FilterRuleSnapshot(rules: rules,
                            remembered: remembered,
-                           blockAllNewConnections: blockAllNewConnections)
+                           blockAllNewConnections: blockAllNewConnections,
+                           filterActive: filterActive)
     }
 
     // MARK: - Connection
@@ -285,6 +212,9 @@ final class MenuBarAgentModel {
         if !FilterRuleStore.isInitialized {
             rules = snapshot.rules
             remembered = snapshot.remembered
+            if let active = snapshot.status.filterActive {
+                filterActive = active
+            }
             // `FilterSnapshot` carries rules/decisions but not the block-all
             // flag; that lives in the shared store and is pushed via setRules.
             FilterRuleStore.save(storeSnapshot, postNotification: false)
@@ -415,14 +345,21 @@ final class MenuBarAgentModel {
         AppLauncher.open(route)
     }
 
+    /// Logical filter switch: persists in the shared store and pushes it to
+    /// the extension. Never launches or messages the main app.
     func setFilterEnabled(_ enabled: Bool) {
         lastError = nil
-        if FilterOwnership.isAgentOwned {
+        guard filterActive != enabled else { return }
+        filterActive = enabled
+        if !enabled {
+            pending.removeAll()
+        }
+        FilterRuleStore.save(storeSnapshot)
+        schedulePushRules()
+        if enabled && !isConnected && !connecting {
             Task { [weak self] in
-                await self?.applyOwnedFilter(enabled)
+                await self?.connect()
             }
-        } else {
-            AppLauncher.setFilterEnabled(enabled)
         }
     }
 }

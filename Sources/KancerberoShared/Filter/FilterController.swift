@@ -15,8 +15,8 @@ private let filterLog = Logger(subsystem: "uno.kayros.kancerbero.filter", catego
 @MainActor
 @Observable
 final class FilterController: NSObject {
-    /// The login item owns its own NE configuration, but it does not embed the
-    /// extension and never installs or activates it.
+    /// The app owns the filter configuration. The login item only uses its own
+    /// host to delete the legacy configuration left by the agent-owned layout.
     enum Host: Equatable {
         case app
         case loginItem
@@ -58,18 +58,6 @@ final class FilterController: NSObject {
 
     var isEnabled: Bool { state.isEnabled }
 
-    /// Mirrors the filter state published by the login item once it owns the
-    /// NE configuration. The app no longer reads its own NEFilterManager.
-    func applyExternal(enabled: Bool) {
-        guard host == .app else { return }
-        let newState: State = enabled ? .enabled : .disabled
-        guard state != newState else { return }
-        state = newState
-        if enabled {
-            lastError = nil
-            lastErrorDetail = nil
-        }
-    }
     private let delegate = FilterExtensionDelegate()
     private var requests: [OSSystemExtensionRequest] = []
     private var activationPending = false
@@ -296,17 +284,7 @@ final class FilterController: NSObject {
             if manager.providerConfiguration == nil {
                 let configuration = NEFilterProviderConfiguration()
                 configuration.filterSockets = true
-                if host == .loginItem {
-                    // The agent does not embed the extension; point the
-                    // configuration at the installed system extension.
-                    configuration.filterDataProviderBundleIdentifier =
-                        FilterXPCNames.extensionBundleIdentifier
-                }
                 manager.providerConfiguration = configuration
-            } else if host == .loginItem,
-                      manager.providerConfiguration?.filterDataProviderBundleIdentifier == nil {
-                manager.providerConfiguration?.filterDataProviderBundleIdentifier =
-                    FilterXPCNames.extensionBundleIdentifier
             }
             manager.localizedDescription = String(localized: "Kancerbero Network Filter", comment: "Network filter description")
             manager.grade = .firewall

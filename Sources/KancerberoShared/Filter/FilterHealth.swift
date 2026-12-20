@@ -17,9 +17,12 @@ enum FilterHealth: Equatable {
     case unsupported
     case failed(String)
 
-    /// Resolves the controller state plus XPC reachability exactly once.
+    /// Resolves the controller state, the logical on/off switch and XPC
+    /// reachability exactly once. The NE configuration may stay enabled while
+    /// the user-facing switch is off (passthrough enforced by the extension).
     static func resolve(state: FilterController.State,
-                        connected: Bool) -> FilterHealth {
+                        connected: Bool,
+                        active: Bool = true) -> FilterHealth {
         switch state {
         case .unsupported: return .unsupported
         case .notInstalled: return .notInstalled
@@ -27,7 +30,9 @@ enum FilterHealth: Equatable {
         case .activating: return .activating
         case .disabled: return .disabled
         case .failed(let message): return .failed(message)
-        case .enabled: return connected ? .running : .configuredNotRunning
+        case .enabled:
+            guard active else { return .disabled }
+            return connected ? .running : .configuredNotRunning
         }
     }
 

@@ -12,10 +12,17 @@ struct FilterPowerButton: View {
     var body: some View {
         switch filter.controller.state {
         case .enabled:
-            Button("Disable filter") {
-                Task { await filter.disableFilter() }
+            if filter.filterActive {
+                Button("Disable filter") {
+                    Task { await filter.disableFilter() }
+                }
+                .buttonStyle(.bordered)
+            } else {
+                Button("Enable filter") {
+                    Task { await filter.enableFilter() }
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.bordered)
         case .disabled, .failed:
             Button("Enable filter") {
                 Task { await filter.enableFilter() }
@@ -98,14 +105,23 @@ struct FilterRulesView: View {
         }
     }
 
+    private var statusTitle: String {
+        if filter.controller.state == .enabled {
+            return filter.filterActive
+                ? String(localized: "Enabled", comment: "Filter status")
+                : String(localized: "Disabled", comment: "Filter status")
+        }
+        return filter.controller.state.title
+    }
+
     private var statusCard: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
                 Circle()
-                    .fill(filter.controller.state.isEnabled ? Color.green : Color.secondary)
+                    .fill(filter.isFilterOn ? Color.green : Color.secondary)
                     .frame(width: 8, height: 8)
 
-                Text(filter.controller.state.title)
+                Text(statusTitle)
                     .font(.system(size: 12, weight: .semibold))
 
                 Text(filter.isConnected ? "Extension connected"

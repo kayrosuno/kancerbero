@@ -14,6 +14,10 @@ final class FilterModel {
     private(set) var remembered: [RememberedDecision] = []
     private(set) var flows: [FlowRecord] = []
     private(set) var pending: [FilterRequest] = []
+    /// Logical on/off switch enforced by the extension. The app-owned NE
+    /// configuration stays enabled so the login item can flip this without
+    /// launching the app.
+    private(set) var filterActive = false
     /// Recent DNS queries captured by the extension's DNS proxy. Session-only.
     private(set) var dnsQueries: [DNSQueryRecord] = []
     /// Global override pushed to the extension; it is not a `FilterRule`.
@@ -51,7 +55,6 @@ final class FilterModel {
     private var resyncAttempts = 0
     private var lastResyncAt = Date.distantPast
     private var storeObserver: FilterRuleStoreObserver?
-    private var runtimeObserver: DarwinNotificationObserver?
 
     private static let resyncMinimumInterval: TimeInterval = 2
     private static let maxResyncAttempts = 2
@@ -87,15 +90,6 @@ final class FilterModel {
     /// that was granted outside the in-flight request gets a new activation
     /// request (throttled) so macOS can complete it.
     func refreshActivationState(recheckPending: Bool = false) async {
-        if FilterOwnership.isAgentOwned {
-            controller.applyExternal(enabled: FilterRuntimeState.filterEnabled)
-            await dns.refresh()
-            syncDNSContext()
-            if controller.state.isEnabled, !isConnected, !connecting {
-                await connect()
-            }
-            return
-        }
         if recheckPending,
            controller.state == .requiresApproval,
            !controller.requiresReboot,
@@ -107,11 +101,28 @@ final class FilterModel {
         } else {
             await controller.refresh(preservingPendingApproval: true)
         }
+        prepareConfigurationIfNeeded()
         await dns.refresh()
         syncDNSContext()
         if controller.state.isEnabled, !isConnected, !connecting {
             await connect()
         }
+    }
+
+    /// The login item can only toggle filtering while the app-owned NE
+    /// configuration is enabled. Once the extension is installed (the store
+    /// exists), repair a missing configuration so the panel works with the app
+    /// closed. Fresh installs still go through the setup assistant.
+    private func prepareConfigurationIfNeeded() {
+        guard controller.state == .disabled,
+              controller.isSupported,
+              controller.canInstallExtension,
+              FilterRuleStore.isInitialized,
+              !controller.requiresReboot,
+              !controller.isActivating else { return }
+        KBLog.info("preparing app-owned filter configuration for background toggle",
+                   category: .filter)
+        controller.installAndEnable()
     }
 
     var watchedCount: Int { rules.count }
@@ -121,22 +132,15 @@ final class FilterModel {
         storeObserver = FilterRuleStore.observe { [weak self] in
             self?.reloadFromStore()
         }
-        runtimeObserver = FilterRuntimeState.observe { [weak self] in
-            self?.applyPublishedRuntimeState()
-        }
         dns.start()
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
             guard let self else { return }
-            if FilterOwnership.isAgentOwned {
-                self.controller.applyExternal(enabled: FilterRuntimeState.filterEnabled)
-            } else {
-                await self.controller.refresh()
-            }
+            await self.controller.refresh()
             await self.dns.refresh()
             self.syncDNSContext()
             if self.anyCaptureEnabled {
-                if self.controller.state.isEnabled, !FilterOwnership.isAgentOwned {
+                if self.controller.state.isEnabled {
                     // Repair installs where the filter configuration survived
                     // but the system extension was never activated.
                     self.controller.ensureInstalled()
@@ -146,11 +150,11 @@ final class FilterModel {
             var dnsTick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                self.applyPublishedRuntimeState()
                 dnsTick += 1
                 if dnsTick >= 5 {
                     dnsTick = 0
                     await self.dns.refresh()
+                    self.prepareConfigurationIfNeeded()
                     self.syncDNSContext()
                 }
                 if self.anyCaptureEnabled && !self.isConnected && !self.connecting {
@@ -160,28 +164,10 @@ final class FilterModel {
         }
     }
 
-    /// Applies the filter state published by the login item, which owns the
-    /// configuration. Driven by the Darwin notification for an immediate UI
-    /// update, with the periodic loop as a fallback.
-    private func applyPublishedRuntimeState() {
-        guard FilterOwnership.isAgentOwned else { return }
-        let published = FilterRuntimeState.filterEnabled
-        if controller.isEnabled != published {
-            controller.applyExternal(enabled: published)
-            syncDNSContext()
-        }
-        if published, !isConnected, !connecting {
-            Task { [weak self] in
-                await self?.connect()
-            }
-        }
-    }
-
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
         storeObserver = nil
-        runtimeObserver = nil
         dns.stop()
         client?.disconnect()
         client = nil
@@ -205,15 +191,12 @@ final class FilterModel {
         defer { isBusy = false }
         requestNotificationAuthorization()
 
-        if FilterOwnership.isAgentOwned {
-            FilterOwnership.setDesiredEnabled(true)
-            FilterPowerRequest.send(enabled: true)
-            return
-        }
-
+        setFilterActive(true)
         switch controller.state {
         case .enabled:
-            await connect()
+            if !isConnected && !connecting {
+                await connect()
+            }
         case .unsupported:
             return
         case .disabled, .failed, .notInstalled, .requiresApproval, .activating:
@@ -229,23 +212,19 @@ final class FilterModel {
         KBLog.info("disableFilter requested", category: .filter)
         isBusy = true
         defer { isBusy = false }
-        if FilterOwnership.isAgentOwned {
-            FilterOwnership.setDesiredEnabled(false)
-            FilterPowerRequest.send(enabled: false)
-            return
-        }
-        await controller.disable()
-        flows.removeAll()
+        // Keep the NE configuration attached so the login item can turn the
+        // filter back on without the app; only the logical switch changes.
+        setFilterActive(false)
+        locallyResolved.formUnion(pending.map(\.id))
         pending.removeAll()
-        // Keep the XPC connection while DNS capture is still on: both providers
-        // share it, and the DNS tab must keep receiving pushes.
-        if !dns.isManagerEnabled {
-            client?.disconnect()
-            client = nil
-            isConnected = false
-            runningExtensionBuild = nil
-        }
-        syncDNSContext()
+        flows.removeAll()
+    }
+
+    private func setFilterActive(_ enabled: Bool) {
+        guard filterActive != enabled else { return }
+        filterActive = enabled
+        persistSnapshot()
+        schedulePushRules()
     }
 
     func uninstallFilter() async {
@@ -259,6 +238,7 @@ final class FilterModel {
         }
         await dns.removeConfiguration()
         dnsQueries.removeAll()
+        setFilterActive(false)
         await controller.uninstall()
         client?.disconnect()
         client = nil
@@ -376,25 +356,9 @@ final class FilterModel {
             activating: controller.state == .activating || controller.isActivating,
             connected: isConnected,
             providerRunning: status?.dnsProxyRunning)
-        let filterEnabled = FilterOwnership.isAgentOwned
-            ? FilterRuntimeState.filterEnabled
-            : controller.state.isEnabled
-        FilterRuntimeState.publish(filterEnabled: filterEnabled,
+        FilterRuntimeState.publish(filterEnabled: controller.state.isEnabled,
                                    dnsEnabled: dns.isManagerEnabled,
                                    extensionBuild: runningExtensionBuild)
-    }
-
-    /// One-time handover: remove the app-owned NE configuration and let the
-    /// login item create and control its own configuration from now on.
-    func migrateFilterOwnershipIfNeeded() async {
-        guard !FilterOwnership.isAgentOwned else { return }
-        await controller.refresh()
-        let wasEnabled = controller.state.isEnabled
-        await controller.disable()
-        FilterOwnership.markAgentOwned(desiredEnabled: wasEnabled)
-        controller.applyExternal(enabled: wasEnabled)
-        FilterPowerRequest.send(enabled: wasEnabled)
-        syncDNSContext()
     }
 
     // MARK: - Rules
@@ -680,7 +644,8 @@ final class FilterModel {
         guard let client, client.isConnected else { return }
         let snapshot = FilterRuleSnapshot(rules: rules,
                                           remembered: remembered,
-                                          blockAllNewConnections: blockAllNewConnections)
+                                          blockAllNewConnections: blockAllNewConnections,
+                                          filterActive: filterActive)
         guard let reply = await client.request(FilterCodec.envelope(.setRules, value: snapshot)),
               let envelope = try? FilterCodec.decodeEnvelope(reply),
               let ack = try? FilterCodec.decodePayload(FilterAck.self, from: envelope),
@@ -698,6 +663,10 @@ final class FilterModel {
         if !FilterRuleStore.isInitialized || rules.isEmpty {
             rules = snapshot.rules
             remembered = snapshot.remembered
+            if !FilterRuleStore.isInitialized,
+               let active = snapshot.status.filterActive {
+                filterActive = active
+            }
             persistSnapshot(postNotification: false)
         }
         flows = snapshot.flows
@@ -820,10 +789,12 @@ final class FilterModel {
 
     private func loadPersistence() {
         FilterRuleStore.migrateFromLegacyIfNeeded()
+        FilterRuleStore.migrateFilterActiveIfNeeded()
         if let payload = FilterRuleStore.load() {
             rules = payload.snapshot.rules
             remembered = payload.snapshot.remembered
             blockAllNewConnections = payload.snapshot.blockAllNewConnections
+            filterActive = payload.snapshot.filterActive
         } else {
             // Debug/ad-hoc fallback when no shared suite is available yet.
             let defaults = UserDefaults.standard
@@ -850,12 +821,30 @@ final class FilterModel {
         if payload.snapshot.blockAllNewConnections != blockAllNewConnections {
             blockAllNewConnections = payload.snapshot.blockAllNewConnections
         }
+        var activeChanged = false
+        if payload.snapshot.filterActive != filterActive {
+            filterActive = payload.snapshot.filterActive
+            activeChanged = true
+        }
+        if activeChanged {
+            if !filterActive {
+                locallyResolved.formUnion(pending.map(\.id))
+                pending.removeAll()
+                flows.removeAll()
+            }
+            // The login item may have toggled while disconnected; make sure
+            // the extension has the latest snapshot.
+            if isConnected {
+                schedulePushRules()
+            }
+        }
     }
 
     private func persistSnapshot(postNotification: Bool = true) {
         FilterRuleStore.save(FilterRuleSnapshot(rules: rules,
                                                 remembered: remembered,
-                                                blockAllNewConnections: blockAllNewConnections),
+                                                blockAllNewConnections: blockAllNewConnections,
+                                                filterActive: filterActive),
                              postNotification: postNotification)
     }
 }

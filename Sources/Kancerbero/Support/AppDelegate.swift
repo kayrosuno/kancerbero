@@ -133,8 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleFilterRequest() {
-        guard !FilterOwnership.isAgentOwned,
-              let enabled = FilterPowerRequest.consume() else { return }
+        guard let enabled = FilterPowerRequest.consume() else { return }
         Task { @MainActor in
             await AppServices.shared.setFilterEnabled(enabled)
         }
