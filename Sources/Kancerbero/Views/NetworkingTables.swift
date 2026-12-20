@@ -118,6 +118,7 @@ struct ConnectionsView: View {
     let context: String
     @Environment(AppModel.self) private var model
     @Environment(UIState.self) private var ui
+    @Environment(FilterModel.self) private var filterModel
     @Environment(\.openWindow) private var openWindow
     @State private var killConfirmation: ProcessKillConfirmation?
 
@@ -160,6 +161,68 @@ struct ConnectionsView: View {
         return rows.first { $0.id == id }
     }
 
+    @TableColumnBuilder<KBNStatSource, KeyPathComparator<KBNStatSource>>
+    private var connectionColumns: some TableColumnContent<KBNStatSource,
+                                                           KeyPathComparator<KBNStatSource>> {
+        Group {
+            TableColumn("Process", value: \KBNStatSource.processName) { source in
+                Text(source.processName.isEmpty ? "Unknown" : source.processName)
+                .lineLimit(1)
+                .help(source.processName)
+            }
+            .width(min: 110, ideal: 140)
+            TableColumn("PID", value: \KBNStatSource.pid) { source in
+                Text("\(source.pid)").monospacedDigit()
+            }
+            .width(min: 45, ideal: 55)
+            TableColumn("Guard") { source in
+                guardCell(for: process(for: source))
+            }
+            .width(min: 48, ideal: 56)
+        }
+        Group {
+            TableColumn("Local", value: \KBNStatSource.local, comparator: EndpointComparator()) { source in
+                EndpointCell(endpoint: source.local,
+                             hostName: resolvedHostName(for: source.local))
+            }
+            .width(min: 120, ideal: 170)
+            TableColumn("Remote", value: \KBNStatSource.remote, comparator: EndpointComparator()) { source in
+                EndpointCell(endpoint: source.remote,
+                             hostName: resolvedHostName(for: source.remote))
+            }
+            .width(min: 120, ideal: 170)
+            TableColumn("Proto", value: \KBNStatSource.protocolSortRank) { source in
+                Text(source.connectionProtocol.displayName).monospaced()
+            }
+            .width(min: 45, ideal: 50)
+            TableColumn("State", value: \KBNStatSource.stateDisplay) { source in
+                Text(source.stateDisplay)
+            }
+            .width(min: 75, ideal: 80)
+            TableColumn("RX", value: \KBNStatSource.counters.rxBytes) { source in
+                Text(KBFormat.bytes(source.counters.rxBytes)).monospacedDigit()
+            }
+            .width(min: 75, ideal: 80)
+        }
+        Group {
+            TableColumn("TX", value: \KBNStatSource.counters.txBytes) { source in
+                Text(KBFormat.bytes(source.counters.txBytes)).monospacedDigit()
+            }
+            .width(min: 75, ideal: 80)
+            TableColumn("Rate", value: \KBNStatSource.rates.totalBytesPerSecond) { source in
+                Text(KBFormat.bitRate(source.rates.totalBytesPerSecond))
+                    .monospacedDigit()
+                    .help("RX \(KBFormat.bitRate(source.rates.rxBytesPerSecond)) · "
+                          + "TX \(KBFormat.bitRate(source.rates.txBytesPerSecond))")
+            }
+            .width(min: 80, ideal: 96)
+            TableColumn("Iface", value: \KBNStatSource.interfaceName) { source in
+                Text(source.interfaceName.isEmpty ? "—" : source.interfaceName).monospaced()
+            }
+            .width(min: 45, ideal: 55)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
@@ -193,61 +256,34 @@ struct ConnectionsView: View {
             }
 
             Table(displayRows, selection: selection, sortOrder: sortOrder) {
-                TableColumn("Process", value: \.processName) { source in
-                    Text(source.processName.isEmpty ? "Unknown" : source.processName)
-                    .lineLimit(1)
-                    .help(source.processName)
-                }
-                .width(min: 110, ideal: 140)
-                TableColumn("PID", value: \.pid) { source in
-                    Text("\(source.pid)").monospacedDigit()
-                }
-                .width(min: 45, ideal: 55)
-                TableColumn("Local", value: \.local, comparator: EndpointComparator()) { source in
-                    let label = source.local.label(hostName: resolvedHostName(for: source.local))
-                    Text(label.text).monospaced().help(label.help)
-                }
-                .width(min: 120, ideal: 170)
-                TableColumn("Remote", value: \.remote, comparator: EndpointComparator()) { source in
-                    let label = source.remote.label(hostName: resolvedHostName(for: source.remote))
-                    Text(label.text).monospaced().help(label.help)
-                }
-                .width(min: 120, ideal: 170)
-                TableColumn("Proto", value: \.protocolSortRank) { source in
-                    Text(source.connectionProtocol.displayName).monospaced()
-                }
-                .width(min: 45, ideal: 50)
-                TableColumn("State", value: \.stateDisplay) { source in
-                    Text(source.stateDisplay)
-                }
-                .width(min: 75, ideal: 80)
-                TableColumn("RX", value: \.counters.rxBytes) { source in
-                    Text(KBFormat.bytes(source.counters.rxBytes)).monospacedDigit()
-                }
-                .width(min: 75, ideal: 80)
-                TableColumn("TX", value: \.counters.txBytes) { source in
-                    Text(KBFormat.bytes(source.counters.txBytes)).monospacedDigit()
-                }
-                .width(min: 75, ideal: 80)
-                TableColumn("Rate", value: \.rates.totalBytesPerSecond) { source in
-                    Text(KBFormat.bitRate(source.rates.totalBytesPerSecond))
-                        .monospacedDigit()
-                        .help("RX \(KBFormat.bitRate(source.rates.rxBytesPerSecond)) · "
-                              + "TX \(KBFormat.bitRate(source.rates.txBytesPerSecond))")
-                }
-                .width(min: 80, ideal: 96)
-                TableColumn("Iface", value: \.interfaceName) { source in
-                    Text(source.interfaceName.isEmpty ? "—" : source.interfaceName).monospaced()
-                }
-                .width(min: 45, ideal: 55)
+                connectionColumns
             }
             .contextMenu(forSelectionType: String.self) { keys in
                 if let id = keys.first, let source = rows.first(where: { $0.id == id }) {
+                    let process = process(for: source)
                     Button("Inspect \(source.processName)") {
-                        inspect(process(for: source))
+                        inspect(process)
                     }
                     Divider()
-                    processKillMenuButton(process: process(for: source),
+                    if filterModel.isWatched(process) {
+                        Button("Stop watching network access") {
+                            filterModel.unwatch(process)
+                        }
+                        Menu("Policy") {
+                            ForEach(FilterPolicy.allCases) { policy in
+                                Button(policy.title) {
+                                    filterModel.setPolicy(policy, for: process)
+                                }
+                                .disabled(filterModel.policy(for: process) == policy)
+                            }
+                        }
+                    } else {
+                        Button("Watch network access") {
+                            filterModel.watch(process)
+                        }
+                    }
+                    Divider()
+                    processKillMenuButton(process: process,
                                           model: model,
                                           confirmation: $killConfirmation)
                 }
@@ -294,6 +330,19 @@ struct ConnectionsView: View {
 
     private func inspect(_ process: KBProcessInfo) {
         openWindow(id: ProcessInspectorWindow.id, value: process.id)
+    }
+
+    @ViewBuilder
+    private func guardCell(for process: KBProcessInfo) -> some View {
+        let watched = filterModel.isWatched(process)
+        let policy = filterModel.policy(for: process)
+        GuardCell(process: process, watched: watched, policy: policy) {
+            if watched {
+                filterModel.unwatch(process)
+            } else {
+                filterModel.watch(process)
+            }
+        }
     }
 }
 
@@ -442,7 +491,7 @@ struct ProcessesView: View {
             }
             .width(min: 50, ideal: 60)
             TableColumn("Guard") { row in
-                guardCell(for: row)
+                guardCell(for: row.process)
             }
             .width(min: 48, ideal: 56)
         }
@@ -562,41 +611,6 @@ struct ProcessesView: View {
         }
     }
 
-    @ViewBuilder
-    private func guardCell(for row: ProcessInventoryRow) -> some View {
-        let watched = filterModel.isWatched(row.process)
-        let policy = filterModel.policy(for: row.process)
-
-        HStack(spacing: 4) {
-            Button {
-                if watched {
-                    filterModel.unwatch(row.process)
-                } else {
-                    filterModel.watch(row.process)
-                }
-            } label: {
-                Image(systemName: watched ? "shield.lefthalf.filled" : "shield")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(watched ? Color.orange : Color.secondary)
-            }
-            .buttonStyle(.plain)
-            .disabled(row.process.path.isEmpty)
-            .help(watched
-                  ? "Watching network access (\(policy?.title ?? "Ask"))"
-                  : "Watch network access and ask before each connection")
-            .accessibilityLabel(watched ? "Stop watching network access"
-                                        : "Watch network access")
-            .accessibilityValue(policy?.title ?? "Ask")
-
-            if watched {
-                PolicyBadge(policy: policy ?? .ask)
-                    .help(policy?.detail ?? FilterPolicy.ask.detail)
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var selectedRow: ProcessInventoryRow? {
         guard let selection = ui.networking.selectedProcess else { return nil }
         return rows.first { $0.id == selection }
@@ -613,6 +627,60 @@ struct ProcessesView: View {
             : row.process.name
     }
 
+    @ViewBuilder
+    private func guardCell(for process: KBProcessInfo) -> some View {
+        let watched = filterModel.isWatched(process)
+        let policy = filterModel.policy(for: process)
+        GuardCell(process: process, watched: watched, policy: policy) {
+            if watched {
+                filterModel.unwatch(process)
+            } else {
+                filterModel.watch(process)
+            }
+        }
+    }
+}
+
+private struct EndpointCell: View {
+    let endpoint: KBEndpoint
+    let hostName: String?
+
+    var body: some View {
+        let label = endpoint.label(hostName: hostName)
+        Text(label.text).monospaced().help(label.help)
+    }
+}
+
+private struct GuardCell: View {
+    let process: KBProcessInfo
+    let watched: Bool
+    let policy: FilterPolicy?
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: toggle) {
+                Image(systemName: watched ? "shield.lefthalf.filled" : "shield")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(watched ? Color.orange : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .disabled(process.path.isEmpty)
+            .help(watched
+                  ? "Watching network access (\(policy?.title ?? "Ask"))"
+                  : "Watch network access and ask before each connection")
+            .accessibilityLabel(watched ? "Stop watching network access"
+                                        : "Watch network access")
+            .accessibilityValue(policy?.title ?? "Ask")
+
+            if watched {
+                PolicyBadge(policy: policy ?? .ask)
+                    .help(policy?.detail ?? FilterPolicy.ask.detail)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
 private extension ProcessInventoryRow {

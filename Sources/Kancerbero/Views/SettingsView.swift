@@ -235,7 +235,6 @@ struct SettingsView: View {
     private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                hero
                 content
             }
             .padding(.horizontal, 22)
@@ -243,28 +242,6 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var hero: some View {
-        HStack(spacing: 12) {
-            Image(systemName: category.systemImage)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.primary)
-                .frame(width: 46, height: 46)
-                .background {
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .fill(Color.primary.opacity(0.08))
-                }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(category.title)
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
-                Text(category.subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 2)
     }
 
     @ViewBuilder
@@ -580,7 +557,7 @@ struct SettingsView: View {
                          systemImage: "info.circle.fill",
                          tint: Color(red: 0.16, green: 0.62, blue: 0.94)) {
                 SettingsRow(title: "Kancerbero \(model.appVersion)",
-                            detail: "Build \(model.appBuild) · \(updater.statusText)") {
+                            detail: "Build \(model.appBuild)") {
                     Button("Check now") {
                         updater.checkForUpdates()
                     }
@@ -589,6 +566,10 @@ struct SettingsView: View {
                     .tint(Color(red: 0.16, green: 0.62, blue: 0.94))
                     .disabled(!updater.isEnabled || !updater.canCheckForUpdates)
                 }
+
+                UpdateStatusLine(state: updater.checkState, text: updater.statusText)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 11)
 
                 SettingsDivider()
 
@@ -742,6 +723,45 @@ private struct SettingsCard<Content: View>: View {
                     lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+    }
+}
+
+private struct UpdateStatusLine: View {
+    let state: UpdateCheckState
+    let text: String
+
+    var body: some View {
+        let appearance = style
+        HStack(spacing: 6) {
+            if let symbol = appearance.symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(appearance.color)
+            }
+            Text(verbatim: text)
+                .font(.system(size: 10.5, weight: appearance.emphasized ? .semibold : .regular))
+                .foregroundStyle(appearance.emphasized ? appearance.color : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var style: (symbol: String?, color: Color, emphasized: Bool) {
+        switch state {
+        case .upToDate:
+            return ("checkmark.circle.fill",
+                    Color(red: 0.20, green: 0.72, blue: 0.52),
+                    true)
+        case .updateAvailable:
+            return ("exclamationmark.triangle.fill",
+                    Color(red: 0.94, green: 0.56, blue: 0.18),
+                    true)
+        case .checking:
+            return ("arrow.triangle.2.circlepath", .secondary, false)
+        case .idle, .failed:
+            return (nil, .secondary, false)
+        }
     }
 }
 

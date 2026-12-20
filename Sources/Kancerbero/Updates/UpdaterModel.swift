@@ -1,3 +1,11 @@
+enum UpdateCheckState: Equatable {
+    case idle
+    case checking
+    case upToDate
+    case updateAvailable(String)
+    case failed
+}
+
 #if APP_STORE
 
 import Foundation
@@ -12,6 +20,7 @@ final class UpdaterModel {
     private(set) var statusText = String(localized: "Updates are delivered by the Mac App Store.", comment: "Updater status")
     private(set) var lastError: String?
     private(set) var updateAvailable: String?
+    private(set) var checkState: UpdateCheckState = .idle
     private(set) var automaticallyChecksForUpdates = false
     private(set) var automaticallyDownloadsUpdates = false
     private(set) var updateCheckInterval: TimeInterval = 86_400
@@ -47,6 +56,7 @@ final class UpdaterModel {
     private(set) var statusText = "Idle"
     private(set) var lastError: String?
     private(set) var updateAvailable: String?
+    private(set) var checkState: UpdateCheckState = .idle
     private(set) var automaticallyChecksForUpdates = true
     private(set) var automaticallyDownloadsUpdates = false
     private(set) var updateCheckInterval: TimeInterval = 86400
@@ -90,6 +100,7 @@ final class UpdaterModel {
     func checkForUpdates() {
         guard isEnabled, canCheckForUpdates else { return }
         statusText = String(localized: "Checking for updates…", comment: "Updater status")
+        checkState = .checking
         lastError = nil
         controller.updater.checkForUpdates()
     }
@@ -114,18 +125,21 @@ final class UpdaterModel {
     func noteUpdateFound(_ version: String) {
         updateAvailable = version
         statusText = String(localized: "Update available: \(version)", comment: "Updater status")
+        checkState = .updateAvailable(version)
         lastError = nil
     }
 
     func noteUpToDate() {
         updateAvailable = nil
         statusText = String(localized: "You're up to date.", comment: "Updater status")
+        checkState = .upToDate
         lastError = nil
     }
 
     func noteFailure(_ error: Error?) {
         lastError = error?.localizedDescription
         statusText = String(localized: "Unable to check for updates.", comment: "Updater status")
+        checkState = .failed
     }
 
     private static var isDebugBuild: Bool {

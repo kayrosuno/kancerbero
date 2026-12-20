@@ -13,6 +13,7 @@ struct FilterApprovalSheet: View {
     @State private var remember: FilterRemember = .none
     @State private var pulse = false
     @State private var appearedAt = Date()
+    @State private var resolvedHostName: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -38,10 +39,14 @@ struct FilterApprovalSheet: View {
             disabling = false
             appearedAt = Date()
             remember = .none
+            resolvedHostName = nil
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
                 pulse = true
             }
+        }
+        .task(id: request.id) {
+            await resolveHostNameIfNeeded()
         }
     }
 
@@ -186,6 +191,15 @@ struct FilterApprovalSheet: View {
                             .font(.system(size: 13, design: .monospaced))
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                if let resolvedHostName {
+                    Text(resolvedHostName)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
                 }
             } else {
                 Text("Unknown destination")
@@ -382,6 +396,28 @@ struct FilterApprovalSheet: View {
                 }
             }
         }
+    }
+
+    // MARK: - Host name
+
+    /// Reverse-resolves the destination without blocking the sheet. Results
+    /// only fill the secondary line when they add information beyond what
+    /// NetworkExtension already reported.
+    private func resolveHostNameIfNeeded() async {
+        resolvedHostName = nil
+        guard let remote = request.remote else { return }
+        if let hostname = remote.hostname, !hostname.isEmpty, hostname != remote.address {
+            return
+        }
+        guard HostNameResolver.isResolvableAddress(remote.address) else { return }
+        let name = await HostNameResolver.hostNameAsync(for: remote.address)
+        guard !Task.isCancelled,
+              let name,
+              !name.isEmpty,
+              name != remote.address,
+              name.caseInsensitiveCompare(remote.hostname ?? "") != .orderedSame
+        else { return }
+        resolvedHostName = name
     }
 
     // MARK: - Actions
