@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import KancerberoCore
+import KancerberoFilterContract
 
 enum ProcessInspectorWindow {
     static let id = "process-inspector"
@@ -9,6 +10,7 @@ enum ProcessInspectorWindow {
 enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     case statistics
     case openFiles
+    case connections
 
     var id: String { rawValue }
 
@@ -16,6 +18,7 @@ enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabI
         switch self {
         case .statistics: return String(localized: "Statistics", comment: "Process inspector tab")
         case .openFiles: return String(localized: "Open Files and Ports", comment: "Process inspector tab")
+        case .connections: return String(localized: "Connections", comment: "Process inspector tab")
         }
     }
 
@@ -23,6 +26,7 @@ enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabI
         switch self {
         case .statistics: return "list.bullet.rectangle"
         case .openFiles: return "doc.on.doc"
+        case .connections: return "clock.arrow.circlepath"
         }
     }
 
@@ -30,6 +34,7 @@ enum ProcessInspectorTab: String, CaseIterable, Identifiable, Hashable, PillTabI
         switch self {
         case .statistics: return AppSection.cpu.tint
         case .openFiles: return AppSection.networking.tint
+        case .connections: return AppSection.networking.tint
         }
     }
 }
@@ -41,6 +46,7 @@ struct ProcessInspectorWindowView: View {
     let key: KBProcessKey?
 
     @Environment(AppModel.self) private var model
+    @Environment(FilterModel.self) private var filter
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(KBPreferences.diskUnitSystemKey)
@@ -168,6 +174,8 @@ struct ProcessInspectorWindowView: View {
                     statisticsTab(process, usage: usage)
                 case .openFiles:
                     openFilesTab
+                case .connections:
+                    connectionsTab(process)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -751,6 +759,29 @@ struct ProcessInspectorWindowView: View {
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    // MARK: - Connection history
+
+    private func connectionsTab(_ process: KBProcessInfo) -> some View {
+        let entries = ProcessConnectionHistory.entries(
+            filterHistory: filter.history,
+            filterFlows: filter.flows,
+            networkSources: model.sources,
+            networkHistory: model.connectionHistory,
+            pid: process.pid,
+            processPath: process.path,
+            networkStartDate: { model.connectionStartDate(for: $0) })
+        return Group {
+            if entries.isEmpty {
+                ContentUnavailableView(
+                    "No Connection History",
+                    systemImage: "clock.arrow.circlepath",
+                    description: Text("Connections and their history are recorded for the current session from the network filter and NetworkStatistics."))
+            } else {
+                ConnectionHistoryTable(entries: entries, units: unitSystem)
             }
         }
     }

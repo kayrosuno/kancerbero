@@ -223,10 +223,19 @@ struct KancerberoApp: App {
                     for: KBProcessKey.self) { $key in
             ProcessInspectorWindowView(key: key)
                 .environment(model)
+                .environment(filter)
         }
         .defaultSize(width: 1040, height: 660)
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
+
+        Window("Connection history", id: ConnectionHistoryWindow.id) {
+            ConnectionHistoryView()
+                .environment(model)
+                .environment(filter)
+        }
+        .defaultSize(width: 1_460, height: 740)
+        .windowResizability(.contentMinSize)
 
 #if APP_STORE
         Window("App Store version", id: AppStoreLimitationsWindow.id) {

@@ -7,6 +7,7 @@ struct NetworkingView: View {
     @Environment(AppModel.self) private var model
     @Environment(UIState.self) private var ui
     @Environment(FilterModel.self) private var filterModel
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(KBPreferences.tabAnimationsKey)
     private var tabAnimations = KBPreferences.tabAnimationsDefault
     @AppStorage(KBPreferences.activeWindowKey)
@@ -92,11 +93,23 @@ struct NetworkingView: View {
                                                isLive: model.isLive)
 
         VStack(spacing: 14) {
-            CollapsibleSectionHeader(
-                section: .networking,
-                title: "Networking",
-                subtitle: "Live traffic, sockets and process inventory"
-            )
+            HStack(spacing: 10) {
+                CollapsibleSectionHeader(
+                    section: .networking,
+                    title: "Networking",
+                    subtitle: "Live traffic, sockets and process inventory"
+                )
+                Button {
+                    openWindow(id: ConnectionHistoryWindow.id)
+                } label: {
+                    Label("Connection history", systemImage: "clock.arrow.circlepath")
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .help("Open the session's historical connections by process")
+            }
 
             if !ui.cardsCollapsed(for: .networking) {
                 HStack(alignment: .top, spacing: KBTheme.summaryGridSpacing) {

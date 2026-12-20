@@ -13,6 +13,8 @@ final class AppModel {
     var interfaceRates: [UInt32: KBRates] = [:]
     var processes: [KBProcessInfo] = []
     var sources: [KBNStatSource] = []
+    /// Session-only history of connections that disappeared between samples.
+    private(set) var connectionHistory: [ProcessConnectionHistoryEntry] = []
     var mode: KBMode = .localDegraded
     var privcheck: Int32 = -1
     var lastError: String?
@@ -234,6 +236,16 @@ final class AppModel {
     private var previousInterfaceCounters: [UInt32: KBCounters] = [:]
     private var previousTimestamp: UInt64 = 0
     private var lastSampleSource: SampleSource?
+    private struct TrackedConnection {
+        var source: KBNStatSource
+        var firstSeenAt: Date
+        var processPath: String
+    }
+    @ObservationIgnored private var trackedConnections: [String: TrackedConnection] = [:]
+    /// Session-only exit dates keyed by "pid|path"; used by the connection
+    /// history window to show when an exited process last ran.
+    private(set) var processExitDates: [String: Date] = [:]
+    @ObservationIgnored private var trackedProcessPaths: [KBProcessKey: String] = [:]
     /// Last monotonic time each source moved bytes (RX or TX). Kept here, not
     /// on KBNStatSource, so local and daemon snapshots share the same policy
     /// without touching the wire format or the schema.
@@ -1501,6 +1513,8 @@ final class AppModel {
             previousProcessGPU = [:]
             lastActivityNanoseconds = [:]
             activeSourceIDs = []
+            trackedConnections = [:]
+            trackedProcessPaths = [:]
             lastSampleSource = source
         }
 
@@ -1734,8 +1748,10 @@ final class AppModel {
             daemonLocalProcessCount = patchedProcesses.count
         }
         processes = patchedProcesses
+        recordProcessExits(at: snapshot.generatedAt)
         updateDaemonProcessState()
         self.sources = sources
+        recordClosedConnections(from: sources, at: snapshot.generatedAt)
         socketInventory = snapshot.socketInventory
         // Pressure, GPU and battery are host-wide and readable without
         // privileges: fill them in when the daemon predates these fields.
@@ -1958,6 +1974,95 @@ final class AppModel {
 
     func userName(for uid: UInt32) -> String {
         userNames[uid] ?? String(uid)
+    }
+
+    // MARK: - Connection history
+
+    /// Tracks processes that disappear from the sampled inventory so the
+    /// connection history window can show an exit day and time.
+    private func recordProcessExits(at timestamp: Date) {
+        let currentKeys = Set(processes.map(\.id))
+        if !trackedProcessPaths.isEmpty {
+            var updated = processExitDates
+            for (key, path) in trackedProcessPaths where !currentKeys.contains(key) {
+                updated["\(key.pid)|\(path)"] = timestamp
+            }
+            if updated.count > 2_000 {
+                let newest = updated.sorted { $0.value > $1.value }.prefix(2_000)
+                updated = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+            }
+            if updated != processExitDates {
+                processExitDates = updated
+            }
+        }
+        var next: [KBProcessKey: String] = [:]
+        next.reserveCapacity(processes.count)
+        for process in processes {
+            next[process.id] = process.path
+        }
+        trackedProcessPaths = next
+    }
+
+    func processExitDate(pid: Int32, path: String) -> Date? {
+        if let exact = processExitDates["\(pid)|\(path)"] { return exact }
+        guard path.isEmpty else { return nil }
+        let prefix = "\(pid)|"
+        return processExitDates.compactMap { key, date in
+            key.hasPrefix(prefix) ? date : nil
+        }.max()
+    }
+
+    /// Records connections that were present in the previous sample and are
+    /// gone now, with their last cumulative counters as the sent/received
+    /// totals. The baseline is cleared whenever the SampleSource changes so a
+    /// local ↔ daemon switch does not look like every flow closed at once.
+    private func recordClosedConnections(from current: [KBNStatSource], at timestamp: Date) {
+        var pathsByPID: [Int32: String] = [:]
+        for process in processes where !process.path.isEmpty {
+            pathsByPID[process.pid] = process.path
+        }
+
+        var currentByID: [String: KBNStatSource] = [:]
+        for source in current where source.pid > 0 {
+            currentByID[source.id] = source
+        }
+
+        var closed: [ProcessConnectionHistoryEntry] = []
+        for (id, tracked) in trackedConnections where currentByID[id] == nil {
+            let startedAt = ProcessConnectionHistory.estimatedStartDate(
+                for: tracked.source,
+                firstSeenAt: tracked.firstSeenAt,
+                endedAt: timestamp)
+            closed.append(ProcessConnectionHistoryEntry(
+                source: tracked.source,
+                startedAt: startedAt,
+                endedAt: timestamp,
+                processPath: pathsByPID[tracked.source.pid] ?? tracked.processPath))
+        }
+        if !closed.isEmpty {
+            connectionHistory = ProcessConnectionHistory.trimmed(connectionHistory + closed)
+        }
+
+        var next: [String: TrackedConnection] = [:]
+        next.reserveCapacity(currentByID.count)
+        for (id, source) in currentByID {
+            let previous = trackedConnections[id]
+            next[id] = TrackedConnection(
+                source: source,
+                firstSeenAt: previous?.firstSeenAt ?? timestamp,
+                processPath: pathsByPID[source.pid] ?? previous?.processPath ?? "")
+        }
+        trackedConnections = next
+    }
+
+    /// Estimated wall-clock start for a currently open NetworkStatistics
+    /// source, using the same heuristic as closed connections.
+    func connectionStartDate(for source: KBNStatSource) -> Date {
+        let now = Date()
+        return ProcessConnectionHistory.estimatedStartDate(
+            for: source,
+            firstSeenAt: trackedConnections[source.id]?.firstSeenAt ?? now,
+            endedAt: now)
     }
 
     // MARK: - Reverse DNS
