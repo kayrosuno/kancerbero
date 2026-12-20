@@ -5,6 +5,7 @@ import AppKit
 /// itself is rendered by `DockIconController`, which polls that key.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var filterRequestObserver: DarwinNotificationObserver?
+    private var windowRequestObserver: DarwinNotificationObserver?
     /// True while System Status is being presented so activation does not
     /// reopen the main dashboard window.
     private var systemStatusOpening = false
@@ -48,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] in
             self?.handleFilterRequest()
         }
+        windowRequestObserver = DarwinNotificationObserver(
+            name: AppWindowRequest.requestNotification
+        ) { [weak self] in
+            self?.handleWindowRequest()
+        }
 
         if settingsOnlyLaunch || systemStatusOnlyLaunch {
             NSApp.setActivationPolicy(.accessory)
@@ -62,6 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.terminate(nil)
             }
         }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // Background-only launches exist to show their single independent
+        // window; closing it should end the process so the next request is a
+        // clean cold launch with the same launch arguments.
+        settingsOnlyLaunch || systemStatusOnlyLaunch
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -171,6 +184,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let enabled = FilterPowerRequest.consume() else { return }
         Task { @MainActor in
             await AppServices.shared.setFilterEnabled(enabled)
+        }
+    }
+
+    @MainActor
+    private func handleWindowRequest() {
+        guard let route = AppWindowRequest.consume() else { return }
+        switch route {
+        case .systemStatus:
+            openSystemStatusWindow()
+        case .settings:
+            openSettingsWindow()
+        default:
+            break
         }
     }
 

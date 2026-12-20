@@ -23,8 +23,9 @@ enum AppLauncher {
     /// settings-only mode so the dashboard stays suppressed.
     static func openSettings() {
         let bundleID = "uno.kayros.kancerbero"
-        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-            if NSWorkspace.shared.open(AppRoute.settings.url) { return }
+        if isRunning(bundleID) {
+            AppWindowRequest.send(.settings)
+            return
         }
         guard let url = NSWorkspace.shared.urlForApplication(
             withBundleIdentifier: bundleID) else { return }
@@ -53,8 +54,9 @@ enum AppLauncher {
     /// Opens the app's System status window without presenting the main window.
     static func openSystemStatus() {
         let bundleID = "uno.kayros.kancerbero"
-        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-            if NSWorkspace.shared.open(AppRoute.systemStatus.url) { return }
+        if isRunning(bundleID) {
+            AppWindowRequest.send(.systemStatus)
+            return
         }
         guard let url = NSWorkspace.shared.urlForApplication(
             withBundleIdentifier: bundleID) else { return }
@@ -62,5 +64,11 @@ enum AppLauncher {
         configuration.arguments = ["--system-status-only"]
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
+    private static func isRunning(_ bundleID: String) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { !$0.isTerminated }
+            .isEmpty
     }
 }
