@@ -10,7 +10,6 @@ struct RootView: View {
     @Environment(FilterModel.self) private var filter
     @Environment(UIState.self) private var ui
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     @AppStorage("selectedSection") private var sectionRaw = AppSection.networking.rawValue
     @AppStorage("networkingTab") private var tabRaw = NetworkingTab.interfaces.rawValue
     @AppStorage("diskTab") private var diskTabRaw = DiskTab.volumes.rawValue
@@ -390,7 +389,7 @@ struct RootView: View {
         case .rules:
             openWindow(id: FilterRulesWindow.id)
         case .settings:
-            openSettings()
+            openWindow(id: SettingsWindow.id)
         case .systemStatus:
             openWindow(id: SystemStatusWindow.id)
         case .filterOn:

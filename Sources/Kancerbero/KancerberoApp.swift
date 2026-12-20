@@ -83,6 +83,8 @@ struct KancerberoApp: App {
             SetupCommands()
 #endif
 
+            SettingsCommands()
+
             CommandGroup(replacing: .appInfo) {
                 Button("About Kancerbero") {
                     AboutPanel.present()
@@ -176,7 +178,7 @@ struct KancerberoApp: App {
             }
         }
 
-        Window("System status", id: SystemStatusWindow.id) {
+        WindowGroup("System status", id: SystemStatusWindow.id) {
             SystemStatusView()
                 .environment(model)
                 .environment(filter)
@@ -234,7 +236,7 @@ struct KancerberoApp: App {
         .windowResizability(.contentMinSize)
 #endif
 
-        Settings {
+        WindowGroup("Settings", id: SettingsWindow.id) {
             SettingsView()
                 .environment(model)
                 .environment(filter)
@@ -245,7 +247,9 @@ struct KancerberoApp: App {
                                          filter: filter, dockIcon: dockIcon)
                 }
         }
+        .defaultLaunchBehavior(settingsOnlyLaunch ? .presented : .suppressed)
         .defaultSize(width: 940, height: 680)
         .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
     }
 }

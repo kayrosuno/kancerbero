@@ -196,12 +196,12 @@ struct SidebarView: View {
 }
 
 private struct SidebarSettingsButton: View {
-    @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var hovering = false
 
     var body: some View {
         Button {
-            openSettings()
+            openWindow(id: SettingsWindow.id)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "gearshape")

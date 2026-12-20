@@ -133,9 +133,23 @@ final class AppWindowBridge {
     /// so the window must exist first. `completion` runs after activation.
     func open(_ windowID: String, completion: (@MainActor () -> Void)? = nil) {
         openWindow?(id: windowID)
+        waitForVisibleWindowThenActivate(attempts: 20, completion: completion)
+    }
+
+    /// Activates the app only once SwiftUI has actually ordered a window in,
+    /// so activating an app with no visible windows does not make the main
+    /// WindowGroup appear alongside the requested independent window.
+    private func waitForVisibleWindowThenActivate(attempts: Int,
+                                                  completion: (@MainActor () -> Void)?) {
         Task { @MainActor in
-            NSApp.activate(ignoringOtherApps: true)
-            completion?()
+            if NSApp.windows.contains(where: \.isVisible) || attempts == 0 {
+                NSApp.activate(ignoringOtherApps: true)
+                completion?()
+            } else {
+                try? await Task.sleep(for: .milliseconds(25))
+                waitForVisibleWindowThenActivate(attempts: attempts - 1,
+                                                 completion: completion)
+            }
         }
     }
 }

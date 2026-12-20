@@ -49,15 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handleFilterRequest()
         }
 
-        if settingsOnlyLaunch {
+        if settingsOnlyLaunch || systemStatusOnlyLaunch {
             NSApp.setActivationPolicy(.accessory)
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(150))
-                self.presentSettings()
-            }
-        } else if systemStatusOnlyLaunch {
-            NSApp.setActivationPolicy(.accessory)
-            DispatchQueue.main.async {
+                try? await Task.sleep(for: .milliseconds(300))
                 NSApp.activate(ignoringOtherApps: true)
             }
         } else if let enabled = filterLaunch {
@@ -82,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 activate = false
                 settingsOpening = true
                 Task { @MainActor in
-                    self.presentSettings()
+                    self.openSettingsWindow()
                 }
             case .systemStatus:
                 activate = false
@@ -131,6 +126,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Shows Settings as an independent WindowGroup without the dashboard.
+    @MainActor
+    private func openSettingsWindow() {
+        settingsOpening = true
+        AppWindowBridge.shared.open(SettingsWindow.id) { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                self?.settingsOpening = false
+            }
+        }
+    }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let raw = UserDefaults.standard.string(forKey: KBPreferences.dockIconStyleKey)
             ?? KBPreferences.dockIconStyleDefault
@@ -164,23 +171,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let enabled = FilterPowerRequest.consume() else { return }
         Task { @MainActor in
             await AppServices.shared.setFilterEnabled(enabled)
-        }
-    }
-
-    /// Presents the SwiftUI `Settings` scene without touching the main window.
-    /// Opens the window before activating so an empty WindowGroup does not
-    /// present the dashboard.
-    @MainActor
-    private func presentSettings() {
-        settingsOpening = true
-        let show = Selector(("showSettingsWindow:"))
-        if !NSApp.sendAction(show, to: nil, from: nil) {
-            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
-        }
-        Task { @MainActor in
-            NSApp.activate(ignoringOtherApps: true)
-            try? await Task.sleep(for: .milliseconds(250))
-            self.settingsOpening = false
         }
     }
 

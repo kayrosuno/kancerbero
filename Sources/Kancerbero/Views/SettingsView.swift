@@ -1,6 +1,26 @@
 import ServiceManagement
 import SwiftUI
 
+enum SettingsWindow {
+    static let id = "settings"
+}
+
+/// App-menu Settings… command (⌘,). The Settings window is a regular
+/// WindowGroup so it also appears in File → New and opens independently of
+/// the main dashboard.
+struct SettingsCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                openWindow(id: SettingsWindow.id)
+            }
+            .keyboardShortcut(",", modifiers: .command)
+        }
+    }
+}
+
 struct SettingsView: View {
     @AppStorage(KBPreferences.appearanceModeKey)
     private var appearanceRaw = KBPreferences.appearanceModeDefault
