@@ -704,11 +704,11 @@ private struct SettingsCard<Content: View>: View {
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.primary.opacity(0.08))
+                            .fill(KBTheme.gradient(tint))
                     }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
@@ -735,7 +735,11 @@ private struct SettingsCard<Content: View>: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.cardRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                .strokeBorder(
+                    LinearGradient(colors: [tint.opacity(0.24), Color.white.opacity(0.04)],
+                                   startPoint: .topLeading,
+                                   endPoint: .bottomTrailing),
+                    lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
