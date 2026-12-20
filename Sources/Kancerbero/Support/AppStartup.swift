@@ -128,9 +128,15 @@ final class AppWindowBridge {
         openWindow?(id: MainWindow.id)
     }
 
-    func open(_ windowID: String) {
-        NSApp.activate(ignoringOtherApps: true)
+    /// Opens an independent window before activating the app. Activating an
+    /// app with no visible windows makes SwiftUI reopen the main WindowGroup,
+    /// so the window must exist first. `completion` runs after activation.
+    func open(_ windowID: String, completion: (@MainActor () -> Void)? = nil) {
         openWindow?(id: windowID)
+        Task { @MainActor in
+            NSApp.activate(ignoringOtherApps: true)
+            completion?()
+        }
     }
 }
 

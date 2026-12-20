@@ -189,6 +189,7 @@ struct KancerberoApp: App {
         .defaultLaunchBehavior(systemStatusOnlyLaunch ? .presented : .suppressed)
         .defaultSize(width: 1180, height: 760)
         .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
 
 #if !APP_STORE
         Window("Set up Kancerbero", id: SetupWindow.id) {

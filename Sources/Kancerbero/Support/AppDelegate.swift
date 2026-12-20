@@ -5,6 +5,11 @@ import AppKit
 /// itself is rendered by `DockIconController`, which polls that key.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var filterRequestObserver: DarwinNotificationObserver?
+    /// True while System Status is being presented so activation does not
+    /// reopen the main dashboard window.
+    private var systemStatusOpening = false
+    /// Same suppression while the Settings window is being presented.
+    private var settingsOpening = false
 
     private var settingsOnlyLaunch: Bool {
         CommandLine.arguments.contains("--settings-only")
@@ -46,8 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if settingsOnlyLaunch {
             NSApp.setActivationPolicy(.accessory)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                self?.presentSettings()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                self.presentSettings()
             }
         } else if systemStatusOnlyLaunch {
             NSApp.setActivationPolicy(.accessory)
@@ -73,10 +79,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let route = AppRoute.from(url) else { continue }
             switch route {
             case .settings:
-                presentSettings()
-            case .systemStatus:
+                activate = false
+                settingsOpening = true
                 Task { @MainActor in
-                    AppWindowBridge.shared.open(SystemStatusWindow.id)
+                    self.presentSettings()
+                }
+            case .systemStatus:
+                activate = false
+                systemStatusOpening = true
+                Task { @MainActor in
+                    self.openSystemStatusWindow()
                 }
             case .filterOn, .filterOff:
                 activate = false
@@ -96,11 +108,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication,
                                        hasVisibleWindows flag: Bool) -> Bool {
-        if settingsOnlyLaunch || systemStatusOnlyLaunch
-            || NSApp.activationPolicy() == .accessory {
+        if systemStatusOpening || systemStatusOnlyLaunch
+            || settingsOpening || settingsOnlyLaunch {
+            return false
+        }
+        if NSApp.activationPolicy() == .accessory {
             ensureMainWindow()
         }
         return true
+    }
+
+    /// Shows System Status as its own window without presenting the main
+    /// dashboard. Keeps reopening suppressed through the activation turn.
+    @MainActor
+    private func openSystemStatusWindow() {
+        systemStatusOpening = true
+        AppWindowBridge.shared.open(SystemStatusWindow.id) { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                self?.systemStatusOpening = false
+            }
+        }
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
@@ -140,11 +168,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Presents the SwiftUI `Settings` scene without touching the main window.
+    /// Opens the window before activating so an empty WindowGroup does not
+    /// present the dashboard.
+    @MainActor
     private func presentSettings() {
-        NSApp.activate(ignoringOtherApps: true)
+        settingsOpening = true
         let show = Selector(("showSettingsWindow:"))
         if !NSApp.sendAction(show, to: nil, from: nil) {
             NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
+        }
+        Task { @MainActor in
+            NSApp.activate(ignoringOtherApps: true)
+            try? await Task.sleep(for: .milliseconds(250))
+            self.settingsOpening = false
         }
     }
 
