@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/Build/Products/Release/Kancerbero.app"
 DEST="/Applications/Kancerbero.app"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Instala la app Release en /Applications"
 
 if [[ ! -d "$APP" ]]; then
     echo "missing Release app: $APP" >&2

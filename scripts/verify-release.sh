@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Verifica el release publicado y el appcast"
 
 APP="$(kancerbero_require_release_app "$ROOT")"
 kancerbero_read_app_version "$APP"

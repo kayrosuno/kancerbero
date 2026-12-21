@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROBE="$ROOT/build/Build/Products/Debug/KancerberoProbe"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Ejecuta la sonda KancerberoProbe"
 
 "$PROBE" symbols
 "$PROBE" procs --limit 5

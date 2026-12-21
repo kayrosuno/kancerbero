@@ -5,6 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="${1:-/Users/alejandro/CODE/Iconos/kancerbero/kancerbero_1024x1024.png}"
 ASSETS="$ROOT/Sources/Kancerbero/Assets.xcassets"
 ICONSET="$ASSETS/AppIcon.appiconset"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Genera los iconos de la app a partir de la imagen fuente"
 
 if ! command -v sips >/dev/null 2>&1; then
     echo "error: sips not found" >&2

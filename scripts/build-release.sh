@@ -6,6 +6,8 @@ TEAM="${DEVELOPMENT_TEAM:-AK37TK8X2Y}"
 
 cd "$ROOT"
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Compila y verifica la release Developer ID"
 
 # Release artifacts must come from a committed tree: publish-release.sh tags
 # HEAD and publish-appcast.sh publishes what was built. Fail here instead of

@@ -29,6 +29,8 @@ for argument in "$@"; do
 done
 
 # build/ es el -derivedDataPath de scripts/build.sh y build-release.sh. No se
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Limpia el DerivedData local (build/)"
 # toca ~/Library/Developer/Xcode/DerivedData: ese directorio pertenece a Xcode.
 if [[ -e "$BUILD" || -L "$BUILD" ]]; then
     size="$(du -sh "$BUILD" 2>/dev/null | awk '{print $1}')"

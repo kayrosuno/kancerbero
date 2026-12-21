@@ -5,6 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/Build/Products/Release/Kancerbero.app"
 PROFILE="${NOTARY_PROFILE:-kancerbero-notary}"
 ZIP="$(mktemp -d)/Kancerbero.zip"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Notariza y grapa la app Release"
 
 if [[ ! -d "$APP" ]]; then
     echo "missing Release app: $APP" >&2

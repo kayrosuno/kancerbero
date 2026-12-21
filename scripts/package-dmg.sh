@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Empaqueta la app en un DMG firmado y notarizado"
 
 PROFILE="${NOTARY_PROFILE:-kancerbero-notary}"
 DEFAULT_IDENTITY="642A9BD5DBAEA0622E387D1C6620428C31E0E127"

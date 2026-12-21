@@ -6,6 +6,8 @@ CONFIG="${CONFIG:-Debug}"
 
 cd "$ROOT"
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Compila la app, el daemon y la sonda ($CONFIG)"
 
 ./scripts/prepare-build-version.sh
 export KANCERBERO_VERSION_PREPARED=1

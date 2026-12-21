@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Cambia los prefijos de versión"
 PREFIX="${1:?usage: set-version.sh <major.minor> [filter-major.minor] [daemon-major.minor] (the date/build suffix is generated automatically)}"
 FILTER_PREFIX="${2:-}"
 DAEMON_PREFIX="${3:-}"

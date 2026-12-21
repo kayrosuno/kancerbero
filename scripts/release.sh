@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PUBLISH="${1:-}"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Ejecuta el pipeline completo de release"
 
 if [[ -n "$PUBLISH" && "$PUBLISH" != "--publish" ]]; then
     echo "release.sh no longer takes a version/build; they are generated automatically" >&2

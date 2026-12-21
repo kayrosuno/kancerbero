@@ -14,6 +14,8 @@ else
 fi
 
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Incrementa y registra las versiones de app, filtro y daemon"
 
 VERSION_FILE="$ROOT/Config/Version.xcconfig"
 COMPONENT_FILE="$ROOT/Config/ComponentVersions.xcconfig"

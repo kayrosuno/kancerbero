@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/version.sh"
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Publica el release y sus artefactos en GitHub"
 
 REPO="${GITHUB_REPO:-kayrosuno/kancerbero}"
 REMOTE="${GITHUB_REMOTE:-github}"

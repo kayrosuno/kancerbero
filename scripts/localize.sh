@@ -25,6 +25,8 @@ EOF
 
 command="${1:-audit}"
 shift || true
+source "$ROOT/scripts/lib/banner.sh"
+kancerbero_banner "Gestiona las cadenas localizadas ($command)"
 
 case "$command" in
     extract|export-es)
