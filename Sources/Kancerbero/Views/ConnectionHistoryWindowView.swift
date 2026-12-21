@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import KancerberoCore
 import KancerberoFilterContract
 
@@ -15,6 +17,7 @@ struct ConnectionHistoryView: View {
 
     @State private var search = ""
     @State private var selectedGroupID: String?
+    @State private var exportError: String?
 
     private struct ProcessGroupRow: Identifiable {
         let group: ProcessConnectionHistoryGroup
@@ -112,6 +115,15 @@ struct ConnectionHistoryView: View {
         .onChange(of: rowIDs, initial: true) { _, ids in
             if let selectedGroupID, ids.contains(selectedGroupID) { return }
             selectedGroupID = ids.first
+        }
+        .alert("Export failed",
+               isPresented: Binding(
+                   get: { exportError != nil },
+                   set: { if !$0 { exportError = nil } }
+               )) {
+            Button("OK", role: .cancel) { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
         }
     }
 
@@ -297,6 +309,15 @@ struct ConnectionHistoryView: View {
                     .foregroundStyle(.secondary)
                 statusBadge(row)
                 Spacer(minLength: 8)
+                Button {
+                    exportCSV(for: row)
+                } label: {
+                    Label("Export CSV", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Export the displayed connections to a CSV file")
             }
 
             if !row.group.path.isEmpty {
@@ -342,5 +363,38 @@ struct ConnectionHistoryView: View {
 
     private func formatDate(_ date: Date) -> String {
         date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    // MARK: - Export
+
+    private func exportCSV(for row: ProcessGroupRow) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.canCreateDirectories = true
+        panel.title = String(localized: "Export connection history", comment: "Save panel title")
+        panel.nameFieldStringValue = exportFileName(for: row)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let csv = ConnectionHistoryCSV.string(for: row.group.entries)
+        do {
+            try Data(csv.utf8).write(to: url, options: .atomic)
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
+
+    private func exportFileName(for row: ProcessGroupRow) -> String {
+        let rawName = displayName(row.group)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_. "))
+        let sanitized = rawName.unicodeScalars.map { scalar in
+            allowed.contains(scalar) ? String(scalar) : "-"
+        }.joined()
+        let trimmed = sanitized.trimmingCharacters(in: CharacterSet(charactersIn: "- "))
+        let base = trimmed.isEmpty ? "process-\(row.group.pid)" : trimmed
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return "\(base)-connections-\(formatter.string(from: Date())).csv"
     }
 }
