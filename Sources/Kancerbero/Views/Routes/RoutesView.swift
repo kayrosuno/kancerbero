@@ -77,15 +77,6 @@ struct RoutesView: View {
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
-            Button {
-                Task { await routeTable.refresh() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
-            .help("Refresh routes")
-            .accessibilityLabel("Refresh routes")
-
             Toggle("Resolve names", isOn: resolveNames)
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
@@ -96,6 +87,15 @@ struct RoutesView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .contentTransition(.numericText())
+
+            Button {
+                Task { await routeTable.refresh() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.plain)
+            .help("Refresh routes")
+            .accessibilityLabel("Refresh routes")
         }
     }
 
