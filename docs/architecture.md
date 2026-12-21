@@ -380,7 +380,10 @@
   superior del contenido muestra un **Tip** cuando el daemon o la network extension no están
   activos o su versión/build no coincide con la app (salvo en la build App Store): sugiere
   desactivar y volver a activar Kancerbero en Login Items & Extensions (Allow in the Background y
-  Network Extensions) y ofrece el botón **Open Login Items**.
+  Network Extensions) y ofrece el botón **Open Login Items**. Las cards muestran en su cabecera la
+  **Running version** del componente (o **Not running**), un aviso naranja **Different from
+  bundle** con la versión incluida en el tooltip si difiere del bundle, y los botones
+  **Disable/Enable** del daemon y del filtro a la derecha.
 - `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
   Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
   (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta

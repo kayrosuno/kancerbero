@@ -1577,6 +1577,11 @@ open /Applications/Kancerbero.app
   incluida en la app) aparece arriba un **Tip** que indica desactivar y volver a activar ambos en
   **Ajustes → General → Login Items & Extensions**; el botón **Open Login Items** abre ese panel.
   Con ambos activos y versiones actuales el Tip desaparece.
+- En las cabeceras de Background Services y Network Filter, los botones **Disable/Enable**
+  ejecutan la acción correspondiente; las filas del cuerpo no duplican el botón. La insignia
+  muestra **Running version …** cuando el componente está activo y **Not running** si no lo
+  está; si la versión en ejecución no coincide con la del bundle aparece el aviso naranja
+  **Different from bundle** con la versión del bundle en el tooltip.
 - Actualización automática tras reemplazar la app por un build que cambie el daemon o el filtro:
   en `kancerbero.log` aparece el intento de `.stop`/reinicio del daemon y, si el ACK del filtro
   no coincide con `FilterVersion.expectedBuild`, `automatic filter extension update attempt`;

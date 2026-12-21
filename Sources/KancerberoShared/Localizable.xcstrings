@@ -3597,6 +3597,16 @@
         }
       }
     },
+    "Bundled version %@ (build %@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión incluida %@ (build %@)"
+          }
+        }
+      }
+    },
     "Bundle helper" : {
       "comment" : "System status",
       "localizations" : {
@@ -5679,6 +5689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "directorios visitados"
+          }
+        }
+      }
+    },
+    "Different from bundle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distinta del bundle"
           }
         }
       }
@@ -13276,6 +13296,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En ejecución (pid %d)"
+          }
+        }
+      }
+    },
+    "Running version %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión en ejecución %@"
           }
         }
       }

@@ -534,7 +534,8 @@ struct SystemStatusView: View {
         VStack(alignment: .leading, spacing: 10) {
             card("Application",
                  version: model.appVersion,
-                 versionLevel: model.appIsInApplications ? .ok : .info) {
+                 versionLevel: model.appIsInApplications ? .ok : .info,
+                 versionIsRunning: true) {
                 columns {
                     cardColumn {
                         helperRow
@@ -547,7 +548,15 @@ struct SystemStatusView: View {
 
             card("Background Services",
                  version: backgroundVersion,
-                 versionLevel: backgroundVersionLevel) {
+                 versionLevel: backgroundVersionLevel,
+                 versionIsRunning: model.usingDaemon,
+                 versionWarning: backgroundVersionMismatch
+                     ? String(localized: "Different from bundle", comment: "System status")
+                     : nil,
+                 versionWarningHelp: backgroundVersionWarningHelp,
+                 headerActionTitle: daemonToggleTitle,
+                 headerActionDisabled: daemonToggleDisabled,
+                 headerAction: daemonToggleAction) {
                 columns {
                     cardColumn {
                         serviceRow
@@ -567,7 +576,15 @@ struct SystemStatusView: View {
             card("Network Filter",
                  version: filterRunningVersion,
                  versionLevel: filterVersionLevel,
-                 headerTint: filter.filterHealth == .running ? nil : .blue) {
+                 versionIsRunning: filter.isConnected,
+                 versionWarning: filterVersionMismatch
+                     ? String(localized: "Different from bundle", comment: "System status")
+                     : nil,
+                 versionWarningHelp: filterVersionWarningHelp,
+                 headerTint: filter.filterHealth == .running ? nil : .blue,
+                 headerActionTitle: filterToggleTitle,
+                 headerActionDisabled: filterToggleDisabled,
+                 headerAction: filterToggleAction) {
                 cardColumn {
                     filterExtensionRow
                     filterConfigurationRow
@@ -595,18 +612,34 @@ struct SystemStatusView: View {
     private func card<Content: View>(_ title: LocalizedStringKey,
                                      version: String? = nil,
                                      versionLevel: StatusLevel = .info,
+                                     versionIsRunning: Bool = true,
+                                     versionWarning: String? = nil,
+                                     versionWarningHelp: String? = nil,
                                      headerTint: Color? = nil,
+                                     headerActionTitle: String? = nil,
+                                     headerActionDisabled: Bool = false,
+                                     headerAction: (() -> Void)? = nil,
                                      @ViewBuilder content: () -> Content) -> some View {
         // Cards without a running version (Data Access) get the accent tint.
         // The Network Filter card overrides its header band with blue while
         // the filter is not actually running.
         let tint = headerTint ?? (version == nil ? Color.accentColor : versionLevel.color)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 sectionHeader(title)
                 Spacer(minLength: 8)
+                if let versionWarning {
+                    versionWarningBadge(versionWarning, help: versionWarningHelp ?? versionWarning)
+                }
+                if let headerActionTitle, let headerAction {
+                    Button(headerActionTitle, action: headerAction)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(headerActionDisabled)
+                        .fixedSize()
+                }
                 if let version {
-                    versionBadge(version, level: versionLevel)
+                    versionBadge(version, level: versionLevel, isRunning: versionIsRunning)
                 }
             }
             .padding(.horizontal, 10)
@@ -680,12 +713,16 @@ struct SystemStatusView: View {
     /// Compact capsule that carries the running version next to a card title.
     /// It sits on the tinted title band, so the fill is neutral and the level
     /// color stays in the dot and the digits.
-    private func versionBadge(_ text: String, level: StatusLevel) -> some View {
-        HStack(spacing: 4) {
+    private func versionBadge(_ text: String, level: StatusLevel,
+                              isRunning: Bool = true) -> some View {
+        let display = isRunning
+            ? String(localized: "Running version \(text)", comment: "System status")
+            : text
+        return HStack(spacing: 4) {
             Circle()
                 .fill(level.color)
                 .frame(width: 5, height: 5)
-            Text(text)
+            Text(display)
                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(level.color)
                 .lineLimit(1)
@@ -700,7 +737,29 @@ struct SystemStatusView: View {
                 Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
                 lineWidth: 0.5)
         }
-        .accessibilityLabel("Version \(text)")
+        .accessibilityLabel(Text(verbatim: display))
+    }
+
+    private func versionWarningBadge(_ text: String, help: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 8, weight: .semibold))
+            Text(text)
+                .font(.system(size: 9, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2.5)
+        .background {
+            Capsule().fill(Color.orange.opacity(colorScheme == .dark ? 0.20 : 0.12))
+        }
+        .overlay {
+            Capsule().strokeBorder(Color.orange.opacity(0.45), lineWidth: 0.5)
+        }
+        .fixedSize()
+        .help(Text(verbatim: help))
+        .accessibilityLabel(Text(verbatim: "\(text). \(help)"))
     }
 
     private var applicationRow: some View {
@@ -746,6 +805,85 @@ struct SystemStatusView: View {
         if filter.isConnected { return .ok }
         if case .failed = filter.filterHealth { return .error }
         return .warning
+    }
+
+    private var backgroundVersionMismatch: Bool {
+        guard model.usingDaemon else { return false }
+        return model.daemonBuild != model.bundledDaemonBuild
+            || model.daemonVersion != model.bundledDaemonVersion
+    }
+
+    private var backgroundVersionWarningHelp: String? {
+        guard backgroundVersionMismatch else { return nil }
+        return String(localized: "Bundled version \(model.bundledDaemonVersion) (build \(model.bundledDaemonBuild))",
+                      comment: "System status")
+    }
+
+    private var filterVersionMismatch: Bool {
+        guard filter.isConnected else { return false }
+        if !filter.extensionIsCurrent { return true }
+        if let runningBuild = filter.runningExtensionBuild,
+           runningBuild != FilterVersion.expectedBuild {
+            return true
+        }
+        return filterRunningVersion != model.embeddedFilterVersion
+    }
+
+    private var filterVersionWarningHelp: String? {
+        guard filterVersionMismatch else { return nil }
+        return String(localized: "Bundled version \(model.embeddedFilterVersion) (build \(model.embeddedFilterBuild))",
+                      comment: "System status")
+    }
+
+    private var daemonToggleTitle: String? {
+        guard model.serviceStatus != .notFound else { return nil }
+        return model.serviceStatus == .enabled
+            ? String(localized: "Disable", comment: "System status action")
+            : String(localized: "Enable", comment: "System status action")
+    }
+
+    private var daemonToggleDisabled: Bool {
+        model.serviceActionInFlight
+            || !model.canManageDaemonService
+            || !model.daemonHelperPresent
+            || !model.daemonPlistPresent
+    }
+
+    private var daemonToggleAction: (() -> Void)? {
+        guard model.serviceStatus != .notFound else { return nil }
+        let enabled = model.serviceStatus == .enabled
+        return {
+            Task {
+                if enabled {
+                    await model.unregisterDaemonService()
+                } else {
+                    await model.registerDaemonService()
+                }
+            }
+        }
+    }
+
+    private var filterToggleTitle: String {
+        filter.isFilterOn
+            ? String(localized: "Disable", comment: "System status action")
+            : String(localized: "Enable", comment: "System status action")
+    }
+
+    private var filterToggleDisabled: Bool {
+        filter.isBusy || !filter.controller.isSupported
+    }
+
+    private var filterToggleAction: () -> Void {
+        let enabled = filter.isFilterOn
+        return {
+            Task {
+                if enabled {
+                    await filter.disableFilter()
+                } else {
+                    await filter.enableFilter()
+                }
+            }
+        }
     }
 
     /// Versions shipped inside the app bundle live in the side rail; they are
@@ -876,16 +1014,10 @@ struct SystemStatusView: View {
             detail = model.daemonProcessRunning
                 ? String(localized: "macOS has the background helper registered and its process is running.", comment: "System status")
                 : String(localized: "macOS has the background helper registered, but no daemon process is running.", comment: "System status")
-            actionTitle = String(localized: "Disable", comment: "System status action")
-            action = { Task { await model.unregisterDaemonService() } }
-            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .requiresApproval:
             level = .warning
             value = String(localized: "Needs approval", comment: "System status")
             detail = String(localized: "Approve Kancerbero in Login Items → Allow in the Background.", comment: "System status")
-            actionTitle = String(localized: "Enable", comment: "System status action")
-            action = { Task { await model.registerDaemonService() } }
-            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .notRegistered:
             if model.serviceNeedsApproval {
                 level = .error
@@ -896,9 +1028,6 @@ struct SystemStatusView: View {
                 value = String(localized: "Not registered", comment: "System status")
                 detail = String(localized: "Enable it to collect other users and control system services.", comment: "System status")
             }
-            actionTitle = String(localized: "Enable", comment: "System status action")
-            action = { Task { await model.registerDaemonService() } }
-            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .notFound:
             level = .error
             value = String(localized: "Unavailable", comment: "System status")
@@ -1151,20 +1280,7 @@ struct SystemStatusView: View {
         return statusRow(level,
                          title: String(localized: "Filter configuration", comment: "System status"),
                          value: value,
-                         detail: detail,
-                         actionTitle: enabled
-                             ? String(localized: "Disable", comment: "System status")
-                             : String(localized: "Enable", comment: "System status"),
-                         actionDisabled: filter.isBusy || !filter.controller.isSupported,
-                         action: {
-                             Task {
-                                 if enabled {
-                                     await filter.disableFilter()
-                                 } else {
-                                     await filter.enableFilter()
-                                 }
-                             }
-                         })
+                         detail: detail)
     }
 
     // MARK: - Setup guidance
