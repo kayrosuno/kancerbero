@@ -31,6 +31,9 @@ struct SystemStatusView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     contentHeader
+                    if showsUpdateTip {
+                        updateTip
+                    }
                     overallBanner
                     if let error = model.serviceError {
                         errorText(error)
@@ -313,6 +316,57 @@ struct SystemStatusView: View {
             .buttonStyle(.plain)
             .help("Close")
         }
+    }
+
+    /// Shown while either the daemon or the network extension is inactive or
+    /// running a build different from the one bundled in this app.
+    private var showsUpdateTip: Bool {
+#if APP_STORE
+        return false
+#else
+        let daemonInactive = !model.usingDaemon && !model.isConnectingToDaemon
+        let daemonMismatch = model.usingDaemon
+            && (model.daemonBuild != model.bundledDaemonBuild
+                || model.daemonVersion != model.bundledDaemonVersion)
+        let filterInactive = filter.filterHealth != .running
+            && filter.filterHealth != .activating
+            && !filter.isConnecting
+        let filterMismatch = filter.extensionNeedsUpdate
+            || (filter.isConnected && !filter.extensionIsCurrent)
+        return daemonInactive || daemonMismatch || filterInactive || filterMismatch
+#endif
+    }
+
+    private var updateTip: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lightbulb.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Tip")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("If the daemon or the network extension is not running, or its version does not match the app, try turning both off and then on again in System Settings → General → Login Items & Extensions: disable and re-enable Kancerbero under Allow in the Background and Kancerbero Filter under Network Extensions. This usually fixes most problems after an update.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 6)
+            Button("Open Login Items") {
+                model.openLoginItemsSettings()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(12)
+        .background {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .fill(Color.orange.opacity(0.10))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var overallBanner: some View {

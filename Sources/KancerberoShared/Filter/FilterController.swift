@@ -58,6 +58,15 @@ final class FilterController: NSObject {
 
     var isEnabled: Bool { state.isEnabled }
 
+    enum ActivationOutcome: Equatable {
+        case completed
+        case willCompleteAfterReboot
+        case requiresApproval
+        case failed(String)
+    }
+
+    @ObservationIgnored var onActivationOutcome: ((ActivationOutcome) -> Void)?
+
     private let delegate = FilterExtensionDelegate()
     private var requests: [OSSystemExtensionRequest] = []
     private var activationPending = false
@@ -229,7 +238,7 @@ final class FilterController: NSObject {
         }
         // A running filter configuration proves the bundle is already active.
         if state.isEnabled { return true }
-        guard installContinuation == nil else { return false }
+        guard installContinuation == nil, !requiresReboot else { return false }
 
         return await withCheckedContinuation { continuation in
             installContinuation = continuation
@@ -246,6 +255,12 @@ final class FilterController: NSObject {
     private func submitActivation(enableWhenDone: Bool) {
         guard canInstallExtension else {
             if !isSupported { state = .unsupported }
+            return
+        }
+        // macOS already staged the update for the next reboot; another request
+        // would only fail or loop.
+        if requiresReboot {
+            finishInstall(false)
             return
         }
         // A request may already be awaiting approval. Keep it and upgrade its
@@ -342,6 +357,7 @@ final class FilterController: NSObject {
         finishInstall(false)
         filterLog.notice("system extension requires user approval")
         FilterLog.warning("extension requires user approval")
+        onActivationOutcome?(.requiresApproval)
     }
 
     /// True when macOS staged a newer extension but will only run it after a
@@ -363,6 +379,7 @@ final class FilterController: NSObject {
             } else {
                 Task { await refresh() }
             }
+            onActivationOutcome?(.completed)
         case .willCompleteAfterReboot:
             enableAfterActivation = false
             requiresReboot = true
@@ -370,9 +387,11 @@ final class FilterController: NSObject {
             lastError = String(localized: "The filter extension will be active after the next reboot.", comment: "Filter activation message")
             FilterLog.warning("extension activation will complete after reboot")
             finishInstall(false)
+            onActivationOutcome?(.willCompleteAfterReboot)
         @unknown default:
             state = .failed(String(localized: "Unknown system extension result", comment: "Filter activation error"))
             finishInstall(false)
+            onActivationOutcome?(.failed(String(localized: "Unknown system extension result", comment: "Filter activation error")))
         }
     }
 
@@ -388,6 +407,7 @@ final class FilterController: NSObject {
         finishInstall(false)
         filterLog.error("system extension request failed: \(failure.rawDescription, privacy: .public)")
         FilterLog.error("extension activation failed: \(failure.rawDescription)")
+        onActivationOutcome?(.failed(message))
     }
 
     // MARK: - Async wrappers

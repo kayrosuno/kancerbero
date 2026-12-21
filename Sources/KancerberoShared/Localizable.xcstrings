@@ -7880,6 +7880,16 @@
         }
       }
     },
+    "If the daemon or the network extension is not running, or its version does not match the app, try turning both off and then on again in System Settings → General → Login Items & Extensions: disable and re-enable Kancerbero under Allow in the Background and Kancerbero Filter under Network Extensions. This usually fixes most problems after an update." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el daemon o la network extension no están activos, o su versión no coincide con la app, prueba a desactivarlos y volver a activarlos en Ajustes del Sistema → General → Ítems de inicio y extensiones: desactiva y vuelve a activar Kancerbero en Permitir en segundo plano y Kancerbero Filter en Extensiones de red. Esto suele solucionar la mayoría de problemas tras una actualización."
+          }
+        }
+      }
+    },
     "Iface" : {
       "localizations" : {
         "es" : {
@@ -16475,6 +16485,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TIME+"
+          }
+        }
+      }
+    },
+    "Tip" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consejo"
           }
         }
       }

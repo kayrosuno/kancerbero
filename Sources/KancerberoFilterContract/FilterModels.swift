@@ -16,15 +16,23 @@ public enum FilterVersion {
     public static var build: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
     }
+    /// Version of the filter extension embedded in this app bundle.
+    public static var expectedMarketing: String {
+        guard let bundle = embeddedExtensionBundle else { return "" }
+        return bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
     /// Build number of the filter extension embedded in this app bundle. Used
     /// by the app to detect a stale staged extension without tying the filter
     /// to the app's own (per-build) version.
     public static var expectedBuild: String {
+        guard let bundle = embeddedExtensionBundle else { return "" }
+        return bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    }
+    private static var embeddedExtensionBundle: Bundle? {
         let url = Bundle.main.bundleURL
             .appendingPathComponent("Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension",
                                     isDirectory: true)
-        guard let bundle = Bundle(url: url) else { return "" }
-        return bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return Bundle(url: url)
     }
     /// Human-readable version for status displays and the hello message.
     public static var current: String { marketing }

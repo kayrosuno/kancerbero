@@ -373,7 +373,11 @@
   `isConnectingToDaemon`) y las acciones
   `retryDaemonConnection`, `repairDaemonService` (unregister + register para re-lanzar la
   aprobación), `revealAppInFinder` y `openApplicationsFolder`. La
-  ventana abre Settings/Finder y usa SMAppService; no ejecuta sudo ni scripts.
+  ventana abre Settings/Finder y usa SMAppService; no ejecuta sudo ni scripts. En la parte
+  superior del contenido muestra un **Tip** cuando el daemon o la network extension no están
+  activos o su versión/build no coincide con la app (salvo en la build App Store): sugiere
+  desactivar y volver a activar Kancerbero en Login Items & Extensions (Allow in the Background y
+  Network Extensions) y ofrece el botón **Open Login Items**.
 - `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
   Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
   (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta
@@ -471,9 +475,12 @@
   Pages), `SUPublicEDKey`, `SURequireSignedFeed` y `SUVerifyUpdateBeforeExtraction`. En Debug el
   updater no arranca salvo con `KANCERBERO_UPDATE_FEED`; `--screenshot` nunca lo arranca. Tras
   reemplazar el bundle, Sparkle relanza la app: `AppModel` reinicia el daemon si su
-  `daemonBuild` no coincide con `KBVersion.daemonBuild`, y `FilterModel` compara el ACK con
-  `FilterVersion.expectedBuild` (build del filtro embebido) para reenviar la activación si está
-  viejo. La versión/build de la app se genera en cada compilación (pre-action del scheme) con
+  `daemonBuild` no coincide con `KBVersion.daemonBuild` (incluido el fallo de handshake con un
+  proceso viejo tras cambiar el build embebido) y `FilterModel` compara el ACK/`FilterStatus`
+  con `FilterVersion.expectedBuild`/`expectedMarketing` y el marker
+  `filter.lastActivatedExtensionBuild` para lanzar automáticamente la activation request
+  `.replace`, con backoff y máximo de intentos; si macOS pide reinicio o aprobación se detiene y
+  se muestra el aviso correspondiente. La versión/build de la app se genera en cada compilación (pre-action del scheme) con
   build `YYMMDDHHMM` de 10 dígitos; el ZIP de release es `Kancerbero-<version>.zip`. Las
   identidades de daemon y filtro se anotan en `Config/ComponentVersions.xcconfig` y solo cambian
   cuando cambia su componente. La versión de cada identidad es `<prefijo>.<build>`. En System

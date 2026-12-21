@@ -59,6 +59,15 @@ final class FilterModel {
     private static let resyncMinimumInterval: TimeInterval = 2
     private static let maxResyncAttempts = 2
 
+    /// Persisted build of the extension that was last confirmed current.
+    private static let activatedExtensionBuildKey = "filter.lastActivatedExtensionBuild"
+    private static let maxAutomaticExtensionUpdateAttempts = 2
+    private static let automaticExtensionUpdateRetryDelay: TimeInterval = 60
+    private var automaticExtensionUpdateAttempts = 0
+    private var automaticExtensionUpdateBuild: String?
+    private var lastAutomaticExtensionUpdateAt = Date.distantPast
+    private var extensionUpdateRetryTask: Task<Void, Never>?
+
     /// Serializes rule pushes so two quick changes cannot arrive out of order.
     private var rulePushTask: Task<Void, Never>?
 
@@ -82,6 +91,9 @@ final class FilterModel {
     var extensionRequiresReboot: Bool { controller.requiresReboot }
 
     func updateExtension() {
+        automaticExtensionUpdateAttempts = 0
+        automaticExtensionUpdateBuild = nil
+        lastAutomaticExtensionUpdateAt = .distantPast
         controller.ensureInstalled()
     }
 
@@ -133,12 +145,16 @@ final class FilterModel {
             self?.reloadFromStore()
         }
         dns.start()
+        controller.onActivationOutcome = { [weak self] outcome in
+            self?.handleActivationOutcome(outcome)
+        }
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in
             guard let self else { return }
             await self.controller.refresh()
             await self.dns.refresh()
             self.syncDNSContext()
+            self.evaluateAutomaticExtensionUpdate()
             if self.anyCaptureEnabled {
                 if self.controller.state.isEnabled {
                     // Repair installs where the filter configuration survived
@@ -167,6 +183,9 @@ final class FilterModel {
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
+        extensionUpdateRetryTask?.cancel()
+        extensionUpdateRetryTask = nil
+        controller.onActivationOutcome = nil
         storeObserver = nil
         dns.stop()
         client?.disconnect()
@@ -244,6 +263,12 @@ final class FilterModel {
         client = nil
         isConnected = false
         runningExtensionBuild = nil
+        extensionIsCurrent = true
+        automaticExtensionUpdateAttempts = 0
+        automaticExtensionUpdateBuild = nil
+        extensionUpdateRetryTask?.cancel()
+        extensionUpdateRetryTask = nil
+        UserDefaults.standard.removeObject(forKey: Self.activatedExtensionBuildKey)
         flows.removeAll()
         pending.removeAll()
         syncDNSContext()
@@ -652,14 +677,141 @@ final class FilterModel {
               ack.ok else { return }
         // Compare against the build of the filter embedded in this app, not the
         // app's own build (which changes on every host build).
-        extensionIsCurrent = ack.message == FilterVersion.expectedBuild
+        let expected = FilterVersion.expectedBuild
+        extensionIsCurrent = ack.message == expected
         runningExtensionBuild = ack.message
+        if extensionIsCurrent {
+            recordActivatedExtensionBuild(expected)
+        } else {
+            requestAutomaticExtensionUpdate(
+                reason: "running extension build \(ack.message) differs from \(expected)")
+        }
+    }
+
+    // MARK: - Automatic extension updates
+
+    private func recordActivatedExtensionBuild(_ build: String) {
+        guard !build.isEmpty else { return }
+        UserDefaults.standard.set(build, forKey: Self.activatedExtensionBuildKey)
+    }
+
+    /// At launch, replace a previously activated extension when the app bundle
+    /// brought a newer build. Skipped when the extension was never used or when
+    /// macOS already staged the update for a reboot.
+    private func evaluateAutomaticExtensionUpdate() {
+        let expected = FilterVersion.expectedBuild
+        guard !expected.isEmpty,
+              controller.canInstallExtension,
+              !controller.requiresReboot else { return }
+        let stored = UserDefaults.standard.string(forKey: Self.activatedExtensionBuildKey)
+        let previouslyUsed = stored != nil || anyCaptureEnabled || FilterRuleStore.isInitialized
+        guard previouslyUsed else { return }
+        if let stored, !stored.isEmpty, stored != expected {
+            requestAutomaticExtensionUpdate(
+                reason: "stored extension build \(stored) differs from \(expected)")
+        } else if stored == nil, controller.state.isEnabled {
+            requestAutomaticExtensionUpdate(
+                reason: "enabled filter configuration without a recorded extension build")
+        }
+    }
+
+    private func requestAutomaticExtensionUpdate(reason: String) {
+        let expected = FilterVersion.expectedBuild
+        guard !expected.isEmpty,
+              controller.canInstallExtension,
+              !controller.requiresReboot,
+              !controller.isActivating else { return }
+        if automaticExtensionUpdateBuild != expected {
+            automaticExtensionUpdateBuild = expected
+            automaticExtensionUpdateAttempts = 0
+            lastAutomaticExtensionUpdateAt = .distantPast
+        }
+        guard automaticExtensionUpdateAttempts < Self.maxAutomaticExtensionUpdateAttempts else {
+            return
+        }
+        let now = Date()
+        if automaticExtensionUpdateAttempts > 0,
+           now.timeIntervalSince(lastAutomaticExtensionUpdateAt)
+               < Self.automaticExtensionUpdateRetryDelay - 1 {
+            scheduleExtensionUpdateRetryIfNeeded()
+            return
+        }
+        automaticExtensionUpdateAttempts += 1
+        lastAutomaticExtensionUpdateAt = now
+        KBLog.notice("automatic filter extension update attempt "
+                     + "\(self.automaticExtensionUpdateAttempts) reason=\(reason)",
+                     category: .filter)
+        controller.ensureInstalled()
+    }
+
+    private func scheduleExtensionUpdateRetryIfNeeded() {
+        guard automaticExtensionUpdateAttempts < Self.maxAutomaticExtensionUpdateAttempts,
+              automaticExtensionUpdateBuild == FilterVersion.expectedBuild,
+              !controller.requiresReboot,
+              !controller.isActivating else { return }
+        extensionUpdateRetryTask?.cancel()
+        extensionUpdateRetryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.automaticExtensionUpdateRetryDelay))
+            guard !Task.isCancelled else { return }
+            self?.requestAutomaticExtensionUpdate(reason: "retry after failure")
+        }
+    }
+
+    private func handleActivationOutcome(_ outcome: FilterController.ActivationOutcome) {
+        switch outcome {
+        case .completed:
+            KBLog.notice("filter extension activation completed; reconnecting",
+                         category: .filter)
+            automaticExtensionUpdateAttempts = 0
+            automaticExtensionUpdateBuild = nil
+            lastAutomaticExtensionUpdateAt = .distantPast
+            extensionUpdateRetryTask?.cancel()
+            extensionUpdateRetryTask = nil
+            recordActivatedExtensionBuild(FilterVersion.expectedBuild)
+            Task { [weak self] in
+                await self?.refreshAfterExtensionActivation()
+            }
+        case .willCompleteAfterReboot:
+            automaticExtensionUpdateAttempts = Self.maxAutomaticExtensionUpdateAttempts
+            extensionUpdateRetryTask?.cancel()
+            extensionUpdateRetryTask = nil
+            KBLog.warning("filter extension update requires a reboot", category: .filter)
+        case .requiresApproval:
+            automaticExtensionUpdateAttempts = Self.maxAutomaticExtensionUpdateAttempts
+            extensionUpdateRetryTask?.cancel()
+            extensionUpdateRetryTask = nil
+            KBLog.notice("filter extension update requires user approval", category: .filter)
+        case .failed(let message):
+            KBLog.error("filter extension update failed: \(message)", category: .filter)
+            scheduleExtensionUpdateRetryIfNeeded()
+        }
+    }
+
+    private func refreshAfterExtensionActivation() async {
+        await controller.refresh()
+        syncDNSContext()
+        guard anyCaptureEnabled else { return }
+        client?.disconnect()
+        client = nil
+        isConnected = false
+        runningExtensionBuild = nil
+        if !connecting {
+            await connect()
+        }
     }
 
     // MARK: - Applying extension state
 
     private func apply(_ snapshot: FilterSnapshot) {
         status = snapshot.status
+        if !snapshot.status.version.isEmpty,
+           !FilterVersion.expectedMarketing.isEmpty,
+           snapshot.status.version != FilterVersion.expectedMarketing,
+           runningExtensionBuild == nil {
+            extensionIsCurrent = false
+            requestAutomaticExtensionUpdate(
+                reason: "running extension version \(snapshot.status.version) differs from \(FilterVersion.expectedMarketing)")
+        }
         if !FilterRuleStore.isInitialized || rules.isEmpty {
             rules = snapshot.rules
             remembered = snapshot.remembered

@@ -281,6 +281,12 @@ final class AppModel {
     private var registrationCheckTask: Task<Void, Never>?
     private var menuBarAgentFallbackTask: Task<Void, Never>?
     private static let daemonFingerprintKey = "daemon.registrationFingerprint"
+    /// Last daemon build connected by this app and last bundled daemon build
+    /// seen on launch; used to retry automatically after an app update.
+    private static let lastConnectedDaemonBuildKey = "daemon.lastConnectedBuild"
+    private static let lastBundledDaemonBuildKey = "daemon.lastBundledBuild"
+    private var bundledDaemonBuildChanged = false
+    private var automaticDaemonUpdateAttemptedBuild: String?
     /// Bumped when the embedded daemon layout or BundleProgram changes. The app
     /// repairs the registration once after such an update.
     private static let daemonLayoutVersionKey = "daemon.registrationLayoutVersion"
@@ -452,6 +458,12 @@ final class AppModel {
 
     func start() {
         guard task == nil else { return }
+        let defaults = UserDefaults.standard
+        let lastBundledBuild = defaults.string(forKey: Self.lastBundledDaemonBuildKey)
+        let bundledBuild = KBVersion.daemonBuild
+        bundledDaemonBuildChanged = lastBundledBuild != nil
+            && lastBundledBuild != bundledBuild
+        defaults.set(bundledBuild, forKey: Self.lastBundledDaemonBuildKey)
 #if !APP_STORE
         refreshServiceStatus()
         refreshFullDiskAccess(force: true)
@@ -733,7 +745,7 @@ final class AppModel {
 
     /// Removes and re-adds the service registration so macOS can ask for
     /// approval again. Privileged collection pauses until it is approved.
-    func repairDaemonService() async {
+    func repairDaemonService(openApprovalSettings: Bool = true) async {
 #if APP_STORE
         serviceError = AppStoreLimitations.daemonUnavailable
         return
@@ -754,7 +766,7 @@ final class AppModel {
         // unregister() and an immediate register() race in smd: the background
         // item can stay disabled and register() then fails with Code 1.
         try? await Task.sleep(for: .milliseconds(750))
-        await registerDaemonServiceInternal()
+        await registerDaemonServiceInternal(openApprovalSettings: openApprovalSettings)
     }
 
     /// SMAppService requires the registration to be refreshed when the daemon
@@ -801,6 +813,10 @@ final class AppModel {
         }
 
         guard serviceStatus == .enabled else { return }
+        if bundledDaemonBuildChanged {
+            await restartDaemonForUpdate()
+            return
+        }
         let layoutVersion = UserDefaults.standard.integer(forKey: Self.daemonLayoutVersionKey)
         guard layoutVersion < Self.currentDaemonLayoutVersion else { return }
 
@@ -1331,11 +1347,14 @@ final class AppModel {
                 self.usingDaemon = true
                 self.serviceNeedsApproval = false
                 self.serviceError = nil
+                UserDefaults.standard.set(hello.daemonBuild ?? "",
+                                          forKey: Self.lastConnectedDaemonBuildKey)
                 if hello.daemonBuild == KBVersion.daemonBuild {
                     // The daemon embedded in this bundle answered. Record the
                     // layout migration only after a successful handshake.
                     UserDefaults.standard.set(Self.currentDaemonLayoutVersion,
                                               forKey: Self.daemonLayoutVersionKey)
+                    self.bundledDaemonBuildChanged = false
                 }
                 self.daemonConnecting = false
                 self.daemonConnectionError = nil
@@ -1354,10 +1373,16 @@ final class AppModel {
                 self.daemonConnectionError = message
                 self.logger.error("daemon connection failed: \(message, privacy: .public)")
                 KBLog.error("daemon connection failed: \(message)", category: .daemon)
+                let schemaMismatch: Bool
                 if let collectionError = error as? KBCollectionError,
                    case .schemaMismatch = collectionError {
-                    // The old daemon cannot even handshake; replace it with the
-                    // binary embedded in the freshly installed app.
+                    schemaMismatch = true
+                } else {
+                    schemaMismatch = false
+                }
+                if schemaMismatch || self.shouldAutomaticallyReplaceDaemon() {
+                    // The old daemon cannot handshake or the app bundle brought
+                    // a different daemon build; replace it automatically.
                     Task { await self.restartDaemonForUpdate() }
                 }
             }
@@ -1399,6 +1424,25 @@ final class AppModel {
         }
     }
 
+    /// True when service registration is active and the daemon build bundled
+    /// in this app changed while a previous daemon was still present/running.
+    private func shouldAutomaticallyReplaceDaemon() -> Bool {
+        guard serviceStatus == .enabled else { return false }
+        if bundledDaemonBuildChanged { return true }
+        guard daemonProcessRunning else { return false }
+        let defaults = UserDefaults.standard
+        let bundled = KBVersion.daemonBuild
+        if let lastConnected = defaults.string(forKey: Self.lastConnectedDaemonBuildKey),
+           lastConnected != bundled {
+            return true
+        }
+        if let lastBundled = defaults.string(forKey: Self.lastBundledDaemonBuildKey),
+           lastBundled != bundled {
+            return true
+        }
+        return false
+    }
+
     /// Called after a successful handshake when the running daemon reports a
     /// version or build different from the app that just replaced the bundle.
     private func checkDaemonBuild(_ hello: KBHelloResponse) async {
@@ -1422,7 +1466,9 @@ final class AppModel {
     /// keeps `KeepAlive.SuccessfulExit = false`. If that fails (a daemon too old
     /// to control services), re-register the service as a fallback.
     private func restartDaemonForUpdate() async {
-        guard serviceStatus == .enabled, !daemonUpdateRestartInFlight else { return }
+        guard serviceStatus == .enabled, !daemonUpdateRestartInFlight,
+              automaticDaemonUpdateAttemptedBuild != KBVersion.daemonBuild else { return }
+        automaticDaemonUpdateAttemptedBuild = KBVersion.daemonBuild
         daemonUpdateRestartInFlight = true
         defer { daemonUpdateRestartInFlight = false }
         daemonNeedsUpdate = true
@@ -1452,7 +1498,7 @@ final class AppModel {
         }
 
         logger.notice("daemon self-stop did not replace the service; repairing registration")
-        await repairDaemonService()
+        await repairDaemonService(openApprovalSettings: false)
 
         let deadline = Date().addingTimeInterval(30)
         while Date() < deadline {

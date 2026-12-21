@@ -1571,6 +1571,16 @@ open /Applications/Kancerbero.app
 - La ventana muestra el checklist y las acciones. “Enable background service” / “Open Login Items”
   deben llevar a `requiresApproval` o `enabled`; “Repair / re-register…” pide confirmación y
   desregistra/registra el helper para que macOS pueda volver a pedir aprobación.
+- Con el daemon o la network extension inactivos (o con una versión/build distinta de la
+  incluida en la app) aparece arriba un **Tip** que indica desactivar y volver a activar ambos en
+  **Ajustes → General → Login Items & Extensions**; el botón **Open Login Items** abre ese panel.
+  Con ambos activos y versiones actuales el Tip desaparece.
+- Actualización automática tras reemplazar la app por un build que cambie el daemon o el filtro:
+  en `kancerbero.log` aparece el intento de `.stop`/reinicio del daemon y, si el ACK del filtro
+  no coincide con `FilterVersion.expectedBuild`, `automatic filter extension update attempt`;
+  el ACK final coincide con el build embebido. Con `willCompleteAfterReboot` o
+  `requestNeedsUserApproval` no se repiten solicitudes y System status/Ajustes muestran el aviso
+  correspondiente.
 - Aprobar en **Ajustes → General → Login Items & Extensions → Allow in the Background**. El
   ítem debe mostrar **Kancerbero con el icono de la app**.
 - `launchctl print system/uno.kayros.kancerbero.daemon.service` y

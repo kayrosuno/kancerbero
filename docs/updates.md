@@ -302,17 +302,32 @@ embebidos), y la relanza.
 - **Daemon**: al conectar, la app compara `hello.daemonBuild` con `KBVersion.daemonBuild`. Si no
   coincide (o el daemon viejo no reporta build), envía el `daemonAction .stop` existente
   (launchctl mata el job); `KeepAlive.SuccessfulExit=false` hace que launchd lo relance desde el
-  bundle nuevo. Si el stop falla, cae a `repairDaemonService()` y muestra el estado en **System
-  status**. Una build de la app que no cambia el daemon no lo reinicia.
+  bundle nuevo. Si el stop falla, cae a `repairDaemonService(openApprovalSettings: false)` (sin
+  abrir Login Items automáticamente) y muestra el estado en **System status**. La app persiste el
+  último build conectado y el último build embebido visto al arrancar: tras una actualización en
+  la que cambia el daemon, también dispara el reemplazo automático si el handshake falla con un
+  proceso viejo en ejecución (no solo ante `schemaMismatch`), una vez por build embebido. Una
+  build de la app que no cambia el daemon no lo reinicia.
 - **Identidad del servicio**: el daemon usa `uno.kayros.kancerbero.daemon.service` y el plist
   `uno.kayros.kancerbero.daemon.service.plist`. El binario vive en `Contents/MacOS` y el plist en
   `Contents/Library/LaunchDaemons`. Si el layout cambia, la app re-registra una vez tras actualizar
   y macOS puede pedir aprobar de nuevo el background item en Login Items.
 - **System extension**: el `CFBundleVersion` del filtro solo cambia cuando cambia el componente.
   Al arrancar, `FilterModel.start()` llama `ensureInstalled()` si el filtro está habilitado;
-  sysextd recibe una activation request `.replace` y staged la versión nueva. Si macOS responde
-  `willCompleteAfterReboot`, Ajustes → Updates muestra “The network filter update completes after a
-  restart”. Una build de la app que no cambia el filtro no lo reemplaza.
+  además, si había una extensión usada previamente (`filter.lastActivatedExtensionBuild`) con un
+  build distinto del embebido, solicita automáticamente el reemplazo aunque el filtro esté
+  apagado. Si el ACK de `setRules` o `FilterStatus.version` revelan una extensión vieja en
+  ejecución, también lanza `controller.ensureInstalled()` automáticamente con backoff y como
+  máximo dos intentos por build; `FilterController` responde `.replace` a
+  `actionForReplacingExtension`. Al completarse, la app invalida la conexión XPC, reconecta y
+  actualiza el marker del build activado. Si macOS responde `willCompleteAfterReboot`, no se
+  reintenta más y Ajustes → Updates/System status muestra que el reinicio es necesario; si
+  sysextd exige aprobación (`requestNeedsUserApproval`), el estado queda en aprobación y no se
+  repiten solicitudes. Una build de la app que no cambia el filtro no lo reemplaza.
+  Límites de macOS: no hay API pública para evitar la aprobación del usuario ni un reinicio
+  impuesto por sysextd. Para que Sparkle instale la app nueva sin clic, activar la descarga/
+  instalación automática (`SUAutomaticallyUpdate`/toggle de Ajustes; hoy `SUAutomaticallyUpdate`
+  es `false`).
   La 0.3 añade el provider DNS al mismo bundle: si el DNS proxy está activo, la card/pestaña DNS
   muestra *Not running / Update extension* hasta que sysextd reemplaza la copia antigua. Al
   desinstalar, `FilterModel` desactiva y elimina antes la configuración de `NEDNSProxyManager`.
