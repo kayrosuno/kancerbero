@@ -287,6 +287,7 @@ struct NetworkingUIState: Equatable {
     var processProtocols: Set<ProcessProtocolCategory> = ProcessProtocolCategory.all
     var processSocketTypes: Set<ProcessSocketType> = ProcessSocketType.all
     var selectedConnection: String?
+    var selectedInterface: UInt32?
     var selectedProcess: KBProcessKey?
     var connectionSortOrder: [KeyPathComparator<KBNStatSource>] = []
     var interfaceSortOrder: [KeyPathComparator<InterfaceRow>] = []
@@ -410,6 +411,7 @@ struct DNSUIState {
 
 struct RoutesUIState: Equatable {
     var search = ""
+    var selectedRoute: String?
     var sortOrder: [KeyPathComparator<KBRouteEntry>] = []
 }
 

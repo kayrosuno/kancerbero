@@ -57,6 +57,13 @@ struct InterfacesView: View {
         )
     }
 
+    private var selection: Binding<UInt32?> {
+        Binding(
+            get: { ui.networking.selectedInterface },
+            set: { ui.networking.selectedInterface = $0 }
+        )
+    }
+
     private var sortOrder: Binding<[KeyPathComparator<InterfaceRow>]> {
         Binding(
             get: { ui.networking.interfaceSortOrder },
@@ -99,9 +106,14 @@ struct InterfacesView: View {
                     .contentTransition(.numericText())
             }
 
-            Table(displayRows, sortOrder: sortOrder) {
+            Table(displayRows, selection: selection, sortOrder: sortOrder) {
                 interfaceColumns
             }
+        }
+        .onChange(of: displayRows.map(\.id), initial: true) { _, ids in
+            guard let selected = ui.networking.selectedInterface,
+                  !ids.contains(selected) else { return }
+            ui.networking.selectedInterface = nil
         }
     }
 

@@ -18,6 +18,11 @@ struct RoutesView: View {
                 set: { ui.networking.resolveNames = $0 })
     }
 
+    private var selection: Binding<KBRouteEntry.ID?> {
+        Binding(get: { ui.routes.selectedRoute },
+                set: { ui.routes.selectedRoute = $0 })
+    }
+
     private var sortOrder: Binding<[KeyPathComparator<KBRouteEntry>]> {
         Binding(get: { ui.routes.sortOrder },
                 set: { ui.routes.sortOrder = $0 })
@@ -53,6 +58,11 @@ struct RoutesView: View {
         .task(id: hostNameRequestKey) {
             guard hostNameRequestKey.enabled else { return }
             model.requestHostNames(Array(hostNameRequestKey.addresses))
+        }
+        .onChange(of: displayRows.map(\.id), initial: true) { _, ids in
+            guard let selected = ui.routes.selectedRoute,
+                  !ids.contains(selected) else { return }
+            ui.routes.selectedRoute = nil
         }
     }
 
@@ -100,7 +110,7 @@ struct RoutesView: View {
     }
 
     private var table: some View {
-        Table(displayRows, sortOrder: sortOrder) {
+        Table(displayRows, selection: selection, sortOrder: sortOrder) {
             TableColumn("Destination", value: \.destination) { route in
                 let label = resolvedLabel(for: route.destination)
                 textCell(label.text, help: label.help, missing: false)

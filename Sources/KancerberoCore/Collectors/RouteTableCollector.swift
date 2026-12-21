@@ -144,17 +144,12 @@ public enum RouteTableCollector {
             }
         }
 
-        let sorted = entries.sorted { lhs, rhs in
+        return entries.sorted { lhs, rhs in
             if lhs.familyRank != rhs.familyRank { return lhs.familyRank < rhs.familyRank }
             let lhsDefault = lhs.destination == "default"
             let rhsDefault = rhs.destination == "default"
             if lhsDefault != rhsDefault { return lhsDefault }
             return lhs.destination < rhs.destination
-        }
-        return sorted.enumerated().map { index, entry in
-            var entry = entry
-            entry.id = index
-            return entry
         }
     }
 
