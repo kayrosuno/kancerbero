@@ -664,6 +664,13 @@ extension AppModel {
             $0.name.localizedCaseInsensitiveContains(needle)
                 || $0.kind.displayName.localizedCaseInsensitiveContains(needle)
                 || $0.stateDescription.localizedCaseInsensitiveContains(needle)
+                || ($0.macAddress?.localizedCaseInsensitiveContains(needle) ?? false)
+                || ($0.ipv4Addresses?.contains {
+                    $0.localizedCaseInsensitiveContains(needle)
+                } ?? false)
+                || ($0.ipv6Addresses?.contains {
+                    $0.localizedCaseInsensitiveContains(needle)
+                } ?? false)
         }
         guard let focus else { return base }
         let sourcedNames = Set(sources.map(\.interfaceName).filter { !$0.isEmpty })

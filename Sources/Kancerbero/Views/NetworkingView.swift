@@ -5,6 +5,7 @@ import KancerberoFilterContract
 struct NetworkingView: View {
     @Binding var tab: NetworkingTab
     @Environment(AppModel.self) private var model
+    @Environment(RouteTableModel.self) private var routeTable
     @Environment(UIState.self) private var ui
     @Environment(FilterModel.self) private var filterModel
     @Environment(\.openWindow) private var openWindow
@@ -166,6 +167,12 @@ struct NetworkingView: View {
             return active
                 ? String(localized: "\(interfaces.count) of \(total) interfaces", comment: "Networking context label")
                 : String(localized: "\(total) interfaces", comment: "Networking context label")
+        case .routes:
+            let total = routeTable.routes.count
+            let shown = routeTable.filteredRoutes(search: ui.routes.search).count
+            return shown != total
+                ? String(localized: "\(shown) of \(total) routes", comment: "Networking context label")
+                : String(localized: "\(total) routes", comment: "Networking context label")
         case .connections:
             let total = model.sources.count
             let active = ui.networking.focus != nil
@@ -215,6 +222,8 @@ struct NetworkingView: View {
                 switch tab {
                 case .interfaces:
                     InterfacesView(items: interfaces, context: context)
+                case .routes:
+                    RoutesView(context: context)
                 case .connections:
                     ConnectionsView(rows: sources, context: context)
                 case .processes:

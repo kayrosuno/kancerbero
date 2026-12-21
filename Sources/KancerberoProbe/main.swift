@@ -343,6 +343,24 @@ private func printInterfaces() {
     }
 }
 
+private func printRoutes() {
+    do {
+        let entries = try RouteTableCollector.snapshot()
+        write("routes: \(entries.count)\n")
+        for entry in entries {
+            write(String(format: "%-30@ %-30@ %-8@ %-8@ %-5@ use=%-8d refs=%-4d mtu=%-5d expire=%d\n",
+                         entry.destination as NSString,
+                         entry.gateway as NSString,
+                         entry.flags as NSString,
+                         entry.interfaceName as NSString,
+                         entry.familyLabel as NSString,
+                         entry.use, entry.refs, entry.mtu, entry.expire))
+        }
+    } catch {
+        fail(error.localizedDescription)
+    }
+}
+
 private struct Aggregate {
     var name: String = ""
     var rx: UInt64 = 0
@@ -740,6 +758,8 @@ case "fda":
     write(KBFullDiskAccessProbe.current().rawValue + "\n")
 case "ifaces":
     printInterfaces()
+case "routes":
+    printRoutes()
 case "sockets":
     guard let pid = Int32(remainder.first ?? "") else {
         fail("usage: KancerberoProbe sockets <pid>")
@@ -831,5 +851,5 @@ case "all":
     printInterfaces()
     printNStat(seconds: integerOption("--seconds", default: 3))
 default:
-    fail("unknown command '\(command)'. Use: version|symbols|procs [--cpu]|cpu|thermal|battery-graph|apps|fda|ifaces|sockets <pid>|sockets-summary [pid...]|files <pid>|daemons|disk|nstat|all")
+    fail("unknown command '\(command)'. Use: version|symbols|procs [--cpu]|cpu|thermal|battery-graph|apps|fda|ifaces|routes|sockets <pid>|sockets-summary [pid...]|files <pid>|daemons|disk|nstat|all")
 }

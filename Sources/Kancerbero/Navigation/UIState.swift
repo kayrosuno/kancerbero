@@ -17,6 +17,7 @@ final class UIState {
     var energy = EnergyUIState()
     var filter = FilterUIState()
     var dns = DNSUIState()
+    var routes = RoutesUIState()
     var homebrew = HomebrewUIState()
 
     /// Dashboard sections whose top cards are hidden. Session-only: the
@@ -104,6 +105,7 @@ final class UIState {
                                                 in: arguments) ?? ""
         networking.processSearch = Self.value(for: "--networking-search", in: arguments) ?? ""
         dns.search = Self.value(for: "--networking-dns-search", in: arguments) ?? ""
+        routes.search = Self.value(for: "--networking-routes-search", in: arguments) ?? ""
         if let raw = Self.value(for: "--networking-dns-selected", in: arguments) {
             dns.pendingSelectionID = UUID(uuidString: raw)
         }
@@ -404,6 +406,11 @@ struct DNSUIState {
     ]
     /// `--networking-dns-selected`, applied once when the row appears.
     var pendingSelectionID: UUID?
+}
+
+struct RoutesUIState: Equatable {
+    var search = ""
+    var sortOrder: [KeyPathComparator<KBRouteEntry>] = []
 }
 
 struct HomebrewUIState {

@@ -6614,6 +6614,16 @@
         }
       }
     },
+    "Expire" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expira"
+          }
+        }
+      }
+    },
     "Expired — denying" : {
       "localizations" : {
         "es" : {
@@ -6672,6 +6682,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fallos"
+          }
+        }
+      }
+    },
+    "Family" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Familia"
           }
         }
       }
@@ -6968,6 +6988,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filtrar procesos"
+          }
+        }
+      }
+    },
+    "Filter routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar rutas"
           }
         }
       }
@@ -7351,6 +7381,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carga completa"
+          }
+        }
+      }
+    },
+    "Gateway" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puerta de enlace"
           }
         }
       }
@@ -10629,6 +10669,16 @@
         }
       }
     },
+    "No routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin rutas"
+          }
+        }
+      }
+    },
     "No rules" : {
       "localizations" : {
         "es" : {
@@ -12474,6 +12524,16 @@
         }
       }
     },
+    "Refresh routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar rutas"
+          }
+        }
+      }
+    },
     "Refresh services" : {
       "comment" : "Refresh help",
       "localizations" : {
@@ -12523,6 +12583,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualizar volúmenes"
+          }
+        }
+      }
+    },
+    "Refs" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refs"
           }
         }
       }
@@ -13097,6 +13167,16 @@
         }
       }
     },
+    "Reverse-resolve the IP addresses of visible routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolver inversamente las direcciones IP de las rutas visibles"
+          }
+        }
+      }
+    },
     "Reverse-resolve the IP addresses of visible connections" : {
       "localizations" : {
         "es" : {
@@ -13124,6 +13204,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "root"
+          }
+        }
+      }
+    },
+    "Routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas"
           }
         }
       }
@@ -17316,6 +17406,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "USB"
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso"
           }
         }
       }

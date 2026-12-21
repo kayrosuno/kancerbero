@@ -254,6 +254,9 @@ public struct KBInterfaceInfo: Codable, Sendable, Identifiable, Hashable {
     public var collisions: UInt64
     public var mtu: UInt32
     public var baudrate: UInt64
+    public var macAddress: String?
+    public var ipv4Addresses: [String]?
+    public var ipv6Addresses: [String]?
 
     public var id: UInt32 { index }
 
@@ -273,7 +276,9 @@ public struct KBInterfaceInfo: Codable, Sendable, Identifiable, Hashable {
 
     public init(index: UInt32, name: String, flags: UInt32 = 0, type: UInt32 = 0,
                 counters: KBCounters = .zero, rxErrors: UInt64 = 0, txErrors: UInt64 = 0,
-                rxDrops: UInt64 = 0, collisions: UInt64 = 0, mtu: UInt32 = 0, baudrate: UInt64 = 0) {
+                rxDrops: UInt64 = 0, collisions: UInt64 = 0, mtu: UInt32 = 0,
+                baudrate: UInt64 = 0, macAddress: String? = nil,
+                ipv4Addresses: [String]? = nil, ipv6Addresses: [String]? = nil) {
         self.index = index
         self.name = name
         self.flags = flags
@@ -285,6 +290,9 @@ public struct KBInterfaceInfo: Codable, Sendable, Identifiable, Hashable {
         self.collisions = collisions
         self.mtu = mtu
         self.baudrate = baudrate
+        self.macAddress = macAddress
+        self.ipv4Addresses = ipv4Addresses
+        self.ipv6Addresses = ipv6Addresses
     }
 }
 

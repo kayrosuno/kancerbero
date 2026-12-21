@@ -107,8 +107,20 @@
   clasifica el `tcpState` crudo de NStat; `.other` agrupa solo estados TCP no clasificados,
   mientras que las filas sin estado (UDP) pasan el filtro de estados y las controla Transport
   (desmarcar Other no las oculta). La tabla de Interfaces tiene
-  búsqueda propia (`interfaceSearch`) y ordena por todas sus columnas, incluidas RX/TX bit/s
-  mediante la fila derivada `InterfaceRow` (`interfaceSortOrder`). En Processes, el fallback sin
+  búsqueda propia (`interfaceSearch`, por nombre, tipo, estado, MAC o IP) y ordena por todas sus
+  columnas, incluidas MAC, IPv4, IPv6 y RX/TX bit/s mediante la fila derivada `InterfaceRow`
+  (`interfaceSortOrder`). `InterfaceCollector` obtiene la MAC y las direcciones IPv4/IPv6 con
+  `getifaddrs()` y las guarda en los campos opcionales de `KBInterfaceInfo` (`macAddress`,
+  `ipv4Addresses`, `ipv6Addresses`); las interfaces sin dato muestran `—`. La pestaña **Routes**
+  (`RoutesView`, `RouteTableModel`) lee la tabla de enrutamiento con
+  `RouteTableCollector` (`sysctl {CTL_NET, PF_ROUTE, 0, 0, NET_RT_DUMP, 0}`), que decodifica los
+  `rt_msghdr2` y sus sockaddr (netmask compacta, IPv6 con scope embebido) y muestra Destination,
+  Gateway, Flags, Interface, Family, Use, Refs, MTU y Expire; se refresca cada 5 s mientras está
+  visible, con búsqueda y ordenación propias (`RoutesUIState`) y botón Refresh. Incluye el toggle
+  **Resolve names** (comparte `ui.networking.resolveNames` con Connections/Filter), que resuelve
+  inversamente Destination y Gateway con `AppModel.requestHostNames` y muestra el hostname
+  manteniendo el prefijo `/NN` y la IP original en el tooltip. En `KancerberoProbe`
+  se añadió `routes` para comparar con `netstat -rn`. En Processes, el fallback sin
   firmas usa los `tags`/`socketTypes` agregados y `otherProtocols` para aproximar la
   combinación. La tabla de Processes añade
   `Filter processes` en su cabecera, reutilizando `KBProcessInfo.matchesSearch` (nombre, ruta,

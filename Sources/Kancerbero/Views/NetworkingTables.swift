@@ -13,10 +13,34 @@ struct InterfaceRow: Identifiable {
     var id: UInt32 { item.id }
     var kindText: String { item.kind.displayName }
     var stateText: String { item.stateDescription }
+    var macText: String { Self.addressText(item.macAddress) }
+    var ipv4Text: String { Self.addressText(item.ipv4Addresses) }
+    var ipv6Text: String { Self.addressText(item.ipv6Addresses) }
+    var macSort: String { item.macAddress ?? "" }
+    var ipv4Sort: String { item.ipv4Addresses?.joined(separator: ", ") ?? "" }
+    var ipv6Sort: String { item.ipv6Addresses?.joined(separator: ", ") ?? "" }
+    var macHelp: String { item.macAddress ?? "—" }
+    var ipv4Help: String { Self.addressHelp(item.ipv4Addresses) }
+    var ipv6Help: String { Self.addressHelp(item.ipv6Addresses) }
     /// Up first, then Dormant, then Down.
     var stateRank: Int {
         if !item.isUp { return 2 }
         return item.isRunning ? 0 : 1
+    }
+
+    private static func addressText(_ addresses: [String]?) -> String {
+        guard let addresses, !addresses.isEmpty else { return "—" }
+        return addresses.joined(separator: ", ")
+    }
+
+    private static func addressText(_ address: String?) -> String {
+        guard let address, !address.isEmpty else { return "—" }
+        return address
+    }
+
+    private static func addressHelp(_ addresses: [String]?) -> String {
+        guard let addresses, !addresses.isEmpty else { return "—" }
+        return addresses.joined(separator: "\n")
     }
 }
 
@@ -64,7 +88,7 @@ struct InterfacesView: View {
                 TextField("Filter interfaces", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
-                    .help("Filter by name, type or state")
+                    .help("Filter by name, type, state, MAC or IP")
 
                 Spacer(minLength: 8)
 
@@ -76,40 +100,75 @@ struct InterfacesView: View {
             }
 
             Table(displayRows, sortOrder: sortOrder) {
-                TableColumn("Interface", value: \.item.name) { row in
-                    Text(row.item.name).monospaced()
-                }
-                .width(min: 80, ideal: 100)
-                TableColumn("Type", value: \.kindText) { row in
-                    Text(row.kindText)
-                }
-                .width(min: 70, ideal: 90)
-                TableColumn("State", value: \.stateRank) { row in
-                    Text(row.stateText)
-                }
-                .width(min: 60, ideal: 80)
-                TableColumn("Received", value: \.item.counters.rxBytes) { row in
-                    Text(KBFormat.bytes(row.item.counters.rxBytes)).monospacedDigit()
-                }
-                .width(min: 90, ideal: 110)
-                TableColumn("Sent", value: \.item.counters.txBytes) { row in
-                    Text(KBFormat.bytes(row.item.counters.txBytes)).monospacedDigit()
-                }
-                .width(min: 90, ideal: 110)
-                TableColumn("RX bit/s", value: \.rxRate) { row in
-                    Text(KBFormat.bitRate(row.rxRate)).monospacedDigit()
-                }
-                .width(min: 90, ideal: 110)
-                TableColumn("TX bit/s", value: \.txRate) { row in
-                    Text(KBFormat.bitRate(row.txRate)).monospacedDigit()
-                }
-                .width(min: 90, ideal: 110)
-                TableColumn("MTU", value: \.item.mtu) { row in
-                    Text("\(row.item.mtu)").monospacedDigit()
-                }
-                .width(min: 50, ideal: 60)
+                interfaceColumns
             }
         }
+    }
+
+    @TableColumnBuilder<InterfaceRow, KeyPathComparator<InterfaceRow>>
+    private var interfaceColumns: some TableColumnContent<InterfaceRow,
+                                                          KeyPathComparator<InterfaceRow>> {
+        Group {
+            TableColumn("Interface", value: \InterfaceRow.item.name) { row in
+                Text(row.item.name).monospaced()
+            }
+            .width(min: 68, ideal: 86, max: 110)
+            TableColumn("Type", value: \InterfaceRow.kindText) { row in
+                Text(row.kindText)
+            }
+            .width(min: 58, ideal: 70, max: 90)
+            TableColumn("State", value: \InterfaceRow.stateRank) { row in
+                Text(row.stateText)
+            }
+            .width(min: 54, ideal: 64, max: 78)
+            TableColumn("MAC", value: \InterfaceRow.macSort) { row in
+                interfaceAddressCell(row.macText, help: row.macHelp,
+                                     missing: row.item.macAddress == nil)
+            }
+            .width(min: 120, ideal: 132, max: 140)
+            TableColumn("IPv4", value: \InterfaceRow.ipv4Sort) { row in
+                interfaceAddressCell(row.ipv4Text, help: row.ipv4Help,
+                                     missing: row.item.ipv4Addresses?.isEmpty ?? true)
+            }
+            .width(min: 95, ideal: 110, max: 150)
+            TableColumn("IPv6", value: \InterfaceRow.ipv6Sort) { row in
+                interfaceAddressCell(row.ipv6Text, help: row.ipv6Help,
+                                     missing: row.item.ipv6Addresses?.isEmpty ?? true)
+            }
+            .width(min: 130, ideal: 188, max: 280)
+        }
+        Group {
+            TableColumn("Received", value: \InterfaceRow.item.counters.rxBytes) { row in
+                Text(KBFormat.bytes(row.item.counters.rxBytes)).monospacedDigit()
+            }
+            .width(min: 78, ideal: 90, max: 105)
+            TableColumn("Sent", value: \InterfaceRow.item.counters.txBytes) { row in
+                Text(KBFormat.bytes(row.item.counters.txBytes)).monospacedDigit()
+            }
+            .width(min: 78, ideal: 90, max: 105)
+            TableColumn("RX bit/s", value: \InterfaceRow.rxRate) { row in
+                Text(KBFormat.bitRate(row.rxRate)).monospacedDigit()
+            }
+            .width(min: 74, ideal: 86, max: 100)
+            TableColumn("TX bit/s", value: \InterfaceRow.txRate) { row in
+                Text(KBFormat.bitRate(row.txRate)).monospacedDigit()
+            }
+            .width(min: 74, ideal: 86, max: 100)
+            TableColumn("MTU", value: \InterfaceRow.item.mtu) { row in
+                Text("\(row.item.mtu)").monospacedDigit()
+            }
+            .width(min: 42, ideal: 50, max: 58)
+        }
+    }
+
+    private func interfaceAddressCell(_ text: String, help: String,
+                                      missing: Bool) -> some View {
+        Text(text)
+            .monospaced()
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .foregroundStyle(missing ? Color.secondary : Color.primary)
+            .help(Text(verbatim: help))
     }
 }
 

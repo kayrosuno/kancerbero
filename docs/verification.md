@@ -170,7 +170,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--cards-collapsed-sections networking,cpu,...] \
   [--screenshot-size <ancho>x<alto>] \
   [--section networking|disk|daemons|cpu|memory|energy|applications] \
-  [--tab interfaces|connections|processes] \
+  [--tab interfaces|routes|connections|processes|dns|filter] \
    [--disk-tab volumes|filesystems|analyzer|io] \
   [--disk-path=<carpeta>] [--disk-scan] [--disk-item <diskXsY>] \
   [--disk-io-search <texto>] [--disk-io-selected <pid>] \
@@ -196,6 +196,7 @@ build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero \
   [--networking-ip ipv4|ipv6[,..]|all] \
   [--networking-state established|listening|connecting|closing|other[,..]|all] \
   [--networking-connection-search <texto>] [--networking-interface-search <texto>] \
+  [--networking-routes-search <texto>] \
   [--networking-search <texto>] \
   [--networking-resolve-names] \
   [--networking-process-domain inet|inet6|unix|other[,..]|all] \
@@ -1156,13 +1157,33 @@ $APP --screenshot /tmp/kb-interfaces.png --section networking --tab interfaces \
   --networking-interface-search en --screenshot-delay 5
 ```
 
-- El campo «Filter interfaces» filtra por nombre, tipo (`Ethernet`, `Wi-Fi`, …) o estado
-  (`Up`/`Dormant`/`Down`) y el contador de la cabecera pasa a «N of M interfaces».
-- Orden de columnas: Interface, Type, State, Received, Sent, RX bit/s, TX bit/s y MTU. Pulsar cada
-  cabecera debe mostrar el indicador de orden; State ordena Up → Dormant → Down, y las tasas se
-  ordenan numéricamente (`KBFormat.bitRate`).
+- El campo «Filter interfaces» filtra por nombre, tipo (`Ethernet`, `Wi-Fi`, …), estado
+  (`Up`/`Dormant`/`Down`), MAC o IP, y el contador de la cabecera pasa a «N of M interfaces».
+- Orden de columnas: Interface, Type, State, MAC, IPv4, IPv6, Received, Sent, RX bit/s, TX bit/s
+  y MTU. Las MAC/IP coinciden con `ifconfig <iface>` (varias direcciones se muestran separadas por
+  comas, con el listado completo en el tooltip); las interfaces sin MAC/IP muestran `—`. Pulsar
+  cada cabecera debe mostrar el indicador de orden; State ordena Up → Dormant → Down, y las tasas
+  se ordenan numéricamente (`KBFormat.bitRate`).
 - Con `--networking-focus active` la tabla muestra solo las interfaces usadas por conexiones
   activas.
+
+Tabla de Routes (tabla de enrutamiento):
+
+```bash
+$APP --screenshot /tmp/kb-routes.png --section networking --tab routes --screenshot-delay 5
+./build/Build/Products/Debug/KancerberoProbe routes
+```
+
+- Comparar Destination, Gateway, Flags, Interface, MTU y Expire con
+  `/usr/sbin/netstat -rn -f inet` y `/usr/sbin/netstat -rn -f inet6 -n`: default, rutas con
+  `link#<índice>`, IPv6 link-local con `%iface`, netmasks en prefijo y expire `!` cuando ha
+  caducado; los campos sin dato muestran `—`.
+- Probar `Filter routes` (destino, gateway, flags, interfaz, familia), ordenar cada columna y
+  comprobar que el botón Refresh y el refresco automático actualizan la tabla.
+- **Resolve names** (compartido con Connections/Filter, `--networking-resolve-names`): apagado
+  Destination/Gateway muestran la IP; al activarlo cambian a hostname (manteniendo `/NN` en el
+  destino) a medida que terminan las consultas PTR, conservan la IP si no hay PTR y el tooltip
+  muestra `hostname · valor original`.
 
 Tabla de Processes (flujos + sockets):
 

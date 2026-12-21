@@ -10,7 +10,7 @@ struct NetworkingFilterBar: View {
         switch tab {
         case .connections: connectionsFilters
         case .processes: processFilters
-        case .interfaces, .dns, .filter: EmptyView()
+        case .interfaces, .routes, .dns, .filter: EmptyView()
         }
     }
 

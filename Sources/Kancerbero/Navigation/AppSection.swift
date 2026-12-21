@@ -100,6 +100,7 @@ protocol PillTabItem: CaseIterable, Identifiable, Hashable {
 
 enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     case interfaces
+    case routes
     case connections
     case processes
     case dns
@@ -110,6 +111,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     var title: String {
         switch self {
         case .interfaces: return String(localized: "Interfaces", comment: "Networking tab")
+        case .routes: return String(localized: "Routes", comment: "Networking tab")
         case .connections: return String(localized: "Connections", comment: "Networking tab")
         case .processes: return String(localized: "Processes", comment: "Networking tab")
         case .dns: return String(localized: "DNS", comment: "Networking tab")
@@ -120,6 +122,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     var systemImage: String {
         switch self {
         case .interfaces: return "network"
+        case .routes: return "arrow.triangle.branch"
         case .connections: return "point.3.connected.trianglepath.dotted"
         case .processes: return "list.bullet"
         case .dns: return "globe"
@@ -130,6 +133,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
     var tint: Color {
         switch self {
         case .interfaces: return Color(red: 0.16, green: 0.62, blue: 0.94)
+        case .routes: return Color(red: 0.35, green: 0.58, blue: 0.95)
         case .connections: return Color(red: 0.20, green: 0.70, blue: 0.62)
         case .processes: return Color(red: 0.55, green: 0.45, blue: 0.92)
         case .dns: return Color(red: 0.20, green: 0.62, blue: 0.72)
@@ -151,6 +155,7 @@ enum NetworkingTab: String, CaseIterable, Identifiable, Hashable, PillTabItem {
         case "2": return .processes
         case "3": return .filter
         case "4": return .dns
+        case "5": return .routes
         default: return nil
         }
     }

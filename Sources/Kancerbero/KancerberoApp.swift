@@ -6,6 +6,7 @@ struct KancerberoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var disk = DiskModel()
+    @State private var routeTable = RouteTableModel()
     @State private var applications = ApplicationsModel()
     @State private var ui = UIState()
     @State private var filter = FilterModel()
@@ -59,6 +60,7 @@ struct KancerberoApp: App {
             RootView()
                 .environment(model)
                 .environment(disk)
+                .environment(routeTable)
                 .environment(applications)
                 .environment(ui)
                 .environment(filter)
@@ -160,6 +162,7 @@ struct KancerberoApp: App {
                 Button("Refresh Now") {
                     model.refreshNow()
                     Task { await disk.refreshInventory(force: true) }
+                    Task { await routeTable.refresh() }
                     Task {
                         if currentApplicationsTab == .homebrew {
                             await homebrew.refresh(force: true)
