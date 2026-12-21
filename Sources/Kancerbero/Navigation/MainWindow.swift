@@ -37,8 +37,20 @@ struct MainWindowReader: NSViewRepresentable {
 }
 
 final class WindowTrackingView: NSView {
+    /// AppKit frame autosave: restores the size/position the user left the
+    /// main window in when it is reopened or the app is launched again.
+    private static let frameAutosaveName = "KancerberoMainWindow"
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         MainWindowRegistry.shared.window = self.window
+        // Screenshot runs force size and position; they must not overwrite the
+        // frame the user left the window in.
+        guard let window,
+              !CommandLine.arguments.contains("--screenshot"),
+              !CommandLine.arguments.contains("--screenshot-dock") else { return }
+        if window.frameAutosaveName != Self.frameAutosaveName {
+            window.setFrameAutosaveName(Self.frameAutosaveName)
+        }
     }
 }

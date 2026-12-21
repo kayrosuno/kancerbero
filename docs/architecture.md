@@ -15,7 +15,9 @@
 ## UI
 
 - `RootView`: `NavigationSplitView` con `columnVisibility`; sidebar colapsable con
-  `SidebarCommands()` y el toggle nativo de la toolbar. La columna tiene ancho fijo
+  `SidebarCommands()` y el toggle nativo de la toolbar. La visibilidad (desplegada o `.detailOnly`)
+  persiste en `UserDefaults` (`mainSidebarCollapsed`) y se restaura al reabrir la ventana principal;
+  `--sidebar-collapsed` y las ejecuciones de captura no escriben esa preferencia. La columna tiene ancho fijo
   (`KBTheme.sidebarWidth`), y el mínimo de la ventana se deriva de la visibilidad: 1340 pt con la
   sidebar y 1088 pt cuando está oculta (`.detailOnly`), de modo que al redimensionar la sidebar
   nunca se recorta y, al ocultarla, el contenido aprovecha el espacio liberado.
@@ -378,7 +380,10 @@
   el arranque, un snapshot cada 15 s (solo cambios) y el cierre; el daemon y la extensión siguen
   usando solo el log unificado. No se registran endpoints, IPs, dominios DNS ni rutas de usuario.
 - Persistencia: `@AppStorage("selectedSection")`, `@AppStorage("networkingTab")`,
-  `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")` y `@AppStorage("dockIconStyle")`. El
+  `@AppStorage("diskTab")`, `@AppStorage("applicationsTab")`, `@AppStorage("dockIconStyle")` y
+  `mainSidebarCollapsed`. El marco de la ventana principal se guarda con el autosave de AppKit
+  (`setFrameAutosaveName("KancerberoMainWindow")`) y se restaura al reabrirla; las capturas con
+  `--screenshot` no lo sobrescriben. El
   estado de UI de cada sección (filtros, tarjeta activa, selección,
   panel de detalle, tablas expandidas y la fracción del split de Homebrew) vive en `UIState`, un
   `@Observable` inyectado desde

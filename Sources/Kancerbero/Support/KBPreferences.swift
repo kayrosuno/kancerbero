@@ -31,6 +31,10 @@ enum KBPreferences {
     static let appLanguageKey = "appLanguage"
     static let appLanguageDefault = KBAppLanguage.system.rawValue
 
+    /// Whether the main dashboard sidebar was collapsed when the window was
+    /// last shown. Restored when the main window is reopened.
+    static let mainSidebarCollapsedKey = "mainSidebarCollapsed"
+
     /// Window (seconds) in which a connection that moved data still counts as
     /// active. The list is the set of supported values; the default is 10 and
     /// the effective minimum is 5.

@@ -25,8 +25,25 @@ struct RootView: View {
     /// Binding over `filter.pending`) so `dismiss()` always closes the sheet.
     @State private var approvalRequest: FilterRequest?
 
+    /// Command-line and screenshot launches must not overwrite the sidebar
+    /// visibility the user left the main window in.
+    private static let sidebarPersistenceDisabled =
+        CommandLine.arguments.contains("--sidebar-collapsed")
+            || CommandLine.arguments.contains("--screenshot")
+            || CommandLine.arguments.contains("--screenshot-dock")
+
     init() {
-        let collapsed = CommandLine.arguments.contains("--sidebar-collapsed")
+        let arguments = CommandLine.arguments
+        let collapsed: Bool
+        if arguments.contains("--sidebar-collapsed") {
+            collapsed = true
+        } else if arguments.contains("--screenshot")
+                    || arguments.contains("--screenshot-dock") {
+            collapsed = false
+        } else {
+            collapsed = UserDefaults.standard.bool(
+                forKey: KBPreferences.mainSidebarCollapsedKey)
+        }
         _columnVisibility = State(initialValue: collapsed ? .detailOnly : .all)
     }
 
@@ -301,6 +318,11 @@ struct RootView: View {
         .onChange(of: appearanceRaw) { _, raw in
             KBAppearance.apply(
                 KBAppearanceMode(rawValue: raw) ?? .system)
+        }
+        .onChange(of: columnVisibility) { _, visibility in
+            guard !Self.sidebarPersistenceDisabled else { return }
+            UserDefaults.standard.set(visibility == .detailOnly,
+                                      forKey: KBPreferences.mainSidebarCollapsedKey)
         }
         .onReceive(NotificationCenter.default.publisher(for: .kbSelectSection)) { notification in
             guard let raw = notification.object as? String,
