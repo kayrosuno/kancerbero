@@ -176,6 +176,10 @@ final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
                  error: Error?) {
         guard let error else { return }
+        let nsError = error as NSError
+        // SUNoUpdateError (1001): Sparkle reports it after the "You're up to
+        // date" dialog is dismissed. The state is already .upToDate.
+        if nsError.domain == SUSparkleErrorDomain, nsError.code == 1_001 { return }
         model?.noteFailure(error)
     }
 }
