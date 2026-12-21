@@ -56,7 +56,7 @@ struct MenuBarPanelView: View {
     private var filterStatusSection: some View {
         VStack(alignment: .leading, spacing: 7) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(status.health.systemValue)
+                Text("Status: \(status.health.systemValue)")
                     .font(.system(size: 12, weight: .medium))
                 Text(filterStatusDescription)
                     .font(.system(size: 11))
@@ -65,11 +65,21 @@ struct MenuBarPanelView: View {
             }
             .help(Text(status.health.help))
 
-            HStack(spacing: 14) {
-                metric("Processed", status.processedFlows)
-                metric("Allowed", status.allowedFlows)
-                metric("Denied", status.deniedFlows)
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 2) {
+                GridRow {
+                    Text("Processed")
+                    Text("Allowed")
+                    Text("Denied")
+                }
+                .foregroundStyle(.secondary)
+                GridRow {
+                    Text(verbatim: "\(status.processedFlows)")
+                    Text(verbatim: "\(status.allowedFlows)")
+                    Text(verbatim: "\(status.deniedFlows)")
+                }
+                .font(.system(size: 11).monospacedDigit())
             }
+            .font(.system(size: 11))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
@@ -94,17 +104,6 @@ struct MenuBarPanelView: View {
         case .failed:
             return "The filter stopped with an error."
         }
-    }
-
-    private func metric(_ title: LocalizedStringKey, _ value: Int) -> some View {
-        HStack(spacing: 4) {
-            Text(title)
-                .foregroundStyle(.secondary)
-            Text(verbatim: "\(value)")
-                .font(.system(size: 11).monospacedDigit())
-        }
-        .font(.system(size: 11))
-        .accessibilityElement(children: .combine)
     }
 
     private var rulesSection: some View {
