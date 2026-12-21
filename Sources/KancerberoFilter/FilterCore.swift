@@ -162,7 +162,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             // The DNS proxy relays upstream DNS from this same process. Do not
             // filter or record our own relay, even with "block all" armed, or
             // enabling the block would also break name resolution.
+            let ownPath = Bundle.main.executablePath ?? CommandLine.arguments.first ?? ""
             let isOwnRelay = identity.pid == getpid()
+                || (!identity.path.isEmpty && identity.path == ownPath)
             let rule = isOwnRelay || identity.path.isEmpty
                 ? nil
                 : rules.first(where: { $0.executablePath == identity.path })

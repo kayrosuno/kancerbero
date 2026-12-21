@@ -23,6 +23,11 @@ final class DNSFlowSession: @unchecked Sendable {
         var record: DNSQueryRecord
     }
 
+    private struct UpstreamKey: Hashable {
+        var resolver: DNSResolver
+        var clientEndpoint: NWEndpoint?
+    }
+
     private enum RelayError: Error {
         case noResolver
         case noConnection
@@ -36,9 +41,10 @@ final class DNSFlowSession: @unchecked Sendable {
     private let identity: FilterProcessIdentity
     private let isUDP: Bool
     private let tcpResolver: DNSResolver?
+    private let tcpRemoteEndpoint: NWEndpoint?
     private let log = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "dns")
 
-    private var upstreams: [DNSResolver: NWConnection] = [:]
+    private var upstreams: [UpstreamKey: NWConnection] = [:]
     private var pending: [QueryKey: PendingQuery] = [:]
     private var tcpOut = DNSTCPFramer()
     private var tcpIn = DNSTCPFramer()
@@ -61,10 +67,12 @@ final class DNSFlowSession: @unchecked Sendable {
         if let tcp = flow as? NEAppProxyTCPFlow {
             isUDP = false
             let endpoint = initialRemoteEndpoint ?? tcp.remoteFlowEndpoint
+            tcpRemoteEndpoint = endpoint
             tcpResolver = DNSResolver(endpoint: endpoint) ?? resolvers.first
         } else {
             isUDP = true
             tcpResolver = nil
+            tcpRemoteEndpoint = nil
         }
     }
 
@@ -173,7 +181,7 @@ final class DNSFlowSession: @unchecked Sendable {
 
         // Forward first. The serial queue guarantees the pending entry created
         // below exists before a response callback can run.
-        forwardUDP(data, resolver: resolver)
+        forwardUDP(data, resolver: resolver, clientEndpoint: remoteEndpoint)
 
         guard let message = try? DNSMessageParser.parse(data),
               !message.isResponse else {
@@ -182,23 +190,29 @@ final class DNSFlowSession: @unchecked Sendable {
         registerQueries(message, resolver: resolver, transport: "udp")
     }
 
-    private func forwardUDP(_ data: Data, resolver: DNSResolver) {
-        guard let connection = upstream(resolver: resolver, udp: true) else {
+    private func forwardUDP(_ data: Data,
+                            resolver: DNSResolver,
+                            clientEndpoint: NWEndpoint) {
+        guard let connection = upstream(resolver: resolver,
+                                        udp: true,
+                                        clientEndpoint: clientEndpoint) else {
             fail(RelayError.noConnection, message: "DNS upstream connection failed")
             return
         }
+        let key = UpstreamKey(resolver: resolver, clientEndpoint: clientEndpoint)
         connection.send(content: data, completion: .contentProcessed { [weak self] error in
             guard error != nil, let self else { return }
             self.queue.async { [self] in
                 self.engine?.noteError("DNS upstream send failed")
-                self.cancelUpstream(resolver)
+                self.cancelUpstream(key)
             }
         })
     }
 
-    private func handleUDPResponse(_ data: Data, resolver: DNSResolver) {
+    private func handleUDPResponse(_ data: Data, key: UpstreamKey) {
         guard let udp = flow as? NEAppProxyUDPFlow else { return }
-        udp.writeDatagrams([(data, resolver.endpoint)]) { [weak self] error in
+        let replyEndpoint = key.clientEndpoint ?? key.resolver.endpoint
+        udp.writeDatagrams([(data, replyEndpoint)]) { [weak self] error in
             guard error != nil, let self else { return }
             self.queue.async { self.engine?.noteError("DNS datagram write failed") }
         }
@@ -207,7 +221,7 @@ final class DNSFlowSession: @unchecked Sendable {
               message.isResponse else {
             return
         }
-        applyResponse(message, resolver: resolver, transport: "udp")
+        applyResponse(message, resolver: key.resolver, transport: "udp")
     }
 
     // MARK: - TCP
@@ -269,71 +283,97 @@ final class DNSFlowSession: @unchecked Sendable {
 
     // MARK: - Upstream connections
 
-    private func upstream(resolver: DNSResolver, udp: Bool) -> NWConnection? {
-        if let existing = upstreams[resolver] { return existing }
+    private func upstream(resolver: DNSResolver,
+                          udp: Bool,
+                          clientEndpoint: NWEndpoint? = nil) -> NWConnection? {
+        let key = UpstreamKey(resolver: resolver,
+                              clientEndpoint: udp ? clientEndpoint : nil)
+        if let existing = upstreams[key] { return existing }
 
         let parameters: NWParameters = udp ? .udp : .tcp
-        flow.setMetadata(on: parameters)
-        let connection = NWConnection(to: resolver.endpoint, using: parameters)
+        // Do not copy the proxied flow's metadata onto the relay connection:
+        // the upstream must stay attributed to this extension so the content
+        // filter allows it as its own relay and the DNS proxy does not route
+        // it back into itself.
+        let target = upstreamTarget(resolver: resolver,
+                                    udp: udp,
+                                    clientEndpoint: clientEndpoint)
+        let connection = NWConnection(to: target, using: parameters)
         connection.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             self.queue.async {
                 switch state {
                 case .failed:
                     if self.isUDP {
-                        self.cancelUpstream(resolver)
+                        self.cancelUpstream(key)
                     } else {
                         self.fail(RelayError.noConnection,
                                   message: "DNS upstream connection failed")
                     }
                 case .cancelled:
-                    self.cancelUpstream(resolver)
+                    self.cancelUpstream(key)
                 default:
                     break
                 }
             }
         }
         connection.start(queue: queue)
-        upstreams[resolver] = connection
+        upstreams[key] = connection
         if udp {
-            receiveUDP(resolver: resolver)
+            receiveUDP(key: key)
         } else {
             receiveTCP(resolver: resolver)
         }
         return connection
     }
 
-    private func cancelUpstream(_ resolver: DNSResolver) {
-        if let connection = upstreams.removeValue(forKey: resolver) {
+    /// Uses the exact endpoint supplied by the client when it is a numeric
+    /// host so scope/interface metadata survives; otherwise falls back to the
+    /// numeric system resolver.
+    private func upstreamTarget(resolver: DNSResolver,
+                                udp: Bool,
+                                clientEndpoint: NWEndpoint?) -> NWEndpoint {
+        if udp, let clientEndpoint, DNSResolver(endpoint: clientEndpoint) != nil {
+            return clientEndpoint
+        }
+        if !udp, let tcpRemoteEndpoint, DNSResolver(endpoint: tcpRemoteEndpoint) != nil {
+            return tcpRemoteEndpoint
+        }
+        return resolver.endpoint
+    }
+
+    private func cancelUpstream(_ key: UpstreamKey) {
+        if let connection = upstreams.removeValue(forKey: key) {
             connection.cancel()
         }
     }
 
-    private func receiveUDP(resolver: DNSResolver) {
-        guard let connection = upstreams[resolver] else { return }
+    private func receiveUDP(key: UpstreamKey) {
+        guard let connection = upstreams[key] else { return }
         connection.receiveMessage { [weak self] data, _, isComplete, error in
             guard let self else { return }
             self.queue.async { [self] in
                 guard !self.closed else { return }
                 if error != nil {
                     self.engine?.noteError("DNS upstream receive failed")
-                    self.cancelUpstream(resolver)
+                    self.cancelUpstream(key)
                     return
                 }
                 if let data, !data.isEmpty {
-                    self.handleUDPResponse(data, resolver: resolver)
+                    self.handleUDPResponse(data, key: key)
                 }
                 if isComplete {
-                    self.cancelUpstream(resolver)
+                    self.cancelUpstream(key)
                 } else {
-                    self.receiveUDP(resolver: resolver)
+                    self.receiveUDP(key: key)
                 }
             }
         }
     }
 
     private func receiveTCP(resolver: DNSResolver) {
-        guard let connection = upstreams[resolver] else { return }
+        let key = UpstreamKey(resolver: resolver, clientEndpoint: nil)
+        guard let connection = upstreams[key] else { return }
         connection.receive(minimumIncompleteLength: 1,
                            maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             guard let self else { return }
@@ -358,7 +398,7 @@ final class DNSFlowSession: @unchecked Sendable {
                 }
                 if isComplete {
                     self.flow.closeWriteWithError(nil)
-                    self.cancelUpstream(resolver)
+                    self.cancelUpstream(key)
                 } else {
                     self.receiveTCP(resolver: resolver)
                 }

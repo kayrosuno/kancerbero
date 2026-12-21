@@ -2,6 +2,7 @@ import Foundation
 import Network
 import NetworkExtension
 import Darwin
+import os
 
 /// macOS DNS proxy provider. The system routes cleartext DNS flows (UDP and
 /// TCP port 53) through it; each flow is relayed to its original resolver by
@@ -9,6 +10,7 @@ import Darwin
 /// `FilterDataProvider`.
 final class DNSProxyProvider: NEDNSProxyProvider, NEAppProxyUDPFlowHandling {
     private let core = FilterCore.shared
+    private let log = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "dns")
 
     override func startProxy(options: [String: Any]? = nil,
                              completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
@@ -37,6 +39,7 @@ final class DNSProxyProvider: NEDNSProxyProvider, NEAppProxyUDPFlowHandling {
         // into this provider. The system is expected not to route it here.
         let identity = FilterProcessIdentity.resolve(metaData: flow.metaData)
         if identity.pid == getpid() {
+            log.debug("rejecting own DNS relay flow")
             return false
         }
         let resolvers = DNSResolverSelector.resolvers(from: systemDNSSettings)

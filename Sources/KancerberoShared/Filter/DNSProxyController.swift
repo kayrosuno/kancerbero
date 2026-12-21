@@ -52,6 +52,7 @@ final class DNSProxyController {
     private var context = ExtensionContext()
     private var managerError: String?
     private var observer: NSObjectProtocol?
+    private var recoveryTask: Task<Void, Never>?
     private let log = Logger(subsystem: "uno.kayros.kancerbero.filter", category: "dns-controller")
 
     private let requireEmbeddedExtension: Bool
@@ -97,6 +98,8 @@ final class DNSProxyController {
     }
 
     func stop() {
+        recoveryTask?.cancel()
+        recoveryTask = nil
         if let observer {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -234,6 +237,7 @@ final class DNSProxyController {
     // MARK: - State
 
     private func applyState() {
+        defer { scheduleRecoveryIfNeeded() }
         if !context.supported || !isSupported {
             state = .unsupported
             return
@@ -263,6 +267,56 @@ final class DNSProxyController {
         } else {
             state = .notInstalled
         }
+    }
+
+    /// If the manager is enabled but the extension/provider stops responding,
+    /// macOS keeps routing all cleartext DNS to a dead proxy. Disable the
+    /// configuration after a grace period so normal DNS is restored without a
+    /// reboot.
+    private func scheduleRecoveryIfNeeded() {
+        let needsRecovery = isManagerEnabled
+            && context.supported
+            && isSupported
+            && !context.activating
+            && !context.requiresApproval
+            && (!context.connected || context.providerRunning != true)
+        guard needsRecovery else {
+            recoveryTask?.cancel()
+            recoveryTask = nil
+            return
+        }
+        guard recoveryTask == nil else { return }
+        recoveryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, let self else { return }
+            await self.performDNSRecoveryIfNeeded()
+        }
+    }
+
+    private func performDNSRecoveryIfNeeded() async {
+        guard isManagerEnabled,
+              !context.activating,
+              !context.requiresApproval,
+              (!context.connected || context.providerRunning != true)
+        else {
+            recoveryTask = nil
+            scheduleRecoveryIfNeeded()
+            return
+        }
+        recoveryTask = nil
+        let message = String(
+            localized: "DNS capture was turned off because the network extension stopped responding. Normal DNS has been restored.",
+            comment: "DNS recovery")
+        log.error("DNS proxy unavailable; disabling capture to restore system DNS")
+        FilterLog.warning("DNS proxy unavailable; disabled DNS capture to restore system DNS")
+        let disabled = await disable()
+        guard disabled else {
+            scheduleRecoveryIfNeeded()
+            return
+        }
+        lastError = message
+        managerError = message
+        applyState()
     }
 
     private func fail(_ error: Error, context message: String) {

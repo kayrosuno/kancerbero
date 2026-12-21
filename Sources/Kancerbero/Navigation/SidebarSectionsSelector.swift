@@ -1,59 +1,34 @@
 import SwiftUI
 
-/// Section switcher shown in the title bar while the sidebar is collapsed.
-/// On macOS 26+ each section is an individual glass button matching the
-/// appearance toolbar button; older systems keep the native segmented Picker.
-struct SidebarSectionsSelector: View {
-    let currentSection: AppSection
-    let onSelect: (AppSection) -> Void
+/// Individual section button matching the appearance toolbar button: icon
+/// only, no background box, and the standard toolbar height.
+struct SidebarSectionButton: View {
+    let section: AppSection
+    let selected: Bool
+    let action: () -> Void
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            HStack(spacing: 4) {
-                ForEach(AppSection.allCases) { section in
-                    glassButton(section)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Section")
-            .help("Switch section")
-        } else {
-            legacyPicker
-        }
-    }
-
-    @available(macOS 26.0, *)
-    @ViewBuilder
-    private func glassButton(_ section: AppSection) -> some View {
-        let selected = section == currentSection
-        if selected {
-            iconButton(section, selected: true)
-                .buttonStyle(.glassProminent)
-                .tint(section.tint)
-        } else {
-            iconButton(section, selected: false)
-                .buttonStyle(.glass)
-        }
-    }
-
-    private func iconButton(_ section: AppSection, selected: Bool) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.2)) {
-                onSelect(section)
-            }
-        } label: {
+        Button(action: action) {
             Image(systemName: section.systemImage)
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 24, height: 24)
+                .fontWeight(selected ? .semibold : .regular)
+                .foregroundStyle(selected ? section.tint : Color.primary)
+                .frame(width: 26, height: 24)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(section.title)
         .accessibilityValue(selected ? "Selected" : "Not selected")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(section.title)
     }
+}
 
-    private var legacyPicker: some View {
+/// Legacy segmented section switcher for macOS versions before Liquid Glass.
+struct SidebarSectionsSelector: View {
+    let currentSection: AppSection
+    let onSelect: (AppSection) -> Void
+
+    var body: some View {
         picker
             .padding(2)
             .background(.ultraThinMaterial,

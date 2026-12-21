@@ -27,7 +27,7 @@ final class DNSProxyEngine: @unchecked Sendable {
     private var running = false
 
     private let maxRecords = 500
-    private let maxSessions = 64
+    private let maxSessions = 512
     private let pendingTimeout: TimeInterval = 5
 
     init(queue: DispatchQueue = DispatchQueue(label: "uno.kayros.kancerbero.filter.dns")) {

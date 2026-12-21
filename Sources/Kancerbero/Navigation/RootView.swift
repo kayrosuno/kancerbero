@@ -184,13 +184,36 @@ struct RootView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if columnVisibility == .detailOnly {
-                    SidebarSectionsSelector(currentSection: currentSection,
-                                            onSelect: selectSection)
-                        .padding(.trailing, 8)
+            if #available(macOS 26.0, *) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if columnVisibility == .detailOnly {
+                        GlassEffectContainer(spacing: 0) {
+                            HStack(spacing: 4) {
+                                ForEach(AppSection.allCases) { section in
+                                    SidebarSectionButton(section: section,
+                                                         selected: currentSection == section) {
+                                        selectSection(section)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                        }
+                        .padding(.trailing, 6)
+                    }
                 }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if columnVisibility == .detailOnly {
+                        SidebarSectionsSelector(currentSection: currentSection,
+                                                onSelect: selectSection)
+                    }
+                }
+            }
 
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button(action: toggleAppearance) {
                     Image(systemName: appearanceIsDark ? "sun.max" : "moon")
                 }
