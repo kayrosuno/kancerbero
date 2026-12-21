@@ -6,7 +6,7 @@ import KancerberoCore
 struct NetworkStatisticsCard: View {
     let rates: KBRates
     let counters: KBCounters
-    let isLive: Bool
+    let status: LiveStatus
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -44,17 +44,12 @@ struct NetworkStatisticsCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 4)
-            LiveDot(isLive: isLive)
-                .accessibilityHidden(true)
-            Text(isLive ? "live" : "paused")
-                .font(.system(size: 8, weight: .medium))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
+            LiveStatusText(status: status)
         }
         .frame(height: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Network statistics")
-        .accessibilityValue(isLive ? "Live" : "Paused")
+        .accessibilityValue(status.accessibilityLabel)
     }
 
     // MARK: - Rates

@@ -90,7 +90,7 @@ struct NetworkingView: View {
 
         let statistics = NetworkStatisticsCard(rates: rates,
                                                counters: model.systemCounters,
-                                               isLive: model.isLive)
+                                               status: model.liveStatus)
 
         VStack(spacing: 14) {
             HStack(spacing: 10) {

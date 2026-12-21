@@ -177,6 +177,18 @@ final class AppModel {
         return Date().timeIntervalSince(lastUpdate) < max(3.0, interval * 2.5)
     }
 
+    /// Live/paused/loading/unavailable state shared by the sidebar header,
+    /// status bar and statistics cards.
+    var liveStatus: LiveStatus {
+        if isPaused { return .paused }
+        if isLive { return .live }
+        if lastUpdate == nil {
+            return lastError == nil ? .loading : .unavailable
+        }
+        if lastError != nil { return .unavailable }
+        return .paused
+    }
+
     private let collector = CollectionActor()
     private var daemonSource: DaemonMetricsSource?
     private var signalingKeys: Set<KBProcessKey> = []

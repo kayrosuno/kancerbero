@@ -134,6 +134,15 @@ struct RootView: View {
         columnVisibility == .detailOnly ? Self.contentMinWidth : Self.windowMinWidth
     }
 
+    @ViewBuilder
+    private var sectionsToolbarSelector: some View {
+        if columnVisibility == .detailOnly {
+            SidebarSectionsChipBar(currentSection: currentSection,
+                                   onSelect: selectSection)
+                .padding(.trailing, 6)
+        }
+    }
+
     private var appearanceMode: KBAppearanceMode {
         KBAppearanceMode(rawValue: appearanceRaw) ?? .system
     }
@@ -203,30 +212,12 @@ struct RootView: View {
         .toolbar {
             if #available(macOS 26.0, *) {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if columnVisibility == .detailOnly {
-                        GlassEffectContainer(spacing: 0) {
-                            HStack(spacing: 2) {
-                                ForEach(AppSection.allCases) { section in
-                                    SidebarSectionButton(section: section,
-                                                         selected: currentSection == section) {
-                                        selectSection(section)
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 2)
-                            .glassEffect(.regular.interactive(), in: Capsule())
-                        }
-                        .padding(.trailing, 6)
-                    }
+                    sectionsToolbarSelector
                 }
                 .sharedBackgroundVisibility(.hidden)
             } else {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if columnVisibility == .detailOnly {
-                        SidebarSectionsSelector(currentSection: currentSection,
-                                                onSelect: selectSection)
-                    }
+                    sectionsToolbarSelector
                 }
             }
 

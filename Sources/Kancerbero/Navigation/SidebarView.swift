@@ -90,7 +90,7 @@ struct SidebarView: View {
             .accessibilityLabel("Kancerbero, open System status")
 
             Spacer()
-            LiveDot(isLive: model.isLive)
+            LiveStatusView(status: model.liveStatus)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

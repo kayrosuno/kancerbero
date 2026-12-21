@@ -77,14 +77,14 @@ struct StatusBar: View {
     private var metrics: some View {
         switch section {
         case .networking:
-            LiveDot(isLive: model.isLive)
+            LiveStatusView(status: model.liveStatus)
             slot("\(model.processInventory.count) networked processes", width: 165)
             slot("\(model.sources.count) connections", width: 120)
             slot("RX \(KBFormat.bitRate(model.systemRates.rxBytesPerSecond))", width: 100)
             slot("TX \(KBFormat.bitRate(model.systemRates.txBytesPerSecond))", width: 100)
 
         case .disk:
-            LiveDot(isLive: disk.inventory != nil && !disk.isLoadingInventory)
+            LiveStatusView(status: diskLiveStatus)
             slot("\(DiskMetrics.physicalDiskCount(disk.inventory)) disks", width: 80)
             slot("\(DiskMetrics.mountedVolumeCount(disk.inventory)) volumes", width: 90)
             slot("\(KBFormat.bytes(DiskMetrics.capacityBytes(disk.inventory), units: diskUnits)) total", width: 100)
@@ -99,7 +99,7 @@ struct StatusBar: View {
 
         case .daemons:
             let entries = model.daemonEntries
-            LiveDot(isLive: isDaemonsLive)
+            LiveStatusView(status: daemonsLiveStatus)
             slot("\(entries.count) services", width: 90)
             slot("\(entries.filter { $0.service.state == .running }.count) running", width: 90)
             slot("\(entries.filter { $0.service.state == .stopped }.count) stopped", width: 90)
@@ -115,8 +115,8 @@ struct StatusBar: View {
             }
 
         case .cpu:
+            LiveStatusView(status: cpuLiveStatus)
             if let cpu = model.hostMetrics?.cpu {
-                LiveDot(isLive: model.isLive)
                 slot("\(cpu.coreCount) cores", width: 70)
                 slot("CPU \(KBFormat.usagePercent(cpu.totalUsagePercent))", width: 90)
                 slot("Load \(KBFormat.load(cpu.load1))", width: 85)
@@ -135,8 +135,8 @@ struct StatusBar: View {
             }
 
         case .memory:
+            LiveStatusView(status: memoryLiveStatus)
             if let memory = model.hostMetrics?.memory {
-                LiveDot(isLive: model.isLive)
                 slot("\(KBFormat.bytes(memory.activityMonitorUsedBytes)) / \(KBFormat.bytes(memory.totalBytes))",
                      width: 150)
                 slot("Pressure \(memory.pressureLabel)", width: 95)
@@ -148,7 +148,7 @@ struct StatusBar: View {
             }
 
         case .energy:
-            LiveDot(isLive: model.isLive)
+            LiveStatusView(status: energyLiveStatus)
             if let power = model.hostMetrics?.power {
                 let charge = power.chargePercent.map { "\($0)%" } ?? "—"
                 slot(verbatim: power.hasBattery
@@ -357,5 +357,37 @@ struct StatusBar: View {
     private var isDaemonsLive: Bool {
         guard let date = model.daemonLastUpdate else { return false }
         return Date().timeIntervalSince(date) < 15 && model.daemonServicesError == nil
+    }
+
+    private var diskLiveStatus: LiveStatus {
+        if disk.inventoryError != nil { return .unavailable }
+        if disk.inventory == nil && disk.isLoadingInventory { return .loading }
+        if model.isPaused { return .paused }
+        if disk.inventory == nil { return .unavailable }
+        return model.isLive ? .live : .paused
+    }
+
+    private var daemonsLiveStatus: LiveStatus {
+        if model.daemonServicesError != nil { return .unavailable }
+        if model.isPaused { return .paused }
+        return isDaemonsLive ? .live : .paused
+    }
+
+    private var cpuLiveStatus: LiveStatus {
+        if model.isPaused { return .paused }
+        guard model.hostMetrics?.cpu != nil else { return .unavailable }
+        return model.isLive ? .live : .paused
+    }
+
+    private var memoryLiveStatus: LiveStatus {
+        if model.isPaused { return .paused }
+        guard model.hostMetrics?.memory != nil else { return .unavailable }
+        return model.isLive ? .live : .paused
+    }
+
+    private var energyLiveStatus: LiveStatus {
+        if model.isPaused { return .paused }
+        guard model.hostMetrics?.power != nil else { return .unavailable }
+        return model.isLive ? .live : .paused
     }
 }

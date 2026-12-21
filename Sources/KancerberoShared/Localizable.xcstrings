@@ -5377,6 +5377,16 @@
         }
       }
     },
+    "Data unavailable" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos no disponibles"
+          }
+        }
+      }
+    },
     "Data written" : {
       "localizations" : {
         "es" : {
@@ -8946,6 +8956,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cargados pero inactivos"
+          }
+        }
+      }
+    },
+    "loading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cargando"
+          }
+        }
+      }
+    },
+    "Loading data" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando datos"
           }
         }
       }
@@ -16828,6 +16858,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pueden buscar actualizaciones."
+          }
+        }
+      }
+    },
+    "unavailable" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no disponible"
           }
         }
       }

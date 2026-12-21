@@ -167,21 +167,12 @@ struct DiskIOView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
             Spacer(minLength: 4)
-            LiveDot(isLive: model.isLive)
-                .accessibilityHidden(true)
-            Text(model.isLive
-                 ? LocalizedStringKey("live")
-                 : LocalizedStringKey("paused"))
-                .font(.system(size: 8, weight: .medium))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
+            LiveStatusText(status: model.liveStatus)
         }
         .frame(height: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Disk statistics")
-        .accessibilityValue(model.isLive
-                            ? LocalizedStringKey("Live")
-                            : LocalizedStringKey("Paused"))
+        .accessibilityValue(model.liveStatus.accessibilityLabel)
     }
 
     private var heroRows: some View {

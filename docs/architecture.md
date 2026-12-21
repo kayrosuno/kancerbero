@@ -21,23 +21,27 @@
   (`KBTheme.sidebarWidth`), y el mínimo de la ventana se deriva de la visibilidad: 1340 pt con la
   sidebar y 1088 pt cuando está oculta (`.detailOnly`), de modo que al redimensionar la sidebar
   nunca se recorta y, al ocultarla, el contenido aprovecha el espacio liberado.
-- El título es el nativo de la app (texto). Con la sidebar oculta (`.detailOnly`), un `if` inserta
-  `ToolbarItem(.principal)` con `SidebarSectionsSelector`, un `Picker(.segmented)` con los 7 iconos
-  de `AppSection`, dentro de una cápsula Liquid Glass propia (macOS 26+; `ultraThinMaterial` en
-  versiones anteriores) y con el fondo compartido del toolbar oculto. El item reserva 138 pt de
-  padding transparente a su derecha (2 × 69) para que el selector de 298 pt quede 69 pt a la
-  izquierda del centro principal, centrado en el hueco entre el título y el grupo trailing. Se usa
-  padding de layout, no `.offset`: el offset solo mueve el dibujo y deja fuera del frame del item
-  los 69 pt de la izquierda (el segmento Networking no recibía clics). El item se elimina por
-  completo al expandir la sidebar, así que no queda reborde. El grupo trailing no se toca y
-  conserva sus posiciones. La selección usa el mismo binding y la misma transacción.
+- El título es el nativo de la app (texto). Con la sidebar oculta (`.detailOnly`), un
+  `ToolbarItemGroup(.primaryAction)` inserta `SidebarSectionsChipBar` (con el fondo compartido del
+  toolbar oculto en macOS 26+): 7 chips con el estilo de `PillTabBar`, dentro de una cápsula
+  `.quaternary` con borde. Solo la sección activa muestra icono y título sobre el degradado de su
+  `tint` (con `matchedGeometryEffect` y sombra); las demás son píldoras solo con icono. El
+  selector se elimina por completo al expandir la sidebar y usa la misma transacción de selección
+  que el sidebar. La rama para macOS anteriores usa el mismo chip bar sin el modificador de fondo
+  compartido.
 - Gráficos temporales: todos usan un paso X fijo por slot (`ancho / (ventana - 1)`) con la muestra
   más reciente a la izquierda y la ventana completa de 60 muestras (120 en Traffic y Disk); así el
   contenido crece por slots en vez de estirarse con 2-3 muestras. Battery conserva su eje de 12 h
   y mapea cada muestra por su antigüedad real, sin anclar la primera al borde derecho.
 - `SidebarView`: selección propia con `matchedGeometryEffect` para Networking / Disk / Daemons /
-  CPU / Memory / Energy / Applications; cabecera con marca y estado live, engranaje de Settings
+  CPU / Memory / Energy / Applications; cabecera con marca y estado live (punto + texto
+  `live`/`paused`/`loading`/`unavailable` vía `LiveStatusView`), engranaje de Settings
   sobre el separador de estado y pie con fuente (daemon/local), privcheck y hora.
+- `LiveStatus`/`LiveDot`: estado compartido (`live`, `paused`, `loading`, `unavailable`) con
+  `LiveStatusText` para las cards (`Network statistics` y `Disk statistics` muestran solo el
+  texto, sin punto) y `LiveStatusView` (punto + texto) para `SidebarView` y `StatusBar`. El
+  `PulseRing` se dibuja en un `Canvas` centrado en su frame para quedar concéntrico con el
+  punto relleno, con pulso suave y tenue.
 - Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica el mismo
   resalte que Network statistics —material, lavado y borde degradados con el color de la tarjeta,
   y sombra/borde más intensos en hover— a las franjas de Networking (incluida Traffic), CPU,
@@ -345,7 +349,8 @@
   `nil` para recuperar el icono de la app. `AppDelegate.applicationDockMenu` construye el submenú
   **Dock Icon** del clic derecho en el Dock: solo lee y escribe esa misma clave, y el controlador
   aplica el cambio en el siguiente refresco.
-- `StatusBar`: barra inferior contextual; muestra métricas de la sección activa y el estado global
+- `StatusBar`: barra inferior contextual; muestra métricas de la sección activa, el estado
+  `live`/`paused`/`loading`/`unavailable` (punto + texto) y el estado global
   del daemon/actualización de la fuente correspondiente.
 - `SystemStatusView`: ventana “System status” (escena `Window` con id `system-status`, abierta con
   `openWindow(id:)`) desde el indicador Local/Daemon del sidebar, el pill Local/Daemon de la
