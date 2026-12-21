@@ -161,6 +161,8 @@ final class AppModel {
     var daemonProcessesIncomplete = false
     var daemonReportedProcessCount = 0
     var daemonLocalProcessCount = 0
+    private var daemonIncompleteStreak = 0
+    private var daemonCompleteStreak = 0
 
     var daemonEntries: [DaemonListEntry] {
         DaemonDeduplicator.entries(system: systemDaemons, local: localDaemons)
@@ -1780,7 +1782,27 @@ final class AppModel {
             let missing = metadata.filter { !existing.contains($0.pid) }
             daemonReportedProcessCount = reported
             daemonLocalProcessCount = metadata.count
-            daemonProcessesIncomplete = !missing.isEmpty && !metadata.isEmpty
+            // The daemon snapshot and this local metadata snapshot are taken a
+            // moment apart, so normal process churn always leaves a few PIDs in
+            // `missing`. Only flag a genuinely old/truncating daemon when it
+            // reports fewer processes than macOS for several snapshots in a row.
+            let missingThreshold = max(8, metadata.count / 20)
+            let significantMissing = !metadata.isEmpty
+                && reported < metadata.count
+                && missing.count >= missingThreshold
+            if significantMissing {
+                daemonIncompleteStreak += 1
+                daemonCompleteStreak = 0
+                if daemonIncompleteStreak >= 3 {
+                    daemonProcessesIncomplete = true
+                }
+            } else {
+                daemonCompleteStreak += 1
+                daemonIncompleteStreak = 0
+                if daemonCompleteStreak >= 2 {
+                    daemonProcessesIncomplete = false
+                }
+            }
             if !missing.isEmpty {
                 patchedProcesses.append(contentsOf: missing)
                 patchedProcesses.sort { $0.pid < $1.pid }
@@ -1802,6 +1824,8 @@ final class AppModel {
             }
         } else {
             daemonProcessesIncomplete = false
+            daemonIncompleteStreak = 0
+            daemonCompleteStreak = 0
             daemonReportedProcessCount = patchedProcesses.count
             daemonLocalProcessCount = patchedProcesses.count
         }

@@ -566,7 +566,8 @@ struct SystemStatusView: View {
 
             card("Network Filter",
                  version: filterRunningVersion,
-                 versionLevel: filterVersionLevel) {
+                 versionLevel: filterVersionLevel,
+                 headerTint: filter.filterHealth == .running ? nil : .blue) {
                 cardColumn {
                     filterExtensionRow
                     filterConfigurationRow
@@ -594,9 +595,12 @@ struct SystemStatusView: View {
     private func card<Content: View>(_ title: LocalizedStringKey,
                                      version: String? = nil,
                                      versionLevel: StatusLevel = .info,
+                                     headerTint: Color? = nil,
                                      @ViewBuilder content: () -> Content) -> some View {
         // Cards without a running version (Data Access) get the accent tint.
-        let tint = version == nil ? Color.accentColor : versionLevel.color
+        // The Network Filter card overrides its header band with blue while
+        // the filter is not actually running.
+        let tint = headerTint ?? (version == nil ? Color.accentColor : versionLevel.color)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 sectionHeader(title)
@@ -872,13 +876,16 @@ struct SystemStatusView: View {
             detail = model.daemonProcessRunning
                 ? String(localized: "macOS has the background helper registered and its process is running.", comment: "System status")
                 : String(localized: "macOS has the background helper registered, but no daemon process is running.", comment: "System status")
+            actionTitle = String(localized: "Disable", comment: "System status action")
+            action = { Task { await model.unregisterDaemonService() } }
+            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .requiresApproval:
             level = .warning
             value = String(localized: "Needs approval", comment: "System status")
             detail = String(localized: "Approve Kancerbero in Login Items → Allow in the Background.", comment: "System status")
-            actionTitle = String(localized: "How to activate…", comment: "System status action")
-            action = { guide = .backgroundService }
-            actionDisabled = model.serviceActionInFlight
+            actionTitle = String(localized: "Enable", comment: "System status action")
+            action = { Task { await model.registerDaemonService() } }
+            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .notRegistered:
             if model.serviceNeedsApproval {
                 level = .error
@@ -888,10 +895,10 @@ struct SystemStatusView: View {
                 level = .warning
                 value = String(localized: "Not registered", comment: "System status")
                 detail = String(localized: "Enable it to collect other users and control system services.", comment: "System status")
-                actionTitle = String(localized: "How to activate…", comment: "System status action")
-                action = { guide = .backgroundService }
             }
-            actionDisabled = model.serviceActionInFlight
+            actionTitle = String(localized: "Enable", comment: "System status action")
+            action = { Task { await model.registerDaemonService() } }
+            actionDisabled = model.serviceActionInFlight || !model.canManageDaemonService
         case .notFound:
             level = .error
             value = String(localized: "Unavailable", comment: "System status")

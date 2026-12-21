@@ -265,7 +265,10 @@
   protegidos por SIP muestran `—`. `AppModel` fusiona
   `ProcessCollector.metadataSnapshot()`
   cuando el daemon reporta menos procesos que macOS y expone `daemonProcessesIncomplete`; System
-  status muestra el aviso y la tabla marca “N restricted”. Con el daemon root actualizado los
+  status muestra el aviso y la tabla marca “N restricted”. Para evitar falsos positivos por
+  churn normal (la lista del daemon y la metadata local se leen en instantes distintos) exige un
+  déficit real (`reported < local`), al menos `max(8, local/20)` PIDs ausentes y 3 snapshots
+  consecutivos; el aviso se limpia tras 2 snapshots sin déficit significativo. Con el daemon root actualizado los
   contadores e hilos están completos; sin root quedan restringidos.
 - **Kill de procesos.** Las tablas de procesos (CPU, Memory, Energy, Disk I/O y las dos de
   Networking) y el `ProcessInspectorView` comparten `ProcessKillControls`: una entrada destructiva
