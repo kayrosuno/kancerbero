@@ -21,12 +21,12 @@
         }
       }
     },
-    "Open Kancerbero to register the menu bar login item." : {
+    "Not registered. Open Settings → Interface → Menu bar and turn on “Show status icon in the menu bar” to enable and register the login item." : {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre Kancerbero para registrar el elemento de inicio de la barra de menús."
+            "value": "Sin registrar. Abre Ajustes → Interfaz → Barra de menús y activa «Mostrar icono de estado en la barra de menús» para activar y registrar el elemento de inicio."
           }
         }
       }
@@ -11098,6 +11098,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Kancerbero"
+          }
+        }
+      }
+    },
+    "Open Interface Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes de interfaz"
           }
         }
       }

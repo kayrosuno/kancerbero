@@ -5,6 +5,21 @@ enum SettingsWindow {
     static let id = "settings"
 }
 
+/// Cross-window request to open Settings on a concrete category. The pending
+/// value covers the case where the Settings window is created after the
+/// notification is posted.
+@MainActor
+enum SettingsNavigation {
+    static let selectCategoryNotification = Notification.Name("kancerbero.settings.selectCategory")
+    static var pendingCategory: SettingsCategory?
+
+    static func select(_ category: SettingsCategory) {
+        pendingCategory = category
+        NotificationCenter.default.post(name: selectCategoryNotification,
+                                        object: category.rawValue)
+    }
+}
+
 /// App-menu Settings… command (⌘,). The Settings window is a regular
 /// WindowGroup so it also appears in File → New and opens independently of
 /// the main dashboard.
@@ -118,6 +133,28 @@ struct SettingsView: View {
         }
         .onChange(of: appLanguageRaw) { _, raw in
             KBAppLanguageStore.apply(KBAppLanguage(rawValue: raw) ?? .system)
+        }
+        .onAppear {
+            applyPendingSettingsCategory()
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: SettingsNavigation.selectCategoryNotification)) { notification in
+            guard let raw = notification.object as? String,
+                  let selected = SettingsCategory(rawValue: raw) else { return }
+            SettingsNavigation.pendingCategory = nil
+            withAnimation(.snappy(duration: 0.22)) {
+                category = selected
+            }
+        }
+    }
+
+    private func applyPendingSettingsCategory() {
+        guard let pending = SettingsNavigation.pendingCategory else { return }
+        SettingsNavigation.pendingCategory = nil
+        if category != pending {
+            withAnimation(.snappy(duration: 0.22)) {
+                category = pending
+            }
         }
     }
 
@@ -614,7 +651,7 @@ struct SettingsView: View {
 
 // MARK: - Categories
 
-private enum SettingsCategory: String, CaseIterable, Identifiable {
+enum SettingsCategory: String, CaseIterable, Identifiable {
     case general
     case monitoring
     case interface

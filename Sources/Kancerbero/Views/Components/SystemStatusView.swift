@@ -1006,6 +1006,8 @@ struct SystemStatusView: View {
         let level: StatusLevel
         let value: String
         let detail: String
+        var actionTitle: String?
+        var action: (() -> Void)?
         switch status {
         case .enabled:
             level = .ok
@@ -1018,7 +1020,12 @@ struct SystemStatusView: View {
         case .notRegistered:
             level = .info
             value = String(localized: "Not registered", comment: "System status")
-            detail = String(localized: "Open Kancerbero to register the menu bar login item.", comment: "System status")
+            detail = String(localized: "Not registered. Open Settings → Interface → Menu bar and turn on “Show status icon in the menu bar” to enable and register the login item.", comment: "System status")
+            actionTitle = String(localized: "Open Interface Settings", comment: "System status action")
+            action = {
+                SettingsNavigation.select(.interface)
+                openWindow(id: SettingsWindow.id)
+            }
         case .notFound:
             level = .error
             value = String(localized: "Unavailable", comment: "System status")
@@ -1031,7 +1038,10 @@ struct SystemStatusView: View {
         return statusRow(level,
                          title: String(localized: "Menu bar icon", comment: "System status"),
                          value: value,
-                         detail: detail)
+                         detail: detail,
+                         actionTitle: actionTitle,
+                         actionDisabled: model.menuBarServiceActionInFlight,
+                         action: action)
     }
 
     private var daemonProcessRow: some View {
