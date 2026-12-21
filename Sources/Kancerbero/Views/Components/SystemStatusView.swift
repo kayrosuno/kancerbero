@@ -324,13 +324,14 @@ struct SystemStatusView: View {
 #if APP_STORE
         return false
 #else
-        let daemonInactive = !model.usingDaemon && !model.isConnectingToDaemon
+        // Do not hide the tip for transient reconnect attempts: the daemon and
+        // filter retry loops flip `isConnecting` periodically while the
+        // component is still inactive, which used to make the banner blink.
+        let daemonInactive = !model.usingDaemon
         let daemonMismatch = model.usingDaemon
             && (model.daemonBuild != model.bundledDaemonBuild
                 || model.daemonVersion != model.bundledDaemonVersion)
         let filterInactive = filter.filterHealth != .running
-            && filter.filterHealth != .activating
-            && !filter.isConnecting
         let filterMismatch = filter.extensionNeedsUpdate
             || (filter.isConnected && !filter.extensionIsCurrent)
         return daemonInactive || daemonMismatch || filterInactive || filterMismatch
