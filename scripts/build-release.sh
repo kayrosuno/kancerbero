@@ -123,6 +123,17 @@ xcodebuild -project Kancerbero.xcodeproj -scheme Kancerbero \
 ./scripts/prepare-build-version.sh
 export KANCERBERO_VERSION_PREPARED=1
 
+COMPONENTS="$ROOT/Config/ComponentVersions.xcconfig"
+
+# Xcode writes literal MARKETING_VERSION / CURRENT_PROJECT_VERSION overrides
+# into project.pbxproj when a target's version is edited in General > Identity.
+# They shadow the component xcconfigs and only surface after a full build in
+# the filter version check, so verify the resolved values before building.
+require_setting KancerberoFilter MARKETING_VERSION \
+    "$(kancerbero_component_value "$COMPONENTS" KANCERBERO_FILTER_MARKETING_VERSION)"
+require_setting KancerberoFilter CURRENT_PROJECT_VERSION \
+    "$(kancerbero_component_value "$COMPONENTS" KANCERBERO_FILTER_BUILD_VERSION)"
+
 xcodebuild -project Kancerbero.xcodeproj -scheme Kancerbero \
     -configuration Release -derivedDataPath build build
 
@@ -130,7 +141,6 @@ APP="$ROOT/build/Build/Products/Release/Kancerbero.app"
 EXT="$APP/Contents/Library/SystemExtensions/uno.kayros.kancerbero.filter.systemextension"
 DAEMON="$APP/Contents/MacOS/KancerberoDaemon"
 PRODUCT_DAEMON="$ROOT/build/Build/Products/Release/KancerberoDaemon"
-COMPONENTS="$ROOT/Config/ComponentVersions.xcconfig"
 
 # The launchd Label, the MachServices key, the BundleProgram path and
 # KancerberoXPCNames.machService must stay in sync, or the app ships a daemon it
