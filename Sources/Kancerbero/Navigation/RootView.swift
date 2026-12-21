@@ -188,7 +188,7 @@ struct RootView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if columnVisibility == .detailOnly {
                         GlassEffectContainer(spacing: 0) {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 2) {
                                 ForEach(AppSection.allCases) { section in
                                     SidebarSectionButton(section: section,
                                                          selected: currentSection == section) {
@@ -196,7 +196,7 @@ struct RootView: View {
                                     }
                                 }
                             }
-                            .padding(.horizontal, 5)
+                            .padding(.horizontal, 4)
                             .padding(.vertical, 2)
                             .glassEffect(.regular.interactive(), in: Capsule())
                         }

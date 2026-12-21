@@ -10,9 +10,12 @@ struct SidebarSectionButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: section.systemImage)
-                .fontWeight(selected ? .semibold : .regular)
+                // Match the symbol size macOS gives standard toolbar buttons
+                // (17-18 pt); the plain button style would otherwise inherit
+                // the 13 pt body font and look smaller than its neighbours.
+                .font(.system(size: 18, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? section.tint : Color.primary)
-                .frame(width: 26, height: 24)
+                .frame(width: 32, height: 28)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
