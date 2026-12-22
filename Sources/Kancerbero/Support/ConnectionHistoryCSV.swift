@@ -37,6 +37,22 @@ enum ConnectionHistoryCSV {
         return lines.joined(separator: "\r\n") + "\r\n"
     }
 
+    /// Sanitized `<process>-connections-yyyyMMdd-HHmmss.csv` file name shared
+    /// by the connection history window and the process inspector.
+    static func fileName(processName: String, pid: Int32, date: Date = Date()) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_. "))
+        let sanitized = processName.unicodeScalars.map { scalar in
+            allowed.contains(scalar) ? String(scalar) : "-"
+        }.joined()
+        let trimmed = sanitized.trimmingCharacters(in: CharacterSet(charactersIn: "- "))
+        let base = trimmed.isEmpty ? "process-\(pid)" : trimmed
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return "\(base)-connections-\(formatter.string(from: date)).csv"
+    }
+
     static func escape(_ field: String) -> String {
         guard field.contains(",")
             || field.contains("\"")

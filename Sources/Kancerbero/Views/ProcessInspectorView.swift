@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import KancerberoCore
 import KancerberoFilterContract
 
@@ -47,6 +48,7 @@ struct ProcessInspectorWindowView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(FilterModel.self) private var filter
+    @Environment(UIState.self) private var ui
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(KBPreferences.diskUnitSystemKey)
@@ -65,6 +67,8 @@ struct ProcessInspectorWindowView: View {
     @State private var sawLiveProcess = false
     @State private var ended = false
     @State private var killConfirmation: ProcessKillConfirmation?
+    @State private var selectedConnectionID: String?
+    @State private var exportError: String?
 
     private var unitSystem: KBByteUnitSystem {
         KBByteUnitSystem.fromCommandLine()
@@ -154,6 +158,15 @@ struct ProcessInspectorWindowView: View {
         .navigationTitle(displayProcess?.name ?? "Process \(pid)")
         .navigationSubtitle(Text(verbatim: "PID \(pid)"))
         .processKillConfirmation($killConfirmation)
+        .alert("Export failed",
+               isPresented: Binding(
+                   get: { exportError != nil },
+                   set: { if !$0 { exportError = nil } }
+               )) {
+            Button("OK", role: .cancel) { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
+        }
         .task(id: key) {
             await refreshLoop()
         }
@@ -765,6 +778,13 @@ struct ProcessInspectorWindowView: View {
 
     // MARK: - Connection history
 
+    private var resolveNames: Binding<Bool> {
+        Binding(
+            get: { ui.networking.resolveNames },
+            set: { ui.networking.resolveNames = $0 }
+        )
+    }
+
     private func connectionsTab(_ process: KBProcessInfo) -> some View {
         let entries = ProcessConnectionHistory.entries(
             filterHistory: filter.history,
@@ -781,8 +801,93 @@ struct ProcessInspectorWindowView: View {
                     systemImage: "clock.arrow.circlepath",
                     description: Text("Connections and their history are recorded for the current session from the network filter and NetworkStatistics."))
             } else {
-                ConnectionHistoryTable(entries: entries, units: unitSystem)
+                VStack(spacing: 8) {
+                    connectionToolbar(entries: entries, process: process)
+                    ConnectionHistoryTable(
+                        entries: entries,
+                        units: unitSystem,
+                        selection: Binding(
+                            get: { selectedConnectionID },
+                            set: { selectedConnectionID = $0 }),
+                        hostName: { endpoint in
+                            ui.networking.resolveNames
+                                ? model.hostName(for: endpoint.address)
+                                : nil
+                        })
+                }
+                .onChange(of: entries.map(\.id), initial: true) { _, ids in
+                    guard let selected = selectedConnectionID,
+                          !ids.contains(selected) else { return }
+                    selectedConnectionID = nil
+                }
+                .task(id: hostNameRequestKey(for: entries)) {
+                    let key = hostNameRequestKey(for: entries)
+                    guard key.enabled else { return }
+                    model.requestHostNames(Array(key.addresses))
+                }
             }
+        }
+    }
+
+    private func connectionToolbar(entries: [ProcessConnectionHistoryEntry],
+                                   process: KBProcessInfo) -> some View {
+        HStack(spacing: 10) {
+            Spacer(minLength: 8)
+
+            Toggle("Resolve names", isOn: resolveNames)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help("Reverse-resolve the IP addresses of visible connections")
+
+            Button {
+                exportCSV(entries: entries, process: process)
+            } label: {
+                Label("Export CSV", systemImage: "square.and.arrow.up")
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("Export the displayed connections to a CSV file")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+    }
+
+    private struct ConnectionHostNameRequestKey: Hashable {
+        var enabled = false
+        var addresses: Set<String> = []
+    }
+
+    private func hostNameRequestKey(for entries: [ProcessConnectionHistoryEntry])
+        -> ConnectionHostNameRequestKey {
+        guard ui.networking.resolveNames else {
+            return ConnectionHostNameRequestKey()
+        }
+        let addresses = Set(entries.flatMap { entry in
+            [entry.local?.address, entry.remote?.address].compactMap { $0 }
+        }.filter { HostNameResolver.isResolvableAddress($0) })
+        return ConnectionHostNameRequestKey(enabled: true, addresses: addresses)
+    }
+
+    private func exportCSV(entries: [ProcessConnectionHistoryEntry],
+                           process: KBProcessInfo) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.canCreateDirectories = true
+        panel.title = String(localized: "Export connection history", comment: "Save panel title")
+        let name = process.name.isEmpty
+            ? String(localized: "Process \(process.pid)", comment: "Fallback process name")
+            : process.name
+        panel.nameFieldStringValue = ConnectionHistoryCSV.fileName(
+            processName: name,
+            pid: process.pid)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let csv = ConnectionHistoryCSV.string(for: entries)
+        do {
+            try Data(csv.utf8).write(to: url, options: .atomic)
+        } catch {
+            exportError = error.localizedDescription
         }
     }
 

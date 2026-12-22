@@ -5,57 +5,70 @@ struct ConnectionHistoryTable: View {
     let entries: [ProcessConnectionHistoryEntry]
     let units: KBByteUnitSystem
     var fullDate = false
+    var selection: Binding<String?>? = nil
+    var hostName: ((ProcessConnectionEndpoint) -> String?)? = nil
 
     var body: some View {
-        Table(entries) {
-            TableColumn("Started") { entry in
-                ConnectionHistoryDateCell(date: entry.startedAt, fullDate: fullDate)
-            }
-            .width(min: fullDate ? 130 : 68,
-                   ideal: fullDate ? 170 : 78,
-                   max: fullDate ? 200 : 96)
-
-            TableColumn("Ended") { entry in
-                ConnectionHistoryEndedCell(entry: entry, fullDate: fullDate)
-            }
-            .width(min: fullDate ? 130 : 68,
-                   ideal: fullDate ? 170 : 78,
-                   max: fullDate ? 200 : 96)
-
-            TableColumn("Local") { entry in
-                ConnectionHistoryEndpointCell(endpoint: entry.local)
-            }
-            .width(min: 120, ideal: 170, max: .infinity)
-
-            TableColumn("Remote") { entry in
-                ConnectionHistoryEndpointCell(endpoint: entry.remote)
-            }
-            .width(min: 130, ideal: 190, max: .infinity)
-
-            TableColumn("Proto") { entry in
-                Text(entry.transport)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 45, ideal: 55, max: 68)
-
-            TableColumn("Received") { entry in
-                Text(KBFormat.bytes(entry.bytesReceived, units: units))
-                    .monospacedDigit()
-            }
-            .width(min: 70, ideal: 85, max: 100)
-
-            TableColumn("Sent") { entry in
-                Text(KBFormat.bytes(entry.bytesSent, units: units))
-                    .monospacedDigit()
-            }
-            .width(min: 70, ideal: 85, max: 100)
-
-            TableColumn("State") { entry in
-                ConnectionHistoryStateBadge(entry: entry)
-            }
-            .width(min: 70, ideal: 85, max: 100)
+        if let selection {
+            Table(entries, selection: selection) { columns }
+        } else {
+            Table(entries) { columns }
         }
+    }
+
+    @TableColumnBuilder<ProcessConnectionHistoryEntry, Never>
+    private var columns: some TableColumnContent<ProcessConnectionHistoryEntry, Never> {
+        TableColumn("Started") { entry in
+            ConnectionHistoryDateCell(date: entry.startedAt, fullDate: fullDate)
+        }
+        .width(min: fullDate ? 130 : 68,
+               ideal: fullDate ? 170 : 78,
+               max: fullDate ? 200 : 96)
+
+        TableColumn("Ended") { entry in
+            ConnectionHistoryEndedCell(entry: entry, fullDate: fullDate)
+        }
+        .width(min: fullDate ? 130 : 68,
+               ideal: fullDate ? 170 : 78,
+               max: fullDate ? 200 : 96)
+
+        TableColumn("Local") { entry in
+            ConnectionHistoryEndpointCell(
+                endpoint: entry.local,
+                hostName: entry.local.flatMap { hostName?($0) })
+        }
+        .width(min: 120, ideal: 170, max: .infinity)
+
+        TableColumn("Remote") { entry in
+            ConnectionHistoryEndpointCell(
+                endpoint: entry.remote,
+                hostName: entry.remote.flatMap { hostName?($0) })
+        }
+        .width(min: 130, ideal: 190, max: .infinity)
+
+        TableColumn("Proto") { entry in
+            Text(entry.transport)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
+        .width(min: 45, ideal: 55, max: 68)
+
+        TableColumn("Received") { entry in
+            Text(KBFormat.bytes(entry.bytesReceived, units: units))
+                .monospacedDigit()
+        }
+        .width(min: 70, ideal: 85, max: 100)
+
+        TableColumn("Sent") { entry in
+            Text(KBFormat.bytes(entry.bytesSent, units: units))
+                .monospacedDigit()
+        }
+        .width(min: 70, ideal: 85, max: 100)
+
+        TableColumn("State") { entry in
+            ConnectionHistoryStateBadge(entry: entry)
+        }
+        .width(min: 70, ideal: 85, max: 100)
     }
 }
 
@@ -97,15 +110,17 @@ private struct ConnectionHistoryEndedCell: View {
 
 private struct ConnectionHistoryEndpointCell: View {
     let endpoint: ProcessConnectionEndpoint?
+    let hostName: String?
 
     var body: some View {
-        let text = endpoint?.display ?? "—"
+        let label = endpoint?.label(hostName: hostName)
+        let text = label?.text ?? "—"
         Text(text)
             .font(.system(size: 10, design: .monospaced))
             .lineLimit(1)
             .truncationMode(.middle)
             .textSelection(.enabled)
-            .help(text)
+            .help(label?.help ?? "—")
     }
 }
 

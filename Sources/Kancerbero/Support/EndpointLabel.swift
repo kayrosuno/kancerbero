@@ -9,6 +9,17 @@ struct EndpointLabel {
     var help: String
 }
 
+extension ProcessConnectionEndpoint {
+    func label(hostName: String?) -> EndpointLabel {
+        let raw = display
+        guard let hostName, !hostName.isEmpty, hostName != address else {
+            return EndpointLabel(text: raw, help: raw)
+        }
+        let text = port > 0 ? "\(hostName):\(port)" : hostName
+        return EndpointLabel(text: text, help: "\(hostName) · \(raw)")
+    }
+}
+
 extension KBEndpoint {
     func label(hostName: String?) -> EndpointLabel {
         guard let hostName, !hostName.isEmpty, hostName != address else {

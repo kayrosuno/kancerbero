@@ -259,7 +259,9 @@
   El inspector es una ventana independiente por proceso (`WindowGroup(for: KBProcessKey.self)`,
   una por PID + start time) con las pestañas **Statistics** —tres grupos visuales (Process, Memory
   y System) con CPU, memoria (Real, Virtual, Private, Shared y Memory Footprint), llamadas
-  Mach/Unix, mensajes Mach, cambios de contexto, fallos y page ins— y **Open Files and Ports**.
+  Mach/Unix, mensajes Mach, cambios de contexto, fallos y page ins—, **Open Files and Ports** y
+  **Connections** (historial de flujos del proceso con selección de fila, *Resolve names*
+  compartido con Networking y export CSV con `ConnectionHistoryCSV`, siempre de todos los flujos).
   Private/Shared se leen con `kb_task_vm_info_read` (`task_for_pid` + `TASK_VM_INFO`,
   `internal`/`external`): mismo uid desde la app y otros usuarios vía daemon root; los procesos
   protegidos por SIP muestran `—`. `AppModel` fusiona

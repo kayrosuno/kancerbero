@@ -372,7 +372,9 @@ struct ConnectionHistoryView: View {
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.canCreateDirectories = true
         panel.title = String(localized: "Export connection history", comment: "Save panel title")
-        panel.nameFieldStringValue = exportFileName(for: row)
+        panel.nameFieldStringValue = ConnectionHistoryCSV.fileName(
+            processName: displayName(row.group),
+            pid: row.group.pid)
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         let csv = ConnectionHistoryCSV.string(for: row.group.entries)
@@ -381,20 +383,5 @@ struct ConnectionHistoryView: View {
         } catch {
             exportError = error.localizedDescription
         }
-    }
-
-    private func exportFileName(for row: ProcessGroupRow) -> String {
-        let rawName = displayName(row.group)
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_. "))
-        let sanitized = rawName.unicodeScalars.map { scalar in
-            allowed.contains(scalar) ? String(scalar) : "-"
-        }.joined()
-        let trimmed = sanitized.trimmingCharacters(in: CharacterSet(charactersIn: "- "))
-        let base = trimmed.isEmpty ? "process-\(row.group.pid)" : trimmed
-
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        return "\(base)-connections-\(formatter.string(from: Date())).csv"
     }
 }

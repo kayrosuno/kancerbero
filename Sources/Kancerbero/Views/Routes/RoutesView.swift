@@ -164,6 +164,37 @@ struct RoutesView: View {
             }
             .width(min: 55, ideal: 65, max: 85)
         }
+        .contextMenu(forSelectionType: KBRouteEntry.ID.self) { ids in
+            if let id = ids.first,
+               let route = displayRows.first(where: { $0.id == id }) {
+                Button("Copy") { copy(route) }
+            }
+        }
+    }
+
+    private func copy(_ route: KBRouteEntry) {
+        TableClipboard.copy(
+            headers: ["Destination", "Gateway", "Flags", "Interface", "Family",
+                      "Use", "Refs", "MTU", "Expire"],
+            rows: [[
+                resolvedLabel(for: route.destination).text,
+                route.gateway.isEmpty ? "—" : resolvedLabel(for: route.gateway).text,
+                route.flags.isEmpty ? "—" : route.flags,
+                route.interfaceName.isEmpty ? "—" : route.interfaceName,
+                route.familyLabel,
+                route.use == 0 ? "—" : "\(route.use)",
+                route.refs == 0 ? "—" : "\(route.refs)",
+                route.mtu == 0 ? "—" : "\(route.mtu)",
+                expireText(route.expire)
+            ]])
+    }
+
+    private func expireText(_ expire: Int) -> String {
+        guard expire != 0 else { return "—" }
+        let date = Date(timeIntervalSince1970: TimeInterval(expire))
+        let remaining = date.timeIntervalSinceNow
+        guard remaining > 0 else { return "!" }
+        return "\(Int(remaining.rounded(.up)))s"
     }
 
     private var emptyState: some View {

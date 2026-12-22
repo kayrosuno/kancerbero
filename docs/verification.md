@@ -1187,6 +1187,14 @@ $APP --screenshot /tmp/kb-routes.png --section networking --tab routes --screens
   destino) a medida que terminan las consultas PTR, conservan la IP si no hay PTR y el tooltip
   muestra `hostname · valor original`.
 
+- **Copy** en el menú contextual de todas las tablas de Networking (Interfaces, Routes,
+  Connections, Processes, DNS y Filter): seleccionar una fila, click derecho → Copy y pegar en un
+  editor o en Numbers; debe incluir la cabecera y los valores separados por tabuladores en el
+  mismo orden que las columnas visibles (con `—` y, con Resolve names activo, los nombres
+  resueltos). En Connections/Processes se conservan Inspect, Watch/Policy y Kill; en DNS se
+  conservan Copy Domain y Copy Process Path; en Filter la selección simple se limpia si el flujo
+  desaparece.
+
 Tabla de Processes (flujos + sockets):
 
 ```bash
@@ -1201,6 +1209,12 @@ $APP --screenshot /tmp/kb-processes.png --section networking --tab processes \
 - En el inspector (**Open Files and Ports**), las columnas van en el orden FD, Type, State, Size y
   Name; las cuatro primeras quedan estrechas y Name ocupa el ancho restante y se expande al
   ensanchar la ventana, con truncado por el medio y tooltip.
+- En el inspector (**Connections**), click selecciona una fila (selección simple; si el flujo
+  desaparece al refrescar, se limpia). El checkbox **Resolve names** comparte estado con
+  Networking (Local/Remote pasan a `hostname:puerto` con `hostname · ip:puerto` en el tooltip) y
+  **Export CSV** abre el panel de guardado con nombre `<proceso>-connections-<fecha>.csv`,
+  exporta siempre todos los flujos del proceso aunque haya una fila seleccionada y genera las
+  mismas columnas (direcciones IP) que la ventana Connection history.
 - Comprobar las etiquetas separadas: **Domain** (INET/INET6/UNIX/SYSTEM…, tooltip con `AF_*`),
   **Protocols** (TCP/UDP/ICMP/ICMPv6/SCTP/GRE/ESP/RAW…) y **Type**
   (stream/dgram/raw/seqpacket/other), más Flows, RX/TX (Bytes), Rate (bits/s, suma de sus flujos)

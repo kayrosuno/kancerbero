@@ -227,6 +227,7 @@ struct KancerberoApp: App {
             ProcessInspectorWindowView(key: key)
                 .environment(model)
                 .environment(filter)
+                .environment(ui)
         }
         .defaultSize(width: 1040, height: 660)
         .windowResizability(.contentMinSize)

@@ -243,6 +243,8 @@ struct DNSView: View {
         }
         .contextMenu(forSelectionType: UUID.self) { ids in
             if let record = selectedRecord(ids) {
+                Button("Copy") { copy(record) }
+                Divider()
                 Button("Copy Domain") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(record.normalizedName, forType: .string)
@@ -260,6 +262,22 @@ struct DNSView: View {
     private func selectedRecord(_ ids: Set<UUID>) -> DNSQueryRecord? {
         guard let id = ids.first else { return nil }
         return rows.first { $0.id == id }
+    }
+
+    private func copy(_ record: DNSQueryRecord) {
+        TableClipboard.copy(
+            headers: ["Time", "Process", "Domain", "Type", "Answer", "Latency",
+                      "RCode", "Resolver"],
+            rows: [[
+                KBFormat.time(record.startedAt),
+                record.processName,
+                record.normalizedName,
+                record.type,
+                record.answerSummary,
+                record.latencyText,
+                record.rcodeText,
+                record.resolver?.display ?? "—"
+            ]])
     }
 
     private func rcodeBadge(_ record: DNSQueryRecord) -> some View {

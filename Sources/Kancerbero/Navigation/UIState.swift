@@ -393,7 +393,7 @@ struct EnergyUIState: Equatable {
 
 struct FilterUIState {
     var search = ""
-    var selectedFlow: String?
+    var selectedFlow: UUID?
     var sortOrder: [KeyPathComparator<FlowRecord>] = [
         KeyPathComparator(\.startedAt, order: .reverse)
     ]

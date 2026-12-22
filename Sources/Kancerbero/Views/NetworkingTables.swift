@@ -109,12 +109,37 @@ struct InterfacesView: View {
             Table(displayRows, selection: selection, sortOrder: sortOrder) {
                 interfaceColumns
             }
+            .contextMenu(forSelectionType: UInt32.self) { ids in
+                if let id = ids.first,
+                   let row = displayRows.first(where: { $0.id == id }) {
+                    Button("Copy") { copy(row) }
+                }
+            }
         }
         .onChange(of: displayRows.map(\.id), initial: true) { _, ids in
             guard let selected = ui.networking.selectedInterface,
                   !ids.contains(selected) else { return }
             ui.networking.selectedInterface = nil
         }
+    }
+
+    private func copy(_ row: InterfaceRow) {
+        TableClipboard.copy(
+            headers: ["Interface", "Type", "State", "MAC", "IPv4", "IPv6",
+                      "Received", "Sent", "RX bit/s", "TX bit/s", "MTU"],
+            rows: [[
+                row.item.name,
+                row.kindText,
+                row.stateText,
+                row.macText,
+                row.ipv4Text,
+                row.ipv6Text,
+                KBFormat.bytes(row.item.counters.rxBytes),
+                KBFormat.bytes(row.item.counters.txBytes),
+                KBFormat.bitRate(row.rxRate),
+                KBFormat.bitRate(row.txRate),
+                "\(row.item.mtu)"
+            ]])
     }
 
     @TableColumnBuilder<InterfaceRow, KeyPathComparator<InterfaceRow>>
@@ -332,6 +357,8 @@ struct ConnectionsView: View {
             .contextMenu(forSelectionType: String.self) { keys in
                 if let id = keys.first, let source = rows.first(where: { $0.id == id }) {
                     let process = process(for: source)
+                    Button("Copy") { copy(source) }
+                    Divider()
                     Button("Inspect \(source.processName)") {
                         inspect(process)
                     }
@@ -378,6 +405,29 @@ struct ConnectionsView: View {
 
     private func resolvedHostName(for endpoint: KBEndpoint) -> String? {
         ui.networking.resolveNames ? model.hostName(for: endpoint) : nil
+    }
+
+    private func copy(_ source: KBNStatSource) {
+        let process = process(for: source)
+        let guardText = filterModel.isWatched(process)
+            ? (filterModel.policy(for: process) ?? .ask).title
+            : "—"
+        TableClipboard.copy(
+            headers: ["Process", "PID", "Guard", "Local", "Remote", "Proto",
+                      "State", "RX", "TX", "Rate", "Iface"],
+            rows: [[
+                source.processName.isEmpty ? "Unknown" : source.processName,
+                "\(source.pid)",
+                guardText,
+                source.local.label(hostName: resolvedHostName(for: source.local)).text,
+                source.remote.label(hostName: resolvedHostName(for: source.remote)).text,
+                source.connectionProtocol.displayName,
+                source.stateDisplay,
+                KBFormat.bytes(source.counters.rxBytes),
+                KBFormat.bytes(source.counters.txBytes),
+                KBFormat.bitRate(source.rates.totalBytesPerSecond),
+                source.interfaceName.isEmpty ? "—" : source.interfaceName
+            ]])
     }
 
     /// Changes only when the toggle changes or the set of displayed numeric
@@ -642,6 +692,8 @@ struct ProcessesView: View {
             .contextMenu(forSelectionType: KBProcessKey.self) { keys in
                 if let key = keys.first,
                    let row = rows.first(where: { $0.id == key }) {
+                    Button("Copy") { copy(row) }
+                    Divider()
                     Button("Inspect \(displayName(row))") {
                         inspect(row.process)
                     }
@@ -696,6 +748,29 @@ struct ProcessesView: View {
         row.process.name.isEmpty
             ? String(localized: "Process \(row.process.pid)", comment: "Fallback process name")
             : row.process.name
+    }
+
+    private func copy(_ row: ProcessInventoryRow) {
+        let hasFlows = row.connectionCount > 0
+        let guardText = filterModel.isWatched(row.process)
+            ? (filterModel.policy(for: row.process) ?? .ask).title
+            : "—"
+        TableClipboard.copy(
+            headers: ["Process", "PID", "Guard", "Domain", "Protocols", "Type",
+                      "Flows", "RX", "TX", "Rate", "Path"],
+            rows: [[
+                displayName(row),
+                "\(row.process.pid)",
+                guardText,
+                row.domainBadgeLabels.joined(separator: ", "),
+                row.protocolLabels.joined(separator: ", "),
+                row.socketTypeText,
+                hasFlows ? "\(row.connectionCount)" : "—",
+                hasFlows ? KBFormat.bytes(row.counters.rxBytes) : "—",
+                hasFlows ? KBFormat.bytes(row.counters.txBytes) : "—",
+                hasFlows ? KBFormat.bitRate(row.rates.totalBytesPerSecond) : "—",
+                row.process.path.isEmpty ? "—" : row.process.path
+            ]])
     }
 
     @ViewBuilder

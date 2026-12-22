@@ -29,6 +29,13 @@ struct FilterView: View {
         )
     }
 
+    private var selection: Binding<UUID?> {
+        Binding(
+            get: { ui.filter.selectedFlow },
+            set: { ui.filter.selectedFlow = $0 }
+        )
+    }
+
     private var displayRows: [FlowRecord] {
         let query = ui.filter.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let matched = query.isEmpty
@@ -305,7 +312,7 @@ struct FilterView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Table(displayRows, sortOrder: sortOrder) {
+            Table(displayRows, selection: selection, sortOrder: sortOrder) {
                 TableColumn("Process", value: \.processName) { row in
                     Text(row.processName)
                         .lineLimit(1)
@@ -357,6 +364,12 @@ struct FilterView: View {
                 }
                 .width(min: 65, ideal: 75)
             }
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                if let id = ids.first,
+                   let row = displayRows.first(where: { $0.id == id }) {
+                    Button("Copy") { copy(row) }
+                }
+            }
 
             if !filter.recentBlocks.isEmpty {
                 recentBlocks
@@ -366,6 +379,28 @@ struct FilterView: View {
             guard hostNameRequestKey.enabled else { return }
             model.requestHostNames(Array(hostNameRequestKey.addresses))
         }
+        .onChange(of: displayRows.map(\.id), initial: true) { _, ids in
+            guard let selected = ui.filter.selectedFlow,
+                  !ids.contains(selected) else { return }
+            ui.filter.selectedFlow = nil
+        }
+    }
+
+    private func copy(_ row: FlowRecord) {
+        TableClipboard.copy(
+            headers: ["Process", "PID", "Local", "Remote", "Proto", "RX", "TX",
+                      "State", "Started"],
+            rows: [[
+                row.processName,
+                "\(row.pid)",
+                endpointLabel(row.local).text,
+                endpointLabel(row.remote).text,
+                row.transport.uppercased(),
+                KBFormat.bytes(row.bytesIn),
+                KBFormat.bytes(row.bytesOut),
+                row.stateBadgeText,
+                KBFormat.time(row.startedAt)
+            ]])
     }
 
     private var recentBlocks: some View {
@@ -491,12 +526,7 @@ private struct FlowStateBadge: View {
     }
 
     private var label: String {
-        switch state {
-        case .observing: return "OBSERVING"
-        case .allowed: return "ALLOWED"
-        case .denied: return reason.map { "DENIED (\($0))" } ?? "DENIED"
-        case .pending: return "WAITING"
-        }
+        FlowRecord.stateBadgeText(for: state, reason: reason)
     }
 
     private var color: Color {
@@ -513,4 +543,15 @@ private extension FlowRecord {
     var localSortValue: String { local?.display ?? "" }
     var remoteSortValue: String { remote?.display ?? "" }
     var stateSortValue: String { state.rawValue }
+    var stateBadgeText: String {
+        Self.stateBadgeText(for: state, reason: deniedReason)
+    }
+    static func stateBadgeText(for state: FilterFlowState, reason: String?) -> String {
+        switch state {
+        case .observing: return "OBSERVING"
+        case .allowed: return "ALLOWED"
+        case .denied: return reason.map { "DENIED (\($0))" } ?? "DENIED"
+        case .pending: return "WAITING"
+        }
+    }
 }
