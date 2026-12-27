@@ -875,6 +875,14 @@ final class AppModel {
         }
     }
 
+    /// Explicitly enables the menu bar login item from setup or a repair flow:
+    /// records the preference so later launches keep it registered, then asks
+    /// macOS to register it.
+    func enableMenuBarService(openApprovalSettings: Bool = true) async {
+        UserDefaults.standard.set(true, forKey: KBPreferences.menuBarIconKey)
+        await registerMenuBarService(openApprovalSettings: openApprovalSettings)
+    }
+
     func registerMenuBarService(openApprovalSettings: Bool = true) async {
         guard menuBarHelperPresent else {
             menuBarServiceError = String(localized: "The menu bar helper is missing from this build.",
@@ -947,6 +955,44 @@ final class AppModel {
         terminateMenuBarAgent()
         await waitForMenuBarAgentExit()
         refreshMenuBarServiceStatus()
+    }
+
+    /// Removes and re-adds the menu bar login item registration so macOS can
+    /// ask for approval again. Used by the App Store repair flow; the root
+    /// daemon is not involved.
+    func repairMenuBarService(openApprovalSettings: Bool = true) async {
+        guard menuBarHelperPresent else {
+            menuBarServiceError = String(localized: "The menu bar helper is missing from this build.",
+                                         comment: "Menu bar service error")
+            return
+        }
+        guard menuBarRegistrationAllowed else {
+            startMenuBarAgent()
+            return
+        }
+        guard !menuBarServiceActionInFlight else { return }
+        menuBarServiceActionInFlight = true
+        KBLog.notice("menu bar login item repair requested", category: .daemon)
+        menuBarServiceError = nil
+        menuBarServiceNeedsApproval = false
+        let identifier = Self.menuBarServiceIdentifier
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try SMAppService.loginItem(identifier: identifier).unregister()
+            }.value
+        } catch {
+            let nsError = error as NSError
+            if nsError.code != Self.smErrorJobNotFound {
+                menuBarServiceError = nsError.localizedDescription
+            }
+        }
+        terminateMenuBarAgent()
+        await waitForMenuBarAgentExit()
+        refreshMenuBarServiceStatus()
+        menuBarServiceActionInFlight = false
+        // unregister() and an immediate register() race in smd, as with the daemon.
+        try? await Task.sleep(for: .milliseconds(750))
+        await registerMenuBarService(openApprovalSettings: openApprovalSettings)
     }
 
     private var menuBarAgentIsRunning: Bool {

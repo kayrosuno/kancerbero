@@ -215,11 +215,13 @@ requires; the direct download from [kayros.uno](https://kayros.uno) is the full 
 **Kancerbero** to `/Applications`, and launch it. Updates are delivered by Sparkle and verified
 with EdDSA signatures.
 
-On the first launch, **Set up Kancerbero** opens once: it tries to register the background helper
-and activate the network extension, then guides you through the macOS approval in **System
+On the first launch, **Set up Kancerbero** opens once: in the direct build it tries to register the
+background helper and activate the network extension, while the Mac App Store build guides the menu
+bar login item and the network extension; both then guide you through the macOS approval in **System
 Settings → General → Login Items & Extensions** (Allow in the Background and Network Extensions).
-Full Disk Access and DNS capture are optional steps. The assistant can be reopened from **Setup →
-Set Up Kancerbero…** or **System status → Setup guide…**.
+Full Disk Access and DNS capture are optional steps in the direct build; DNS capture is optional in
+the Mac App Store build. The assistant can be reopened from **Setup → Set Up Kancerbero…** or
+**System status → Setup guide…**.
 
 The app keeps launch/runtime logs in **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotated, about
 3 MB maximum) and an installation/permission record in

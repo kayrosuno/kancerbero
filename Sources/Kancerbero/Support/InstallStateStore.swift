@@ -66,10 +66,11 @@ final class InstallStateStore {
 
     // MARK: - Onboarding
 
-    /// True only for the first Developer ID launch. Debug and App Store builds
-    /// never present the assistant; neither do diagnostic launches.
+    /// True only for the first launch of an installed release build. Debug
+    /// builds do not present the assistant automatically; neither do
+    /// diagnostic launches.
     func shouldAutoPresentOnboarding() -> Bool {
-#if DEBUG || APP_STORE
+#if DEBUG
         return false
 #else
         let arguments = CommandLine.arguments
@@ -191,7 +192,20 @@ final class InstallStateStore {
         decoder.dateDecodingStrategy = .iso8601
 
         if let data = try? Data(contentsOf: fileURL) {
-            if let decoded = try? decoder.decode(KBInstallState.self, from: data) {
+            if var decoded = try? decoder.decode(KBInstallState.self, from: data) {
+                // Previous App Store builds shipped without the assistant.
+                // Mark those existing installations as migrated so an update
+                // does not present the first-run assistant mid-use.
+                if decoded.variant == "appStore",
+                   decoded.onboarding.shownAt == nil,
+                   decoded.onboarding.completedAt == nil,
+                   decoded.onboarding.lastStep == nil,
+                   !decoded.onboarding.migratedExistingUser,
+                   decoded.launchCount > 0 {
+                    decoded.onboarding.migratedExistingUser = true
+                    KBLog.notice("adopted pre-existing App Store installation",
+                                 category: .onboarding)
+                }
                 return decoded
             }
             let stamp = ISO8601DateFormatter().string(from: Date())

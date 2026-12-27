@@ -1,86 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Approve Kancerbero Menu Bar under Allow in the Background in Login Items." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprueba Kancerbero Menu Bar en Permitir en segundo plano, dentro de Inicio de sesión y extensiones."
-          }
-        }
-      }
-    },
-    "Menu bar icon" : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Icono de la barra de menús"
-          }
-        }
-      }
-    },
-    "Not registered. Open Settings → Interface → Menu bar and turn on “Show status icon in the menu bar” to enable and register the login item." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin registrar. Abre Ajustes → Interfaz → Barra de menús y activa «Mostrar icono de estado en la barra de menús» para activar y registrar el elemento de inicio."
-          }
-        }
-      }
-    },
-    "The login item runs independently of Kancerbero and keeps the menu bar icon visible." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El elemento de inicio se ejecuta independientemente de Kancerbero y mantiene visible el icono de la barra de menús."
-          }
-        }
-      }
-    },
-    "macOS reported an unfamiliar menu bar service state." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS informó de un estado desconocido del servicio de la barra de menús."
-          }
-        }
-      }
-    },
-    "Approve the menu bar login item in System Settings → General → Login Items & Extensions." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprueba el elemento de inicio de la barra de menús en Ajustes del Sistema → General → Inicio de sesión y extensiones."
-          }
-        }
-      }
-    },
-    "Move Kancerbero to /Applications to manage the menu bar login item." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mueve Kancerbero a /Applications para gestionar el elemento de inicio de la barra de menús."
-          }
-        }
-      }
-    },
-    "The menu bar helper is missing from this build." : {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Falta el ayudante de la barra de menús en esta compilación."
-          }
-        }
-      }
-    },
     "" : {
       "localizations" : {
         "es" : {
@@ -162,6 +82,9 @@
           }
         }
       }
+    },
+    "!" : {
+
     },
     "·" : {
       "localizations" : {
@@ -647,6 +570,9 @@
           }
         }
       }
+    },
+    "%@ waiting for approval" : {
+
     },
     "%@ wants to connect to %@" : {
       "comment" : "Notification body",
@@ -1360,6 +1286,17 @@
         }
       }
     },
+    "%lld of %lld routes" : {
+      "comment" : "Networking context label",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld routes"
+          }
+        }
+      }
+    },
     "%lld of %lld services" : {
       "localizations" : {
         "en" : {
@@ -1474,6 +1411,9 @@
         }
       }
     },
+    "%lld processes" : {
+
+    },
     "%lld processes are hidden from the task and thread counters. The load average is still system-wide." : {
       "localizations" : {
         "es" : {
@@ -1550,6 +1490,9 @@
           }
         }
       }
+    },
+    "%lld routes" : {
+      "comment" : "Networking context label"
     },
     "%lld rules" : {
       "comment" : "Menu bar accessibility label",
@@ -1864,6 +1807,7 @@
       }
     },
     "%lld waiting for approval" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "variations" : {
@@ -1975,6 +1919,9 @@
           }
         }
       }
+    },
+    "%llds" : {
+
     },
     "%u" : {
       "localizations" : {
@@ -2101,6 +2048,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya hay una solicitud de terminación en curso."
+          }
+        }
+      }
+    },
+    "A login item that shows filter status in the menu bar and keeps running when the Kancerbero window is closed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ítem de inicio que muestra el estado del filtro en la barra de menús y sigue ejecutándose cuando la ventana de Kancerbero está cerrada."
           }
         }
       }
@@ -2235,7 +2193,7 @@
       }
     },
     "Active" : {
-      "comment" : "Networking focus",
+      "comment" : "Connection history state for open NetworkStatistics entries\nNetworking focus",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2254,6 +2212,9 @@
           }
         }
       }
+    },
+    "Active rules: %@" : {
+
     },
     "Active window" : {
       "localizations" : {
@@ -2383,6 +2344,7 @@
       }
     },
     "All new connections are being denied." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2453,12 +2415,23 @@
       }
     },
     "Allow Kancerbero in System Settings → General → Login Items & Extensions → Allow in the Background." : {
-      "comment" : "Setup\nSystem status",
+      "comment" : "Setup",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permite Kancerbero en Ajustes del Sistema → General → Inicio de sesión y extensiones → Permitir en segundo plano."
+          }
+        }
+      }
+    },
+    "Allow Kancerbero Menu Bar in System Settings → General → Login Items & Extensions → Allow in the Background." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite Kancerbero Menu Bar en Ajustes del Sistema → General → Inicio de sesión y extensiones → Permitir en segundo plano."
           }
         }
       }
@@ -2750,6 +2723,7 @@
       }
     },
     "App Store · Sandboxed" : {
+      "comment" : "System status rail",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2768,6 +2742,9 @@
           }
         }
       }
+    },
+    "App-wide" : {
+
     },
     "App, wired, compressed and cached memory as Activity Monitor reports it." : {
       "localizations" : {
@@ -2939,7 +2916,7 @@
       }
     },
     "Approval required" : {
-      "comment" : "DNS placeholder\nDNS proxy state\nFilter extension state\nNetwork filter status value\nSetup\nSystem status",
+      "comment" : "DNS placeholder\nDNS proxy state\nFilter extension state\nNetwork filter status value\nSetup",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2982,6 +2959,17 @@
         }
       }
     },
+    "Approve Kancerbero Menu Bar under Allow in the Background in Login Items." : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprueba Kancerbero Menu Bar en Permitir en segundo plano, dentro de Inicio de sesión y extensiones."
+          }
+        }
+      }
+    },
     "Approve the extension in Login Items & Extensions." : {
       "comment" : "DNS note",
       "localizations" : {
@@ -3011,6 +2999,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aprueba la extensión de red de Kancerbero en Ajustes del Sistema → General → Inicio de sesión y extensiones e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Approve the menu bar login item in System Settings → General → Login Items & Extensions." : {
+      "comment" : "Menu bar service error",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprueba el elemento de inicio de la barra de menús en Ajustes del Sistema → General → Inicio de sesión y extensiones."
           }
         }
       }
@@ -3068,6 +3067,7 @@
       }
     },
     "Armed. It applies when the filter is running." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3244,7 +3244,7 @@
       }
     },
     "Background service" : {
-      "comment" : "Setup\nSetup step\nSystem status",
+      "comment" : "Setup step\nSystem status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3572,6 +3572,7 @@
       }
     },
     "Build %@ · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3597,16 +3598,6 @@
         }
       }
     },
-    "Bundled version %@ (build %@)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión incluida %@ (build %@)"
-          }
-        }
-      }
-    },
     "Bundle helper" : {
       "comment" : "System status",
       "localizations" : {
@@ -3614,6 +3605,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ayudante del bundle"
+          }
+        }
+      }
+    },
+    "Bundled version %@ (build %@)" : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión incluida %@ (build %@)"
           }
         }
       }
@@ -4138,6 +4140,9 @@
         }
       }
     },
+    "Closed" : {
+      "comment" : "Connection history state for NetworkStatistics entries"
+    },
     "Closing (Close/Fin/Time Wait)" : {
       "comment" : "Connection state",
       "localizations" : {
@@ -4305,7 +4310,7 @@
       }
     },
     "Connected" : {
-      "comment" : "Activation guide state\nSetup\nSystem status",
+      "comment" : "Activation guide state\nSetup",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4348,6 +4353,9 @@
         }
       }
     },
+    "Connection history" : {
+
+    },
     "CONNECTION REQUEST" : {
       "localizations" : {
         "es" : {
@@ -4359,7 +4367,7 @@
       }
     },
     "Connections" : {
-      "comment" : "Networking focus\nNetworking tab",
+      "comment" : "Networking focus\nNetworking tab\nProcess inspector tab",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4368,6 +4376,12 @@
           }
         }
       }
+    },
+    "Connections and their history are recorded for the current session from the network filter and NetworkStatistics." : {
+
+    },
+    "Connections made by processes in this session will appear here." : {
+
     },
     "Container" : {
       "comment" : "Disk kind, short",
@@ -5227,7 +5241,7 @@
       }
     },
     "Daemon not answering" : {
-      "comment" : "Activation guide state\nSystem status",
+      "comment" : "Activation guide state",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5271,7 +5285,7 @@
       }
     },
     "Daemon root" : {
-      "comment" : "Status bar daemon mode\nSystem status rail",
+      "comment" : "Status bar daemon mode",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5293,7 +5307,7 @@
       }
     },
     "Daemon user" : {
-      "comment" : "Status bar daemon mode\nSystem status rail",
+      "comment" : "Status bar daemon mode",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5425,6 +5439,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las compilaciones de depuración no pueden registrar el servicio en segundo plano. Usa una compilación firmada."
+          }
+        }
+      }
+    },
+    "Debug builds cannot register the menu bar login item. Use a signed build installed in /Applications." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las builds Debug no pueden registrar el ítem de inicio de la barra de menús. Usa una build firmada instalada en /Applications."
           }
         }
       }
@@ -5673,12 +5698,34 @@
         }
       }
     },
+    "Development builds cannot register the menu bar login item. Use a signed build." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las builds de desarrollo no pueden registrar el ítem de inicio de la barra de menús. Usa una build firmada."
+          }
+        }
+      }
+    },
     "Development-signed build: with SIP enabled macOS will reject the system extension. Use a Developer ID + notarized build (scripts/build-release.sh, scripts/notarize.sh, scripts/install-app.sh)." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compilación firmada para desarrollo: con SIP activado, macOS rechazará la extensión del sistema. Usa una compilación con Developer ID y notarizada (scripts/build-release.sh, scripts/notarize.sh, scripts/install-app.sh)."
+          }
+        }
+      }
+    },
+    "Different from bundle" : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distinta del bundle"
           }
         }
       }
@@ -5693,18 +5740,8 @@
         }
       }
     },
-    "Different from bundle" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distinta del bundle"
-          }
-        }
-      }
-    },
     "Disable" : {
-      "comment" : "System status",
+      "comment" : "System status action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5735,7 +5772,7 @@
       }
     },
     "Disabled" : {
-      "comment" : "Filter extension state\nNetwork filter status value\nSystem status",
+      "comment" : "Filter extension state\nFilter status\nNetwork filter status value\nSystem status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5901,11 +5938,23 @@
       }
     },
     "DNS capture" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Captura DNS"
+          }
+        }
+      }
+    },
+    "DNS capture can be enabled now or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La captura de DNS se puede activar ahora o más tarde."
           }
         }
       }
@@ -5953,6 +6002,17 @@
         }
       }
     },
+    "DNS capture is optional. You can enable it now or skip it and come back from System status at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La captura de DNS es opcional. Puedes activarla ahora u omitirla y volver desde Estado del sistema cuando quieras."
+          }
+        }
+      }
+    },
     "DNS capture needs the network extension entitlement." : {
       "comment" : "DNS note",
       "localizations" : {
@@ -5996,6 +6056,9 @@
           }
         }
       }
+    },
+    "DNS capture was turned off because the network extension stopped responding. Normal DNS has been restored." : {
+      "comment" : "DNS recovery"
     },
     "Dock icon" : {
       "localizations" : {
@@ -6203,7 +6266,7 @@
       }
     },
     "Enable" : {
-      "comment" : "DNS action\nSystem status\nSystem status action",
+      "comment" : "DNS action\nSystem status action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6299,6 +6362,17 @@
         }
       }
     },
+    "Enable menu bar icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar icono de la barra de menús"
+          }
+        }
+      }
+    },
     "Enable network extension" : {
       "localizations" : {
         "es" : {
@@ -6340,6 +6414,28 @@
         }
       }
     },
+    "Enable the menu bar icon so Kancerbero can show filter status while its window is closed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el icono de la barra de menús para que Kancerbero muestre el estado del filtro cuando su ventana esté cerrada."
+          }
+        }
+      }
+    },
+    "Enable the menu bar icon." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el icono de la barra de menús."
+          }
+        }
+      }
+    },
     "Enable the network extension to observe connections and ask before watched processes connect out." : {
       "comment" : "Setup",
       "localizations" : {
@@ -6352,7 +6448,7 @@
       }
     },
     "Enabled" : {
-      "comment" : "Filter extension state\nSystem status",
+      "comment" : "Activation guide state\nFilter extension state\nFilter status\nSystem status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6393,6 +6489,9 @@
           }
         }
       }
+    },
+    "Ended" : {
+
     },
     "Energy" : {
       "comment" : "Sidebar section",
@@ -6624,6 +6723,23 @@
         }
       }
     },
+    "Exited" : {
+      "comment" : "Connection history process state"
+    },
+    "Exited · last activity %@" : {
+      "comment" : "Connection history process activity"
+    },
+    "Exited %@ · last activity %@" : {
+      "comment" : "Connection history process activity",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exited %1$@ · last activity %2$@"
+          }
+        }
+      }
+    },
     "Expand %@" : {
       "localizations" : {
         "es" : {
@@ -6653,6 +6769,18 @@
           }
         }
       }
+    },
+    "Export connection history" : {
+      "comment" : "Save panel title"
+    },
+    "Export CSV" : {
+
+    },
+    "Export failed" : {
+
+    },
+    "Export the displayed connections to a CSV file" : {
+
     },
     "Extension connected" : {
       "localizations" : {
@@ -6808,6 +6936,9 @@
         }
       }
     },
+    "Filter by destination, gateway, flags, interface or family" : {
+
+    },
     "Filter by domain, process, path, type, answer, rcode or resolver" : {
       "localizations" : {
         "es" : {
@@ -6849,6 +6980,7 @@
       }
     },
     "Filter by name, type or state" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6857,6 +6989,9 @@
           }
         }
       }
+    },
+    "Filter by name, type, state, MAC or IP" : {
+
     },
     "Filter by process name or PID" : {
       "localizations" : {
@@ -6867,6 +7002,9 @@
           }
         }
       }
+    },
+    "Filter by process name, path or PID" : {
+
     },
     "Filter by process, path or endpoint" : {
       "localizations" : {
@@ -7031,6 +7169,9 @@
           }
         }
       }
+    },
+    "Filter Rules" : {
+
     },
     "Filter rules: %lld, %lld allow, %lld deny, %lld ask" : {
       "comment" : "Filter rules summary",
@@ -7783,6 +7924,17 @@
         }
       }
     },
+    "How to activate the menu bar icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo activar el icono de la barra de menús"
+          }
+        }
+      }
+    },
     "How to activate the network extension" : {
       "comment" : "Activation guide title",
       "localizations" : {
@@ -7896,6 +8048,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si macOS no muestra Kancerbero, usa Reparar / volver a registrar. Una compilación Debug o sin firmar puede no ser aprobable; usa una compilación firmada y notarizada en /Applications."
+          }
+        }
+      }
+    },
+    "If macOS does not list Kancerbero, use Repair. Repair re-registers the menu bar login item and requests the network extension activation again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si macOS no muestra Kancerbero, usa Reparar. Reparar vuelve a registrar el ítem de inicio de la barra de menús y solicita de nuevo la activación de la extensión de red."
           }
         }
       }
@@ -8269,6 +8432,12 @@
         }
       }
     },
+    "IPv4" : {
+
+    },
+    "IPv6" : {
+
+    },
     "item" : {
       "comment" : "Generic item name",
       "localizations" : {
@@ -8351,6 +8520,17 @@
         }
       }
     },
+    "Kancerbero attempts to register the menu bar login item and activate the network extension during setup. macOS will guide you to System Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kancerbero intenta registrar el ítem de inicio de la barra de menús y activar la extensión de red durante la configuración. macOS te guiará a Ajustes del Sistema."
+          }
+        }
+      }
+    },
     "Kancerbero can only see your user's processes and sockets. Enable and approve the background service for full access." : {
       "comment" : "System status",
       "localizations" : {
@@ -8390,6 +8570,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kancerbero no puede reinstalarse solo. Ciérralo, sustituye Kancerbero.app en /Applications por una compilación firmada completa, vuelve a abrirlo y repara el servicio en segundo plano."
+          }
+        }
+      }
+    },
+    "Kancerbero cannot reinstall itself. Quit it, replace Kancerbero.app in /Applications with a complete signed build, reopen it, then repair." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kancerbero no puede reinstalarse por sí mismo. Ciérralo, sustituye Kancerbero.app en /Applications por una build firmada completa, vuelve a abrirlo y después repara."
           }
         }
       }
@@ -8476,6 +8667,9 @@
         }
       }
     },
+    "Kancerbero network filter" : {
+
+    },
     "Kancerbero Network Filter" : {
       "comment" : "Network filter description",
       "localizations" : {
@@ -8494,6 +8688,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kancerbero se protege a sí mismo y a su ayudante."
+          }
+        }
+      }
+    },
+    "Kancerbero uses macOS background components to filter network connections. macOS asks you to approve each one; Kancerbero cannot approve them for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kancerbero usa componentes en segundo plano de macOS para filtrar las conexiones de red. macOS te pide aprobar cada uno; Kancerbero no puede aprobarlos por ti."
           }
         }
       }
@@ -8529,6 +8734,7 @@
       }
     },
     "Keep filter status visible while Kancerbero is in the background." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -8727,6 +8933,12 @@
         }
       }
     },
+    "Last activity" : {
+
+    },
+    "Last activity %@" : {
+      "comment" : "Connection history process activity"
+    },
     "Last exit" : {
       "localizations" : {
         "es" : {
@@ -8924,6 +9136,7 @@
       }
     },
     "Live" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -9094,7 +9307,7 @@
       }
     },
     "Local mode" : {
-      "comment" : "Daemon mode\nSidebar footer\nSystem status rail",
+      "comment" : "Daemon mode\nSidebar footer\nSystem status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -9145,6 +9358,9 @@
           }
         }
       }
+    },
+    "Login item" : {
+
     },
     "Login Items & Extensions" : {
       "localizations" : {
@@ -9229,7 +9445,11 @@
         }
       }
     },
+    "MAC" : {
+
+    },
     "Mac App Store version" : {
+      "comment" : "System status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -9441,6 +9661,17 @@
         }
       }
     },
+    "macOS manages the menu bar login item under Login Items & Extensions, not inside Kancerbero." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS gestiona el ítem de inicio de la barra de menús en Inicio de sesión y extensiones, no dentro de Kancerbero."
+          }
+        }
+      }
+    },
     "macOS protects other apps' data. Allow Kancerbero in Privacy & Security → Full Disk Access to remove their containers and protected leftovers." : {
       "comment" : "Full Disk Access explanation",
       "localizations" : {
@@ -9492,6 +9723,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS informó de un estado de aprobación desconocido."
+          }
+        }
+      }
+    },
+    "macOS reported an unfamiliar menu bar service state." : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS informó de un estado desconocido del servicio de la barra de menús."
           }
         }
       }
@@ -9701,6 +9943,17 @@
         }
       }
     },
+    "Menu bar icon" : {
+      "comment" : "Setup\nSetup step\nSystem status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono de la barra de menús"
+          }
+        }
+      }
+    },
     "Metadata & overhead" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9880,12 +10133,34 @@
         }
       }
     },
+    "Move Kancerbero to /Applications before enabling the menu bar icon." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve Kancerbero a /Applications antes de activar el icono de la barra de menús."
+          }
+        }
+      }
+    },
     "Move Kancerbero to /Applications to install updates." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mueve Kancerbero a /Applications para instalar actualizaciones."
+          }
+        }
+      }
+    },
+    "Move Kancerbero to /Applications to manage the menu bar login item." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve Kancerbero a /Applications para gestionar el elemento de inicio de la barra de menús."
           }
         }
       }
@@ -9932,7 +10207,7 @@
       }
     },
     "Needs approval" : {
-      "comment" : "Activation guide state\nSystem status",
+      "comment" : "Activation guide state",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -10370,6 +10645,9 @@
         }
       }
     },
+    "No Connection History" : {
+
+    },
     "No decision denies the connection (fail-closed)." : {
       "localizations" : {
         "es" : {
@@ -10542,6 +10820,9 @@
           }
         }
       }
+    },
+    "No matching processes" : {
+
     },
     "No mount point" : {
       "comment" : "Disk volume mount point",
@@ -10926,6 +11207,17 @@
         }
       }
     },
+    "Not registered. Open Settings → Interface → Menu bar and turn on “Show status icon in the menu bar” to enable and register the login item." : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin registrar. Abre Ajustes → Interfaz → Barra de menús y activa «Mostrar icono de estado en la barra de menús» para activar y registrar el elemento de inicio."
+          }
+        }
+      }
+    },
     "Not reported" : {
       "localizations" : {
         "es" : {
@@ -11134,17 +11426,8 @@
         }
       }
     },
-    "Open Kancerbero" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Kancerbero"
-          }
-        }
-      }
-    },
     "Open Interface Settings" : {
+      "comment" : "System status action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -11154,8 +11437,19 @@
         }
       }
     },
+    "Open Kancerbero" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Kancerbero"
+          }
+        }
+      }
+    },
     "Open Login Items" : {
-      "comment" : "System status\nSystem status action",
+      "comment" : "Activation guide action\nSystem status action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -11175,6 +11469,9 @@
         }
       }
     },
+    "Open Login Items…" : {
+
+    },
     "Open logs folder" : {
       "localizations" : {
         "es" : {
@@ -11192,6 +11489,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Settings"
+          }
+        }
+      }
+    },
+    "Open setup guide…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir guía de configuración…"
           }
         }
       }
@@ -11269,6 +11577,9 @@
           }
         }
       }
+    },
+    "Open the session's historical connections by process" : {
+
     },
     "Opens Full Disk Access settings" : {
       "localizations" : {
@@ -12241,6 +12552,9 @@
         }
       }
     },
+    "Processes with network activity in this session" : {
+
+    },
     "Processes, CPU/memory counters and protected data owned by other users are visible." : {
       "comment" : "System status",
       "localizations" : {
@@ -12370,6 +12684,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RCode"
+          }
+        }
+      }
+    },
+    "Re-register the menu bar login item and request the network extension activation again; macOS may ask for approval again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a registrar el ítem de inicio de la barra de menús y solicita de nuevo la activación de la extensión de red; macOS puede volver a pedir aprobación."
           }
         }
       }
@@ -12746,6 +13071,17 @@
         }
       }
     },
+    "Reinstall a complete Kancerbero app first; this bundle is missing its menu bar helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinstala primero una app Kancerbero completa; a este paquete le falta el helper de la barra de menús."
+          }
+        }
+      }
+    },
     "Reinstall Kancerbero from a complete, signed build." : {
       "comment" : "Setup",
       "localizations" : {
@@ -12868,6 +13204,17 @@
         }
       }
     },
+    "Repair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparar"
+          }
+        }
+      }
+    },
     "Repair / re-register…" : {
       "localizations" : {
         "es" : {
@@ -12888,6 +13235,28 @@
         }
       }
     },
+    "Repair background services?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reparar los servicios en segundo plano?"
+          }
+        }
+      }
+    },
+    "Repair re-registers the menu bar login item and requests the network extension activation again. macOS may ask you to approve Kancerbero again in Login Items & Extensions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparar vuelve a registrar el ítem de inicio de la barra de menús y solicita de nuevo la activación de la extensión de red. macOS puede pedirte que apruebes Kancerbero otra vez en Inicio de sesión y extensiones."
+          }
+        }
+      }
+    },
     "Repair removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items; privileged data pauses until it is approved." : {
       "localizations" : {
         "es" : {
@@ -12899,7 +13268,7 @@
       }
     },
     "Repair…" : {
-      "comment" : "System status\nSystem status action",
+      "comment" : "System status action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13094,7 +13463,7 @@
       }
     },
     "Retry" : {
-      "comment" : "Activation guide action\nDNS action\nSystem status\nSystem status action",
+      "comment" : "Activation guide action\nDNS action",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13159,7 +13528,7 @@
       }
     },
     "Reveal" : {
-      "comment" : "System status\nSystem status action",
+      "comment" : "System status",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13229,16 +13598,6 @@
         }
       }
     },
-    "Reverse-resolve the IP addresses of visible routes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resolver inversamente las direcciones IP de las rutas visibles"
-          }
-        }
-      }
-    },
     "Reverse-resolve the IP addresses of visible connections" : {
       "localizations" : {
         "es" : {
@@ -13249,7 +13608,18 @@
         }
       }
     },
+    "Reverse-resolve the IP addresses of visible routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolver inversamente las direcciones IP de las rutas visibles"
+          }
+        }
+      }
+    },
     "Review" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13271,6 +13641,7 @@
       }
     },
     "Routes" : {
+      "comment" : "Networking tab",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13322,16 +13693,6 @@
         }
       }
     },
-    "Running version %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión en ejecución %@"
-          }
-        }
-      }
-    },
     "Running in local mode" : {
       "comment" : "System status",
       "localizations" : {
@@ -13342,6 +13703,20 @@
           }
         }
       }
+    },
+    "Running version %@" : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión en ejecución %@"
+          }
+        }
+      }
+    },
+    "Runs as a login item, independent of the app window." : {
+
     },
     "Runtime" : {
       "comment" : "Service scope",
@@ -13662,6 +14037,9 @@
         }
       }
     },
+    "Select a process to see its connections" : {
+
+    },
     "Selected" : {
       "localizations" : {
         "es" : {
@@ -13803,6 +14181,9 @@
           }
         }
       }
+    },
+    "Settings" : {
+
     },
     "Settings…" : {
       "localizations" : {
@@ -14313,6 +14694,7 @@
       }
     },
     "Shows the filter health dot, rule count, pending approvals, block-all and DNS capture state." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14730,6 +15112,9 @@
         }
       }
     },
+    "Status: %@" : {
+
+    },
     "Step %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -14745,6 +15130,9 @@
           }
         }
       }
+    },
+    "Still open · started %@" : {
+
     },
     "Stop" : {
       "localizations" : {
@@ -14860,6 +15248,7 @@
       }
     },
     "Switch section" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -15233,7 +15622,7 @@
       }
     },
     "The background daemon can only be registered from the installed app in /Applications." : {
-      "comment" : "Background service message\nSystem status help",
+      "comment" : "Background service message",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -15717,12 +16106,81 @@
         }
       }
     },
+    "The login item runs independently of Kancerbero and keeps the menu bar icon visible." : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El elemento de inicio se ejecuta independientemente de Kancerbero y mantiene visible el icono de la barra de menús."
+          }
+        }
+      }
+    },
+    "The login item shows filter health, rule count, pending approvals, block-all and DNS capture state, and keeps running when Kancerbero is closed." : {
+
+    },
     "The Mac App Store version cannot install a root helper: other users' processes and sockets, system service control and privileged cleanup or termination are unavailable." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La versión de la Mac App Store no puede instalar un ayudante root: los procesos y sockets de otros usuarios, el control de servicios del sistema y la limpieza o terminación con privilegios no están disponibles."
+          }
+        }
+      }
+    },
+    "The menu bar helper is missing from this build." : {
+      "comment" : "Menu bar service error\nSystem status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta el ayudante de la barra de menús en esta compilación."
+          }
+        }
+      }
+    },
+    "The menu bar icon and the network extension are ready. Kancerbero will keep their status in System status." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de la barra de menús y la extensión de red están listos. Kancerbero mantendrá su estado en Estado del sistema."
+          }
+        }
+      }
+    },
+    "The menu bar icon is not enabled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de la barra de menús no está activado."
+          }
+        }
+      }
+    },
+    "The menu bar icon runs as a macOS login item, independent of the app window, and shows filter status and pending approvals. You can also turn it on or off in Settings → Interface → Menu bar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono de la barra de menús funciona como ítem de inicio de macOS, independiente de la ventana de la app, y muestra el estado del filtro y las aprobaciones pendientes. También puedes activarlo o desactivarlo en Ajustes → Interfaz → Barra de menús."
+          }
+        }
+      }
+    },
+    "The menu bar login item is registered and approved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ítem de inicio de la barra de menús está registrado y aprobado."
           }
         }
       }
@@ -16352,6 +16810,17 @@
         }
       }
     },
+    "This bundle is missing its menu bar helper. Reinstall Kancerbero." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A este paquete le falta el helper de la barra de menús. Reinstala Kancerbero."
+          }
+        }
+      }
+    },
     "This cask does not declare zap paths; --zap may not remove extra data." : {
       "localizations" : {
         "es" : {
@@ -16458,6 +16927,17 @@
         }
       }
     },
+    "This re-registers the menu bar login item and requests the network extension activation again. macOS may ask you to approve Kancerbero again in Login Items & Extensions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto vuelve a registrar el ítem de inicio de la barra de menús y solicita de nuevo la activación de la extensión de red. macOS puede pedirte que apruebes Kancerbero otra vez en Inicio de sesión y extensiones."
+          }
+        }
+      }
+    },
     "This removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items. Privileged data will pause until it is approved." : {
       "localizations" : {
         "es" : {
@@ -16557,6 +17037,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consejo"
+          }
+        }
+      }
+    },
+    "To enable background services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para activar los servicios en segundo plano"
           }
         }
       }
@@ -16931,6 +17422,17 @@
         }
       }
     },
+    "Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Kancerbero Filter en Ajustes del Sistema → General → Inicio de sesión y extensiones → Extensiones de red."
+          }
+        }
+      }
+    },
     "Turn on Kancerbero under Allow in the Background in Login Items." : {
       "comment" : "System status",
       "localizations" : {
@@ -17062,6 +17564,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No disponible mediante API públicas"
+          }
+        }
+      }
+    },
+    "Under “Allow in the Background”, turn on Kancerbero Menu Bar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En «Permitir en segundo plano», activa Kancerbero Menu Bar."
           }
         }
       }
@@ -17618,6 +18131,7 @@
       }
     },
     "Version %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -18015,6 +18529,7 @@
       }
     },
     "Why?" : {
+      "comment" : "System status",
       "localizations" : {
         "es" : {
           "stringUnit" : {

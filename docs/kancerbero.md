@@ -343,21 +343,23 @@ para activar, abrir Login Items, reintentar, reparar/re-registrar, refrescar o r
 falta Acceso Total al Disco, la fila correspondiente abre una guía paso a paso y la pestaña
 Applications muestra un aviso para desbloquear los contenedores de otras apps.
 
-**Primer arranque.** En la primera ejecución de la build Developer ID, Kancerbero abre una sola vez
-la ventana **Set up Kancerbero**: intenta registrar el daemon y activar la network extension, y guía
-la aprobación en **Ajustes → General → Login Items & Extensions** (Allow in the Background y Network
-Extensions). Incluye pasos opcionales para **Full Disk Access** y la captura DNS, se puede terminar
-con advertencias y no bloquea la app. Después queda accesible en el menú **Setup → Set Up
-Kancerbero…** y en la acción **Setup guide…** de System status; no vuelve a aparecer sola. Al
-reabrirla manualmente no se registra ni activa nada automáticamente: solo se muestran estados y
-botones.
+**Primer arranque.** En la primera ejecución de las builds Release (Developer ID y Mac App Store),
+Kancerbero abre una sola vez la ventana **Set up Kancerbero**. En Developer ID intenta registrar el
+daemon y activar la network extension, y guía la aprobación en **Ajustes → General → Login Items &
+Extensions** (Allow in the Background y Network Extensions), con pasos opcionales para **Full Disk
+Access** y captura DNS. En App Store guía el login item de la barra de menús, la network extension y
+la captura DNS opcional, sin daemon ni Full Disk Access. Se puede terminar con advertencias y no
+bloquea la app. Después queda accesible en el menú **Setup → Set Up Kancerbero…** y en la acción
+**Setup guide…** de System status; no vuelve a aparecer sola. Al reabrirla manualmente no se
+registra ni activa nada automáticamente: solo se muestran estados y botones.
 
 Los logs de la app se escriben en **`~/Library/Logs/Kancerbero/kancerbero.log`** (rotación a ~1 MiB,
 3 ficheros) con el arranque, el cierre y los cambios de registro/aprobación/conexión del daemon y de
 la extensión. El registro de instalación y el último estado de permisos viven en
 **`~/Library/Application Support/Kancerbero/install-state.json`**; ambos se pueden abrir desde
 **Setup → Reveal Logs in Finder** y desde System status. No se registran endpoints, IPs ni dominios
-DNS. En la variante App Store el asistente no existe y las rutas caen dentro del contenedor sandbox.
+DNS. En la variante App Store el asistente existe adaptado al login item y a la network extension, y
+las rutas caen dentro del contenedor sandbox.
 
 La pestaña **Filter** muestra los flujos que ve la Network Extension (proceso, endpoints,
 protocolo, RX/TX por flujo y estado). En **Processes**, el escudo de cada fila marca un proceso
@@ -583,8 +585,10 @@ satisface y muere al arrancar aunque Login Items lo muestre habilitado.
 
 La ventana **System status** muestra el estado real (proceso vivo, PID, último error de conexión)
 y permite **Repair / re-register**: desregistra y vuelve a registrar el helper para que macOS
-pueda pedir la aprobación de nuevo. La aprobación en Login Items no se puede automatizar; la
-ventana abre el ajuste correcto y muestra los pasos.
+pueda pedir la aprobación de nuevo. En la variante Mac App Store Repair re-registra el login item
+de la barra de menús y reenvía la activación de la network extension, sin daemon ni FDA. La
+aprobación en Login Items no se puede automatizar; la ventana abre el ajuste correcto y muestra los
+pasos.
 
 Requisitos de distribución:
 

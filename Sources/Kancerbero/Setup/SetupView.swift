@@ -1,4 +1,3 @@
-#if !APP_STORE
 import AppKit
 import SwiftUI
 import KancerberoCore
@@ -61,7 +60,7 @@ struct SetupView: View {
             }
             .padding(.bottom, 6)
 
-            ForEach(SetupModel.Step.allCases) { step in
+            ForEach(SetupModel.Step.activeSteps) { step in
                 stepRow(step)
             }
 
@@ -125,7 +124,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(setup.step.title)
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
-                Text("Step \(stepNumber) of \(SetupModel.Step.allCases.count)")
+                Text("Step \(stepNumber) of \(SetupModel.Step.activeSteps.count)")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
             }
@@ -147,6 +146,7 @@ struct SetupView: View {
         switch setup.step {
         case .welcome: welcomeStep
         case .daemon: daemonStep
+        case .menuBar: menuBarStep
         case .networkExtension: networkExtensionStep
         case .optional: optionalStep
         case .finish: finishStep
@@ -155,6 +155,37 @@ struct SetupView: View {
 
     private var welcomeStep: some View {
         VStack(alignment: .leading, spacing: 12) {
+#if APP_STORE
+            Text("Kancerbero uses macOS background components to filter network connections. macOS asks you to approve each one; Kancerbero cannot approve them for you.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            stepBullet(String(localized: "Menu bar icon", comment: "Setup"), symbol: "menubar.rectangle",
+                       detail: String(localized: "A login item that shows filter status in the menu bar and keeps running when the Kancerbero window is closed.", comment: "Setup"))
+            stepBullet(String(localized: "Network extension", comment: "Setup"), symbol: "network.badge.shield.half.filled",
+                       detail: String(localized: "A system extension that observes connections and asks before watched processes connect out.", comment: "Setup"))
+            stepBullet(String(localized: "Optional access", comment: "Setup"), symbol: "lock.shield",
+                       detail: String(localized: "DNS capture can be enabled now or later.", comment: "Setup"))
+
+            if setup.isWorking {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Requesting access from macOS…")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text("Kancerbero attempts to register the menu bar login item and activate the network extension during setup. macOS will guide you to System Settings.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.accentColor.opacity(0.07),
+                            in: RoundedRectangle(cornerRadius: KBTheme.smallRadius,
+                                                 style: .continuous))
+#else
             Text("Kancerbero uses two macOS components to read system data and filter network connections. macOS asks you to approve each one; Kancerbero cannot approve them for you.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
@@ -184,6 +215,7 @@ struct SetupView: View {
                 .background(Color.accentColor.opacity(0.07),
                             in: RoundedRectangle(cornerRadius: KBTheme.smallRadius,
                                                  style: .continuous))
+#endif
 
             if !model.appIsInApplications {
                 statusPanel(
@@ -261,6 +293,66 @@ struct SetupView: View {
         }
     }
 
+    private var menuBarStep: some View {
+#if APP_STORE
+        VStack(alignment: .leading, spacing: 12) {
+            statusPanel(menuBarState.title, detail: menuBarState.detail,
+                        tint: menuBarState.tint, symbol: menuBarState.symbol)
+
+            Text("The menu bar icon runs as a macOS login item, independent of the app window, and shows filter status and pending approvals. You can also turn it on or off in Settings → Interface → Menu bar.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                if model.menuBarServiceStatus == .notRegistered,
+                   model.canManageMenuBarService,
+                   model.menuBarHelperPresent {
+                    Button("Enable menu bar icon") {
+                        setup.registerMenuBar(model: model)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.menuBarServiceActionInFlight)
+                }
+
+                if model.menuBarServiceStatus == .requiresApproval || model.menuBarServiceNeedsApproval {
+                    Button("Open Login Items") {
+                        model.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                Button("Check again") {
+                    setup.checkAgain(model: model, filter: filter)
+                }
+                .buttonStyle(.bordered)
+
+                Button("How to approve…") {
+                    guide = .menuBarItem
+                }
+                .buttonStyle(.bordered)
+            }
+            .controlSize(.regular)
+
+            if let error = model.menuBarServiceError {
+                Text(error)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+#if DEBUG
+            Text("Debug builds cannot register the menu bar login item. Use a signed build installed in /Applications.")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+#endif
+        }
+#else
+        EmptyView()
+#endif
+    }
+
     private var networkExtensionStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             statusPanel(filterState.title, detail: filterState.detail,
@@ -325,6 +417,12 @@ struct SetupView: View {
 
     private var optionalStep: some View {
         VStack(alignment: .leading, spacing: 12) {
+#if APP_STORE
+            Text("DNS capture is optional. You can enable it now or skip it and come back from System status at any time.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+#else
             Text("These steps are optional. You can enable them now or skip them and come back from System status at any time.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -346,6 +444,7 @@ struct SetupView: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.regular)
+#endif
 
             statusPanel(dnsState.title, detail: dnsState.detail,
                         tint: dnsState.tint, symbol: "globe")
@@ -366,10 +465,17 @@ struct SetupView: View {
         let warnings = SetupModel.warnings(model: model, filter: filter)
         return VStack(alignment: .leading, spacing: 12) {
             if warnings.isEmpty {
+#if APP_STORE
+                statusPanel(String(localized: "Everything is ready", comment: "Setup finish"),
+                            detail: String(localized: "The menu bar icon and the network extension are ready. Kancerbero will keep their status in System status.", comment: "Setup finish"),
+                            tint: .green,
+                            symbol: "checkmark.seal.fill")
+#else
                 statusPanel(String(localized: "Everything is ready", comment: "Setup finish"),
                             detail: String(localized: "The background service and the network extension are connected. Kancerbero will keep their status in System status.", comment: "Setup finish"),
                             tint: .green,
                             symbol: "checkmark.seal.fill")
+#endif
             } else {
                 statusPanel(String(localized: "You can finish now", comment: "Setup finish"),
                             detail: String(localized: "Some components are still pending. Kancerbero works with reduced capabilities and you can retry from System status.", comment: "Setup finish"),
@@ -457,18 +563,63 @@ struct SetupView: View {
     // MARK: - Status
 
     private var stepNumber: Int {
-        (SetupModel.Step.allCases.firstIndex(of: setup.step) ?? 0) + 1
+        (SetupModel.Step.activeSteps.firstIndex(of: setup.step) ?? 0) + 1
     }
 
     private func isStepDone(_ step: SetupModel.Step) -> Bool {
         switch step {
         case .welcome: return false
         case .daemon: return model.usingDaemon
+        case .menuBar: return model.menuBarServiceStatus == .enabled
         case .networkExtension: return filter.filterHealth == .running
-        case .optional: return model.hasFullDataAccess || filter.dns.isManagerEnabled
+        case .optional:
+#if APP_STORE
+            return filter.dns.isManagerEnabled
+#else
+            return model.hasFullDataAccess || filter.dns.isManagerEnabled
+#endif
         case .finish: return setup.didComplete
         }
     }
+
+#if APP_STORE
+    private var menuBarState: (title: String, detail: String, tint: Color, symbol: String) {
+        guard model.menuBarHelperPresent else {
+            return (String(localized: "Incomplete app", comment: "Setup"),
+                    String(localized: "This bundle is missing its menu bar helper. Reinstall Kancerbero.", comment: "Setup"),
+                    .red, "exclamationmark.triangle.fill")
+        }
+        if !model.canManageMenuBarService, model.menuBarServiceStatus == .notRegistered {
+            return (String(localized: "Cannot register here", comment: "Setup"),
+                    model.appIsInApplications
+                        ? String(localized: "Development builds cannot register the menu bar login item. Use a signed build.", comment: "Setup")
+                        : String(localized: "Move Kancerbero to /Applications before enabling the menu bar icon.", comment: "Setup"),
+                    .orange, "exclamationmark.triangle.fill")
+        }
+        switch model.menuBarServiceStatus {
+        case .enabled:
+            return (String(localized: "Connected", comment: "Setup"),
+                    String(localized: "The menu bar login item is registered and approved.", comment: "Setup"),
+                    .green, "checkmark.seal.fill")
+        case .requiresApproval:
+            return (String(localized: "Approval required", comment: "Setup"),
+                    String(localized: "Allow Kancerbero Menu Bar in System Settings → General → Login Items & Extensions → Allow in the Background.", comment: "Setup"),
+                    .orange, "exclamationmark.shield.fill")
+        case .notRegistered:
+            return (String(localized: "Not registered", comment: "Setup"),
+                    String(localized: "Enable the menu bar icon so Kancerbero can show filter status while its window is closed.", comment: "Setup"),
+                    .secondary, "menubar.rectangle")
+        case .notFound:
+            return (String(localized: "Not found", comment: "Setup"),
+                    String(localized: "Reinstall Kancerbero from a complete, signed build.", comment: "Setup"),
+                    .red, "xmark.octagon.fill")
+        @unknown default:
+            return (String(localized: "Unknown", comment: "Setup"),
+                    String(localized: "Refresh the status.", comment: "Setup"),
+                    .secondary, "questionmark.circle")
+        }
+    }
+#endif
 
     private var daemonState: (title: String, detail: String, tint: Color, symbol: String) {
         guard model.daemonHelperPresent, model.daemonPlistPresent else {
@@ -623,4 +774,3 @@ struct SetupView: View {
         }
     }
 }
-#endif

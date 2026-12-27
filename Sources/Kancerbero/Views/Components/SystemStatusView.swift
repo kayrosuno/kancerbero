@@ -63,6 +63,7 @@ struct SystemStatusView: View {
         .frame(minWidth: 1080, idealWidth: 1180, minHeight: 620, maxHeight: .infinity)
         .onAppear {
             model.refreshServiceStatus()
+            model.refreshMenuBarServiceStatus()
 #if !APP_STORE
             model.refreshFullDiskAccess(force: true)
 #endif
@@ -78,6 +79,7 @@ struct SystemStatusView: View {
             model.refreshFullDiskAccess()
 #endif
             model.refreshServiceStatus()
+            model.refreshMenuBarServiceStatus()
             Task {
                 await filter.refreshActivationState(recheckPending: true)
             }
@@ -87,16 +89,56 @@ struct SystemStatusView: View {
                 .environment(model)
                 .environment(filter)
         }
-        .confirmationDialog("Repair background service?",
+        .confirmationDialog(repairConfirmationTitle,
                             isPresented: $showRepairConfirmation,
                             titleVisibility: .visible) {
-            Button("Unregister and re-register") {
-                Task { await model.repairDaemonService() }
+            Button(repairConfirmationActionTitle) {
+                Task { await performRepair() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items. Privileged data will pause until it is approved.")
+            Text(repairConfirmationMessage)
         }
+    }
+
+    private var repairConfirmationTitle: LocalizedStringKey {
+#if APP_STORE
+        return "Repair background services?"
+#else
+        return "Repair background service?"
+#endif
+    }
+
+    private var repairConfirmationActionTitle: LocalizedStringKey {
+#if APP_STORE
+        return "Repair"
+#else
+        return "Unregister and re-register"
+#endif
+    }
+
+    private var repairConfirmationMessage: LocalizedStringKey {
+#if APP_STORE
+        return "This re-registers the menu bar login item and requests the network extension activation again. macOS may ask you to approve Kancerbero again in Login Items & Extensions."
+#else
+        return "This removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items. Privileged data will pause until it is approved."
+#endif
+    }
+
+    @MainActor
+    private func performRepair() async {
+#if APP_STORE
+        if model.menuBarHelperPresent {
+            await model.repairMenuBarService()
+        }
+        if filter.controller.isSupported {
+            await filter.repairExtension()
+        }
+        model.refreshMenuBarServiceStatus()
+#else
+        await model.repairDaemonService()
+        model.refreshMenuBarServiceStatus()
+#endif
     }
 
     // MARK: - Header and overview
@@ -135,22 +177,22 @@ struct SystemStatusView: View {
             sectionHeader("Troubleshooting")
 
             VStack(spacing: 4) {
-#if !APP_STORE
                 primaryActionButton
-#endif
 
-                if model.serviceStatus != .requiresApproval {
+                if model.serviceStatus != .requiresApproval
+                    || model.menuBarServiceStatus == .requiresApproval {
                     railAction("Open Login Items") {
                         model.openLoginItemsSettings()
                     }
-                    .disabled(model.serviceActionInFlight)
+                    .disabled(model.serviceActionInFlight
+                              || model.menuBarServiceActionInFlight)
                 }
 
                 if showsExplicitRepair {
                     railAction("Repair…") {
                         showRepairConfirmation = true
                     }
-                    .help("Remove and re-add the background helper; macOS may ask for approval again.")
+                    .help(repairActionHelp)
                 }
 
 #if !APP_STORE
@@ -162,6 +204,7 @@ struct SystemStatusView: View {
 
                 railAction("Refresh status") {
                     model.refreshServiceStatus()
+                    model.refreshMenuBarServiceStatus()
 #if !APP_STORE
                     model.refreshFullDiskAccess(force: true)
 #endif
@@ -170,7 +213,6 @@ struct SystemStatusView: View {
                     }
                 }
 
-#if !APP_STORE
                 railAction("Setup guide…") {
                     SetupLaunch.pendingOrigin = .manual
                     openWindow(id: SetupWindow.id)
@@ -179,7 +221,6 @@ struct SystemStatusView: View {
                 railAction("Open logs folder") {
                     KBLog.revealInFinder()
                 }
-#endif
 
                 railAction("Reveal app in Finder") {
                     model.revealAppInFinder()
@@ -191,12 +232,26 @@ struct SystemStatusView: View {
                     }
                 }
 
-                if model.serviceActionInFlight {
+                if model.serviceActionInFlight
+                    || model.menuBarServiceActionInFlight
+                    || filter.controller.isActivating {
                     ProgressView().controlSize(.small)
                 }
             }
 
-#if !APP_STORE
+#if APP_STORE
+            Text("Repair re-registers the menu bar login item and requests the network extension activation again. macOS may ask you to approve Kancerbero again in Login Items & Extensions.")
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !model.appIsInApplications || !model.menuBarHelperPresent {
+                Text("Kancerbero cannot reinstall itself. Quit it, replace Kancerbero.app in /Applications with a complete signed build, reopen it, then repair.")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+#else
             Text("Repair removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items; privileged data pauses until it is approved.")
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
@@ -213,6 +268,14 @@ struct SystemStatusView: View {
             }
 #endif
         }
+    }
+
+    private var repairActionHelp: String {
+#if APP_STORE
+        return String(localized: "Re-register the menu bar login item and request the network extension activation again; macOS may ask for approval again.", comment: "System status help")
+#else
+        return String(localized: "Remove and re-add the background helper; macOS may ask for approval again.", comment: "System status help")
+#endif
     }
 
     /// Full-width rail button: compact enough for the 190 pt panel and easy to
@@ -413,7 +476,10 @@ struct SystemStatusView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
-            if model.serviceActionInFlight || model.isConnectingToDaemon {
+            if model.serviceActionInFlight
+                || model.menuBarServiceActionInFlight
+                || model.isConnectingToDaemon
+                || filter.controller.isActivating {
                 ProgressView().controlSize(.small)
             }
         }
@@ -896,7 +962,9 @@ struct SystemStatusView: View {
 
     private var daemonToggleTitle: String? {
 #if APP_STORE
-        return nil
+        return canRepair
+            ? String(localized: "Repair", comment: "System status action")
+            : nil
 #else
         guard model.serviceStatus != .notFound else { return nil }
         return model.serviceStatus == .enabled
@@ -907,7 +975,7 @@ struct SystemStatusView: View {
 
     private var daemonToggleDisabled: Bool {
 #if APP_STORE
-        return true
+        return !canRepair
 #else
         return model.serviceActionInFlight
             || !model.canManageDaemonService
@@ -918,7 +986,8 @@ struct SystemStatusView: View {
 
     private var daemonToggleAction: (() -> Void)? {
 #if APP_STORE
-        return nil
+        guard canRepair else { return nil }
+        return { showRepairConfirmation = true }
 #else
         guard model.serviceStatus != .notFound else { return nil }
         let enabled = model.serviceStatus == .enabled
@@ -1252,6 +1321,8 @@ struct SystemStatusView: View {
             level = .warning
             value = String(localized: "Pending", comment: "System status")
             detail = String(localized: "Approve Kancerbero Menu Bar under Allow in the Background in Login Items.", comment: "System status")
+            actionTitle = String(localized: "Open Login Items", comment: "System status action")
+            action = { model.openLoginItemsSettings() }
         case .notRegistered:
             level = .info
             value = String(localized: "Not registered", comment: "System status")
@@ -1265,6 +1336,12 @@ struct SystemStatusView: View {
             level = .error
             value = String(localized: "Unavailable", comment: "System status")
             detail = String(localized: "The menu bar helper is missing from this build.", comment: "System status")
+#if APP_STORE
+            if canRepair {
+                actionTitle = String(localized: "Repair…", comment: "System status action")
+                action = { showRepairConfirmation = true }
+            }
+#endif
         @unknown default:
             level = .info
             value = String(localized: "Unknown", comment: "System status")
@@ -1404,9 +1481,17 @@ struct SystemStatusView: View {
 
     private var showsSetupSteps: Bool {
 #if APP_STORE
-        // Full access cannot be enabled in the sandboxed build: there is no
-        // background service to register, so no setup steps apply.
-        return false
+        let menuBarNeedsSetup = model.menuBarServiceDesired
+            && model.menuBarHelperPresent
+            && model.menuBarServiceStatus != .enabled
+        let filterNeedsSetup: Bool
+        switch filter.filterHealth {
+        case .disabled, .configuredNotRunning, .notInstalled, .requiresApproval, .failed:
+            filterNeedsSetup = true
+        case .running, .activating, .unsupported:
+            filterNeedsSetup = false
+        }
+        return menuBarNeedsSetup || filterNeedsSetup
 #else
         return !model.hasFullDataAccess
             || !model.daemonHelperPresent
@@ -1416,6 +1501,37 @@ struct SystemStatusView: View {
 
     private var setupSteps: some View {
         VStack(alignment: .leading, spacing: 7) {
+#if APP_STORE
+            Text("To enable background services")
+                .font(.system(size: 12, weight: .semibold))
+
+            if !model.menuBarHelperPresent {
+                Text("Reinstall a complete Kancerbero app first; this bundle is missing its menu bar helper.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            } else {
+                stepRow(1, "Enable the menu bar icon.",
+                        done: model.menuBarServiceStatus != .notRegistered
+                            && model.menuBarServiceStatus != .notFound)
+                stepRow(2, "Allow Kancerbero Menu Bar in System Settings → General → Login Items & Extensions → Allow in the Background.",
+                        done: model.menuBarServiceStatus == .enabled)
+                stepRow(3, "Turn on Kancerbero Filter in System Settings → General → Login Items & Extensions → Network Extensions.",
+                        done: filter.filterHealth == .running)
+                Text("If macOS does not list Kancerbero, use Repair. Repair re-registers the menu bar login item and requests the network extension activation again.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    SetupLaunch.pendingOrigin = .manual
+                    openWindow(id: SetupWindow.id)
+                } label: {
+                    Label("Open setup guide…", systemImage: "sparkles")
+                        .font(.system(size: 10))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+#else
             Text("To enable full access")
                 .font(.system(size: 12, weight: .semibold))
 
@@ -1436,6 +1552,7 @@ struct SystemStatusView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+#endif
         }
         // Fill the content width so the tinted panel matches the cards.
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1466,8 +1583,29 @@ struct SystemStatusView: View {
     @ViewBuilder
     private var primaryActionButton: some View {
 #if APP_STORE
-        // No background service to enable or repair in this build.
-        EmptyView()
+        if model.menuBarServiceStatus == .notRegistered,
+           model.canManageMenuBarService,
+           model.menuBarHelperPresent {
+            railAction("Enable menu bar icon", prominent: true) {
+                Task { await model.enableMenuBarService() }
+            }
+            .disabled(model.menuBarServiceActionInFlight)
+        } else if model.menuBarServiceStatus == .requiresApproval || model.menuBarServiceNeedsApproval {
+            railAction("Open Login Items", prominent: true) {
+                model.openLoginItemsSettings()
+            }
+            .disabled(model.menuBarServiceActionInFlight)
+        } else if filter.filterHealth == .requiresApproval || filter.filterHealth == .notInstalled {
+            railAction("Open Login Items", prominent: true) {
+                model.openLoginItemsSettings()
+            }
+            .disabled(filter.isBusy)
+        } else if filter.filterHealth == .disabled || filter.filterHealth == .configuredNotRunning {
+            railAction("Enable network extension", prominent: true) {
+                Task { await filter.enableFilter() }
+            }
+            .disabled(filter.isBusy || filter.controller.isActivating)
+        }
 #else
         if !model.daemonHelperPresent || !model.daemonPlistPresent {
             // "Reveal app in Finder" is already in the rail action list.
@@ -1520,7 +1658,7 @@ struct SystemStatusView: View {
     /// secondary "Repair…" would be a duplicate.
     private var showsExplicitRepair: Bool {
 #if APP_STORE
-        return false
+        return canRepair
 #else
         guard canRepair, model.serviceStatus != .notFound else { return false }
         guard model.daemonHelperPresent, model.daemonPlistPresent else { return false }
@@ -1541,12 +1679,20 @@ struct SystemStatusView: View {
     }
 
     private var canRepair: Bool {
-        model.canManageDaemonService
+#if APP_STORE
+        return !model.menuBarServiceActionInFlight
+            && !filter.isBusy
+            && !filter.controller.isActivating
+            && ((model.menuBarHelperPresent && model.canManageMenuBarService)
+                || filter.controller.isSupported)
+#else
+        return model.canManageDaemonService
             && !model.serviceNeedsApproval
             && !model.serviceActionInFlight
             && !model.isConnectingToDaemon
             && model.daemonHelperPresent
             && model.daemonPlistPresent
+#endif
     }
 
     // MARK: - Small building blocks

@@ -390,26 +390,36 @@
   helper** y la fila **Background service** muestran el aviso genérico de compilación en
   sandbox (`AppStoreLimitations.sandboxedBuildNotice`, con enlace a la ventana **App Store
   version**), la tarjeta Background Services se reduce a esa fila informativa más **Menu bar
-  icon** (el login item sí se embebe), la versión del daemon del rail es **Not included** y
-  desaparecen **Repair…**, **Retry connection**, los pasos de configuración y los avisos de
-  reinstalación.
-- `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
-  Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
-  (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta
-  `registerDaemonService(openApprovalSettings: false)` y `filter.enableFilter()`; después hace
-  polling cada 2 s con `AppModel.refreshDaemonSetupState()` y
+  icon** (el login item sí se embebe) y la versión del daemon del rail es **Not included**. En
+  App Store **Retry connection** y los avisos de reinstalación del daemon desaparecen, pero se
+  mantienen **Setup guide…**, **Open logs folder**, los pasos *To enable background services*
+  (menu bar login item y network extension) y **Repair…**: Repair vuelve a registrar el login
+  item con `AppModel.repairMenuBarService` y reenvía la activación de la extensión con
+  `FilterModel.repairExtension`, sin tocar daemon ni FDA. En la build Developer ID Repair sigue
+  desregistrando y registrando el daemon.
+- `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque en ambas variantes
+  Release. Ventana con rail de 5 pasos y estados en vivo con guías `ActivationGuideView`:
+  la build Developer ID muestra Welcome, Background service (daemon), Network extension,
+  Optional access (FDA y DNS) y Finish; la build App Store muestra Welcome, Menu bar icon
+  (login item), Network extension, Optional access (solo DNS) y Finish. Al auto-presentarse, la
+  build normal intenta `registerDaemonService(openApprovalSettings: false)` y
+  `filter.enableFilter()`; la de App Store refresca el login item y el filtro, registra el login
+  item si está deseado y activa la extensión. Después hace polling cada 2 s con
+  `AppModel.refreshDaemonSetupState()`/`refreshMenuBarServiceStatus()` y
   `FilterModel.refreshActivationState(recheckPending:)`. `RootView` lo abre una sola vez
-  (`InstallStateStore.shouldAutoPresentOnboarding`), y también desde el menú Setup, System status o
-  `--show-setup`. `FilterController.refresh(preservingPendingApproval:)` evita que el polling borre
-  el estado de aprobación; `refreshActivationState(recheckPending:)` reenvía la activación con
-  throttle al volver de Ajustes.
+  (`InstallStateStore.shouldAutoPresentOnboarding`, que excluye Debug y lanzamientos de
+  diagnóstico; las instalaciones App Store existentes se marcan como migradas), y también desde el
+  menú Setup, System status o `--show-setup`. `FilterController.refresh(preservingPendingApproval:)`
+  evita que el polling borre el estado de aprobación; `refreshActivationState(recheckPending:)`
+  reenvía la activación con throttle al volver de Ajustes.
+  `ActivationGuideView` añade la guía del login item de la barra de menús para App Store.
 - `KBInstallState`/`InstallStateStore`: registro en
   `~/Library/Application Support/Kancerbero/install-state.json` (directorio `0700`, fichero `0600`,
   escritura atómica). Guarda `firstLaunchAt`, `lastLaunchAt`, `launchCount`, versión/build, macOS,
   ruta, `inApplications`, `onboarding` (`shownAt`/`completedAt`/`skippedAt`) y el snapshot de
   permisos (daemon, XPC, filtro, DNS, FDA). Migra instalaciones existentes mediante claves de
-  `UserDefaults` o estado vivo y conserva el fichero corrupto como
-  `install-state.corrupt-<fecha>.json`.
+  `UserDefaults` o estado vivo (incluidas las instalaciones App Store anteriores al asistente) y
+  conserva el fichero corrupto como `install-state.corrupt-<fecha>.json`.
 - `KBLog`/`KBFileLogRotator`/`ApplicationLog`: logs de la app en
   `~/Library/Logs/Kancerbero/kancerbero.log` (rotación ~1 MiB, 3 ficheros, `0600`; directorio
   `0700`), con línea ISO8601 + nivel + categoría y espejo a `os.Logger`. `ApplicationLog` registra
@@ -1038,7 +1048,9 @@
 - Con `APP_STORE`: `UpdaterModel` es un stub (actualizaciones por la App Store), el menú Daemon
   desaparece, `AppModel` arranca solo el bucle local, el registro/auto-registro/conexión del daemon
   y las acciones privilegiadas quedan desactivadas, y las APIs privadas se mantienen compiladas
-  (máxima funcionalidad) con sus fallbacks actuales.
+  (máxima funcionalidad) con sus fallbacks actuales. El menú **Setup**, el asistente de primer
+  arranque y **Repair** sí existen, adaptados al login item de la barra de menús y a la network
+  extension (sin daemon ni FDA).
 - Sandbox del analyzer: `ScanRoot` envuelve una URL con security scope en el build App Store y una
   ruta normal en Developer ID; el bookmark se guarda en `UserDefaults` y se resuelve al relanzar.
   La UI usa “Choose Folder…”, oculta la ruta editable y muestra los toggles Cloud/NAS/USB, y

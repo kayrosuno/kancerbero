@@ -9,6 +9,7 @@ import KancerberoCore
 enum ActivationGuide: String, Identifiable, CaseIterable {
     case networkExtension
     case backgroundService
+    case menuBarItem
     case fullDiskAccess
 
     var id: String { rawValue }
@@ -19,6 +20,8 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
             return String(localized: "How to activate the network extension", comment: "Activation guide title")
         case .backgroundService:
             return String(localized: "How to activate the background service", comment: "Activation guide title")
+        case .menuBarItem:
+            return String(localized: "How to activate the menu bar icon", comment: "Activation guide title")
         case .fullDiskAccess:
             return String(localized: "How to activate Full Disk Access", comment: "Activation guide title")
         }
@@ -30,6 +33,8 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
             return String(localized: "macOS manages system extensions under Login Items & Extensions, not inside Kancerbero.", comment: "Activation guide intro")
         case .backgroundService:
             return String(localized: "macOS manages background helpers under Login Items & Extensions, not inside Kancerbero.", comment: "Activation guide intro")
+        case .menuBarItem:
+            return String(localized: "macOS manages the menu bar login item under Login Items & Extensions, not inside Kancerbero.", comment: "Activation guide intro")
         case .fullDiskAccess:
             return String(localized: "macOS manages Full Disk Access under Privacy & Security, not inside Kancerbero.", comment: "Activation guide intro")
         }
@@ -38,7 +43,7 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
     var mockupHighlight: SettingsMockupView.Highlight? {
         switch self {
         case .networkExtension: return .networkExtensions
-        case .backgroundService: return .allowInTheBackground
+        case .backgroundService, .menuBarItem: return .allowInTheBackground
         case .fullDiskAccess: return nil
         }
     }
@@ -58,6 +63,13 @@ enum ActivationGuide: String, Identifiable, CaseIterable {
                 String(localized: "Choose Login Items & Extensions.", comment: "Activation guide step"),
                 String(localized: "Under “Allow in the Background”, turn on Kancerbero.", comment: "Activation guide step"),
                 String(localized: "Return to Kancerbero and click Retry connection.", comment: "Activation guide step")
+            ]
+        case .menuBarItem:
+            return [
+                String(localized: "Open System Settings → General.", comment: "Activation guide step"),
+                String(localized: "Choose Login Items & Extensions.", comment: "Activation guide step"),
+                String(localized: "Under “Allow in the Background”, turn on Kancerbero Menu Bar.", comment: "Activation guide step"),
+                String(localized: "Return to Kancerbero. This status turns green within a few seconds.", comment: "Activation guide step")
             ]
         case .fullDiskAccess:
             return [
@@ -220,6 +232,19 @@ struct ActivationGuideView: View {
             @unknown default:
                 return (String(localized: "Unknown", comment: "Activation guide state"), .secondary)
             }
+        case .menuBarItem:
+            switch model.menuBarServiceStatus {
+            case .enabled:
+                return (String(localized: "Enabled", comment: "Activation guide state"), .green)
+            case .requiresApproval:
+                return (String(localized: "Needs approval", comment: "Activation guide state"), .orange)
+            case .notRegistered:
+                return (String(localized: "Not registered", comment: "Activation guide state"), .orange)
+            case .notFound:
+                return (String(localized: "Unavailable", comment: "Activation guide state"), .red)
+            @unknown default:
+                return (String(localized: "Unknown", comment: "Activation guide state"), .secondary)
+            }
         case .fullDiskAccess:
             return (model.fullDiskAccessValue, model.fullDiskAccessTint)
         }
@@ -233,7 +258,7 @@ struct ActivationGuideView: View {
                 switch guide {
                 case .fullDiskAccess:
                     model.openFullDiskAccessSettings()
-                case .networkExtension, .backgroundService:
+                case .networkExtension, .backgroundService, .menuBarItem:
                     model.openLoginItemsSettings()
                 }
             }
@@ -261,6 +286,9 @@ struct ActivationGuideView: View {
             return model.serviceActionInFlight
                 || !model.daemonHelperPresent
                 || !model.daemonPlistPresent
+        case .menuBarItem:
+            return model.menuBarServiceActionInFlight
+                || !model.menuBarHelperPresent
         case .fullDiskAccess:
             return false
         }
@@ -290,6 +318,16 @@ struct ActivationGuideView: View {
             if !model.usingDaemon {
                 return (String(localized: "Retry connection", comment: "Activation guide action"),
                         { model.retryDaemonConnection() })
+            }
+            return nil
+        case .menuBarItem:
+            if model.menuBarServiceStatus == .notRegistered {
+                return (String(localized: "Enable menu bar icon", comment: "Activation guide action"),
+                        { Task { await model.enableMenuBarService() } })
+            }
+            if model.menuBarServiceStatus == .requiresApproval {
+                return (String(localized: "Open Login Items", comment: "Activation guide action"),
+                        { model.openLoginItemsSettings() })
             }
             return nil
         case .fullDiskAccess:

@@ -1667,8 +1667,10 @@ macOS. Evitar capturas de pantalla completa: pueden incluir ventanas ajenas.
 
 ## Primer arranque, asistente y logs
 
-La app Developer ID abre **Set up Kancerbero** una sola vez. La build Debug no lo auto-presenta
-(pero `--show-setup` lo abre) y la variante App Store no lo incluye.
+La app Developer ID y la variante App Store abren **Set up Kancerbero** una sola vez en Release.
+La build Debug no lo auto-presenta (pero `--show-setup` lo abre). En Developer ID el asistente
+incluye daemon, extensión, FDA y DNS; en App Store incluye menu bar login item, extensión y DNS
+opcional (sin daemon ni FDA).
 
 ```bash
 APP=./build/Build/Products/Debug/Kancerbero.app/Contents/MacOS/Kancerbero
@@ -1684,13 +1686,16 @@ jq '.launchCount, .onboarding, .permissions' "$STATE"
 stat -f '%Sp %N' ~/Library/Logs/Kancerbero "$STATE"
 ```
 
-- Ventana con rail de 5 pasos (Welcome, Background service, Network extension, Optional access,
-  Finish), estado en vivo cada ~2 s y recheck al volver a la app. En Debug los pasos de daemon y
-  extensión muestran la explicación de build de desarrollo.
-- Auto-presentación solo en Release Developer ID y sin flags de diagnóstico (incluido
-  `--screenshot`); se sella `shownAt` y no vuelve a aparecer. Cerrarla sin terminar deja
-  `skippedAt`; se puede reabrir desde **Setup → Set Up Kancerbero…**, System status → **Setup
-  guide…** o `--show-setup` (este último no consume el primer arranque).
+- Ventana con rail de 5 pasos: Developer ID muestra Welcome, Background service, Network
+  extension, Optional access (FDA y DNS), Finish; App Store muestra Welcome, Menu bar icon,
+  Network extension, Optional access (solo DNS), Finish. Estado en vivo cada ~2 s y recheck al
+  volver a la app. En Debug los pasos de daemon/extensión/login item muestran la explicación de
+  build de desarrollo.
+- Auto-presentación solo en Release y sin flags de diagnóstico (incluido `--screenshot`); se sella
+  `shownAt` y no vuelve a aparecer. Cerrarla sin terminar deja `skippedAt`; se puede reabrir desde
+  **Setup → Set Up Kancerbero…**, System status → **Setup guide…** o `--show-setup` (este último
+  no consume el primer arranque). Las instalaciones App Store existentes se migran para no
+  volver a mostrar el asistente tras una actualización.
 - `--reset-onboarding` limpia solo el onboarding del JSON (conserva contadores y permisos).
 - Release: aprobar el daemon en Allow in the Background y la extensión en Network Extensions;
   volver a la app debe pasar a Connected/Running sin reiniciar (`didBecomeActive` + polling). El
@@ -1700,7 +1705,8 @@ stat -f '%Sp %N' ~/Library/Logs/Kancerbero "$STATE"
 - Logs: `~/Library/Logs/Kancerbero/kancerbero.log` (rotación 1 MiB, `.1`/`.2`), permisos
   `0700/0600`, con arranque, cierre, registro/aprobación/conexión y estados; sin endpoints ni DNS.
   El JSON contiene `firstLaunchAt`, `lastLaunchAt`, `launchCount`, `onboarding` y `permissions`.
-- App Store: sin ventana ni menú Setup; logs y JSON dentro del contenedor
+- App Store: el asistente y el menú Setup existen con los pasos de menu bar login item, network
+  extension y DNS opcional; logs y JSON dentro del contenedor
   (`~/Library/Containers/uno.kayros.kancerbero/Data/Library/...`).
 - Tests standalone de rotación y decodificación:
   `xcrun swiftc Sources/KancerberoCore/Support/KBInstallState.swift Tests/KancerberoTests/InstallStateTests.swift -o "$TMPDIR/kb-install-tests" && "$TMPDIR/kb-install-tests"`;
@@ -1736,10 +1742,12 @@ definen `APP_STORE` para el código C y Swift compartido.
 - **System status** en App Store no parece una instalación incompleta: el banner general, la
   fila **Bundle helper** y la fila **Background service** muestran «Not included» con el aviso
   genérico *This is the sandboxed Mac App Store build…* (y el botón **Why?** que abre **App
-  Store version**); la tarjeta Background Services solo muestra esa fila y **Menu bar icon**
-  (estado real del login item embebido); la versión del daemon del rail es «Not included», el
-  chip del rail es **App Store · Sandboxed** en azul y no aparecen **Repair…**, **Retry
-  connection**, los pasos de configuración ni los textos de reinstalación.
+  Store version**); la tarjeta Background Services muestra esa fila y **Menu bar icon** (estado
+  real del login item embebido); la versión del daemon del rail es «Not included» y el chip del
+  rail es **App Store · Sandboxed** en azul. Sí aparecen **Setup guide…**, **Open logs folder**,
+  los pasos *To enable background services* (login item + network extension) y **Repair…**:
+  Repair re-registra el login item y reenvía la activación de la extensión, sin daemon ni FDA.
+  **Retry connection** y los avisos de reinstalación del daemon siguen ocultos.
 - Sparkle no está presente; las actualizaciones las entrega la App Store.
 
 ```bash

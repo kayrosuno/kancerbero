@@ -10,7 +10,6 @@ enum SetupOrigin {
     case diagnostic
 }
 
-#if !APP_STORE
 /// The origin travels through this session value because a plain `Window`
 /// scene cannot receive parameters through `openWindow`.
 @MainActor
@@ -33,4 +32,3 @@ struct SetupCommands: Commands {
         }
     }
 }
-#endif

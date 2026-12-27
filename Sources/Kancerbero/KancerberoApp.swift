@@ -81,9 +81,7 @@ struct KancerberoApp: App {
         .commands {
             SidebarCommands()
 
-#if !APP_STORE
             SetupCommands()
-#endif
 
             SettingsCommands()
 
@@ -196,7 +194,6 @@ struct KancerberoApp: App {
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
 
-#if !APP_STORE
         Window("Set up Kancerbero", id: SetupWindow.id) {
             SetupView()
                 .environment(model)
@@ -204,7 +201,6 @@ struct KancerberoApp: App {
         }
         .defaultSize(width: 900, height: 660)
         .windowResizability(.contentMinSize)
-#endif
 
         Window("Filter rules", id: FilterRulesWindow.id) {
             FilterRulesView()

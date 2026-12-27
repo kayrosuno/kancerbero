@@ -417,7 +417,6 @@ struct RootView: View {
     private func autoOpenWindowsIfRequested() async {
         let arguments = CommandLine.arguments
 
-#if !APP_STORE
         if arguments.contains("--show-setup") {
             try? await Task.sleep(for: .milliseconds(800))
             SetupLaunch.pendingOrigin = .diagnostic
@@ -433,7 +432,6 @@ struct RootView: View {
             KBLog.notice("onboarding auto-presented", category: .onboarding)
             openWindow(id: SetupWindow.id)
         }
-#endif
 
         guard arguments.contains("--show-status") else { return }
         try? await Task.sleep(for: .milliseconds(800))

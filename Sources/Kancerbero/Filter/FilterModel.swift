@@ -97,6 +97,28 @@ final class FilterModel {
         controller.ensureInstalled()
     }
 
+    /// Re-submits the system-extension activation request and refreshes the
+    /// shared configuration/XPC connection. Used by the App Store repair
+    /// flow; it does not uninstall the extension or discard the saved rules.
+    func repairExtension() async {
+        KBLog.notice("filter repair requested", category: .filter)
+        automaticExtensionUpdateAttempts = 0
+        automaticExtensionUpdateBuild = nil
+        lastAutomaticExtensionUpdateAt = .distantPast
+        await refreshActivationState(recheckPending: true)
+        guard controller.isSupported, !controller.requiresReboot else { return }
+        if filterActive && !controller.state.isEnabled {
+            controller.installAndEnable()
+        } else {
+            controller.ensureInstalled()
+        }
+        await dns.refresh()
+        syncDNSContext()
+        if anyCaptureEnabled, !isConnected, !connecting {
+            await connect()
+        }
+    }
+
     /// Re-reads the extension/filter state and connects when possible. Setup
     /// surfaces call this while polling; with `recheckPending`, an approval
     /// that was granted outside the in-flight request gets a new activation
