@@ -962,9 +962,7 @@ struct SystemStatusView: View {
 
     private var daemonToggleTitle: String? {
 #if APP_STORE
-        return canRepair
-            ? String(localized: "Repair", comment: "System status action")
-            : nil
+        return nil
 #else
         guard model.serviceStatus != .notFound else { return nil }
         return model.serviceStatus == .enabled
@@ -975,7 +973,7 @@ struct SystemStatusView: View {
 
     private var daemonToggleDisabled: Bool {
 #if APP_STORE
-        return !canRepair
+        return true
 #else
         return model.serviceActionInFlight
             || !model.canManageDaemonService
@@ -986,8 +984,7 @@ struct SystemStatusView: View {
 
     private var daemonToggleAction: (() -> Void)? {
 #if APP_STORE
-        guard canRepair else { return nil }
-        return { showRepairConfirmation = true }
+        return nil
 #else
         guard model.serviceStatus != .notFound else { return nil }
         let enabled = model.serviceStatus == .enabled
@@ -1336,12 +1333,6 @@ struct SystemStatusView: View {
             level = .error
             value = String(localized: "Unavailable", comment: "System status")
             detail = String(localized: "The menu bar helper is missing from this build.", comment: "System status")
-#if APP_STORE
-            if canRepair {
-                actionTitle = String(localized: "Repair…", comment: "System status action")
-                action = { showRepairConfirmation = true }
-            }
-#endif
         @unknown default:
             level = .info
             value = String(localized: "Unknown", comment: "System status")
