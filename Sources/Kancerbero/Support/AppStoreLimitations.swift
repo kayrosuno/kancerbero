@@ -8,6 +8,12 @@ enum AppStoreLimitationsWindow {
 
 enum AppStoreLimitations {
     static let downloadURL = URL(string: "https://kayros.uno")!
+    /// Generic wording for the parts the sandboxed build does not ship. It
+    /// replaces the developer build's missing-helper/daemon errors: in this
+    /// variant those components are not missing, they are not part of it.
+    static var sandboxedBuildNotice: String {
+        String(localized: "This is the sandboxed Mac App Store build: no background service, privileged actions or unrestricted disk scanning.", comment: "App Store limitation")
+    }
     static var daemonUnavailable: String {
         String(localized: "Background service and privileged actions are unavailable in the Mac App Store version.", comment: "Mac App Store limitation")
     }

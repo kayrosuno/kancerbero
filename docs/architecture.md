@@ -385,7 +385,14 @@
   Network Extensions) y ofrece el botón **Open Login Items**. Las cards muestran en su cabecera la
   **Running version** del componente (o **Not running**), un aviso naranja **Different from
   bundle** con la versión incluida en el tooltip si difiere del bundle, y los botones
-  **Disable/Enable** del daemon y del filtro a la derecha.
+  **Disable/Enable** del daemon y del filtro a la derecha. En la build Mac App Store
+  (`APP_STORE`) no se reportan componentes ausentes: el banner general, la fila **Bundle
+  helper** y la fila **Background service** muestran el aviso genérico de compilación en
+  sandbox (`AppStoreLimitations.sandboxedBuildNotice`, con enlace a la ventana **App Store
+  version**), la tarjeta Background Services se reduce a esa fila informativa más **Menu bar
+  icon** (el login item sí se embebe), la versión del daemon del rail es **Not included** y
+  desaparecen **Repair…**, **Retry connection**, los pasos de configuración y los avisos de
+  reinstalación.
 - `SetupView`/`SetupModel`/`SetupWindow`: asistente de primer arranque (solo Release Developer ID).
   Ventana con rail de 5 pasos —Welcome, Background service, Network extension, Optional access
   (FDA y DNS) y Finish—, estados en vivo y guías `ActivationGuideView`. Al auto-presentarse intenta

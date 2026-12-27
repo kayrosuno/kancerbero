@@ -10860,6 +10860,17 @@
         }
       }
     },
+    "Not included" : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No incluido"
+          }
+        }
+      }
+    },
     "Not installed" : {
       "comment" : "Filter extension state\nNetwork filter status value\nSetup",
       "localizations" : {
@@ -10889,6 +10900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No montado"
+          }
+        }
+      }
+    },
+    "Not needed" : {
+      "comment" : "System status",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No necesario"
           }
         }
       }

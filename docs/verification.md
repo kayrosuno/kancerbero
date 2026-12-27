@@ -1733,6 +1733,13 @@ definen `APP_STORE` para el código C y Swift compartido.
 - Las funciones que el sandbox no permite (daemon root, otros usuarios, control de servicios del
   sistema, mount/unmount/eject, desinstalación privilegiada) muestran avisos que abren la ventana
   **App Store version** con el enlace a la versión completa en `https://kayros.uno`.
+- **System status** en App Store no parece una instalación incompleta: el banner general, la
+  fila **Bundle helper** y la fila **Background service** muestran «Not included» con el aviso
+  genérico *This is the sandboxed Mac App Store build…* (y el botón **Why?** que abre **App
+  Store version**); la tarjeta Background Services solo muestra esa fila y **Menu bar icon**
+  (estado real del login item embebido); la versión del daemon del rail es «Not included», el
+  chip del rail es **App Store · Sandboxed** en azul y no aparecen **Repair…**, **Retry
+  connection**, los pasos de configuración ni los textos de reinstalación.
 - Sparkle no está presente; las actualizaciones las entrega la App Store.
 
 ```bash

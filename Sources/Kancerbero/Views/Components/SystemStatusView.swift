@@ -114,7 +114,7 @@ struct SystemStatusView: View {
 
 #if APP_STORE
                 AppStoreLimitationNotice(
-                    text: String(localized: "This is the sandboxed Mac App Store build: no background service, privileged actions or unrestricted disk scanning.", comment: "App Store limitation"))
+                    text: AppStoreLimitations.sandboxedBuildNotice)
 #endif
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -135,7 +135,9 @@ struct SystemStatusView: View {
             sectionHeader("Troubleshooting")
 
             VStack(spacing: 4) {
+#if !APP_STORE
                 primaryActionButton
+#endif
 
                 if model.serviceStatus != .requiresApproval {
                     railAction("Open Login Items") {
@@ -151,10 +153,12 @@ struct SystemStatusView: View {
                     .help("Remove and re-add the background helper; macOS may ask for approval again.")
                 }
 
+#if !APP_STORE
                 railAction("Retry connection") {
                     model.retryDaemonConnection()
                 }
                 .disabled(!canRetryConnection)
+#endif
 
                 railAction("Refresh status") {
                     model.refreshServiceStatus()
@@ -192,6 +196,7 @@ struct SystemStatusView: View {
                 }
             }
 
+#if !APP_STORE
             Text("Repair removes and re-adds the background helper. macOS may ask you to approve Kancerbero again in Login Items; privileged data pauses until it is approved.")
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
@@ -206,6 +211,7 @@ struct SystemStatusView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+#endif
         }
     }
 
@@ -247,9 +253,17 @@ struct SystemStatusView: View {
             railVersionRow(icon: "app.badge",
                            label: "Kancerbero",
                            value: model.appVersion)
+#if APP_STORE
+            // The sandboxed build ships no daemon; show that instead of the
+            // version of a component the bundle does not contain.
+            railVersionRow(icon: "gearshape.2.fill",
+                           label: "Daemon",
+                           value: String(localized: "Not included", comment: "System status"))
+#else
             railVersionRow(icon: "gearshape.2.fill",
                            label: "Daemon",
                            value: model.bundledDaemonVersion)
+#endif
             railVersionRow(icon: "shield.lefthalf.filled",
                            label: "Filter",
                            value: model.embeddedFilterVersion)
@@ -288,19 +302,28 @@ struct SystemStatusView: View {
     }
 
     private var railDaemonLabel: String {
+#if APP_STORE
+        return String(localized: "App Store · Sandboxed", comment: "System status rail")
+#else
         guard model.usingDaemon else {
             return String(localized: "Local mode", comment: "System status rail")
         }
         return model.daemonIsRoot
             ? String(localized: "Daemon root", comment: "System status rail")
             : String(localized: "Daemon user", comment: "System status rail")
+#endif
     }
 
     private var railDaemonTint: Color {
+#if APP_STORE
+        // No daemon in this build: neutral information, not a warning.
+        return .blue
+#else
         if model.usingDaemon {
             return model.daemonIsRoot ? .green : .orange
         }
         return .orange
+#endif
     }
 
     private var contentHeader: some View {
@@ -406,6 +429,19 @@ struct SystemStatusView: View {
     }
 
     private var overallState: OverallState {
+#if APP_STORE
+        // No background service exists in this build, so never report it as
+        // missing. The filter still works here and keeps its own warnings.
+        if let filterProblem = filterComponentState {
+            return filterProblem
+        }
+        return OverallState(
+            level: .info,
+            title: String(localized: "Mac App Store version", comment: "System status"),
+            message: AppStoreLimitations.sandboxedBuildNotice,
+            actionTitle: String(localized: "Why?", comment: "System status"),
+            action: { openWindow(id: AppStoreLimitationsWindow.id) })
+#else
         if !model.daemonHelperPresent || !model.daemonPlistPresent {
             return OverallState(
                 level: .error,
@@ -481,6 +517,7 @@ struct SystemStatusView: View {
             level: .warning,
             title: String(localized: "Running in local mode", comment: "System status"),
             message: String(localized: "Kancerbero can only see your user's processes and sockets. Enable and approve the background service for full access.", comment: "System status"))
+#endif
     }
 
     /// Overall state contributed by the network filter. Returns `nil` when the
@@ -557,6 +594,19 @@ struct SystemStatusView: View {
                  headerActionTitle: daemonToggleTitle,
                  headerActionDisabled: daemonToggleDisabled,
                  headerAction: daemonToggleAction) {
+#if APP_STORE
+                // The daemon is not part of this build: one informational row
+                // instead of registration/approval/process errors. The menu bar
+                // login item is embedded and still reports its real state.
+                columns {
+                    cardColumn {
+                        serviceRow
+                    }
+                    cardColumn {
+                        menuBarRow
+                    }
+                }
+#else
                 columns {
                     cardColumn {
                         serviceRow
@@ -571,6 +621,7 @@ struct SystemStatusView: View {
                         }
                     }
                 }
+#endif
             }
 
             card("Network Filter",
@@ -784,14 +835,22 @@ struct SystemStatusView: View {
 
     /// Version reported by the daemon process through the XPC handshake.
     private var backgroundVersion: String {
-        model.usingDaemon
+#if APP_STORE
+        return String(localized: "Not included", comment: "System status")
+#else
+        return model.usingDaemon
             ? (model.daemonVersion ?? String(localized: "unknown", comment: "System status"))
             : String(localized: "Not running", comment: "System status")
+#endif
     }
 
     private var backgroundVersionLevel: StatusLevel {
+#if APP_STORE
+        return .info
+#else
         guard model.usingDaemon else { return .warning }
         return model.daemonIsRoot ? .ok : .warning
+#endif
     }
 
     /// Version reported by the running system extension.
@@ -836,20 +895,31 @@ struct SystemStatusView: View {
     }
 
     private var daemonToggleTitle: String? {
+#if APP_STORE
+        return nil
+#else
         guard model.serviceStatus != .notFound else { return nil }
         return model.serviceStatus == .enabled
             ? String(localized: "Disable", comment: "System status action")
             : String(localized: "Enable", comment: "System status action")
+#endif
     }
 
     private var daemonToggleDisabled: Bool {
-        model.serviceActionInFlight
+#if APP_STORE
+        return true
+#else
+        return model.serviceActionInFlight
             || !model.canManageDaemonService
             || !model.daemonHelperPresent
             || !model.daemonPlistPresent
+#endif
     }
 
     private var daemonToggleAction: (() -> Void)? {
+#if APP_STORE
+        return nil
+#else
         guard model.serviceStatus != .notFound else { return nil }
         let enabled = model.serviceStatus == .enabled
         return {
@@ -861,6 +931,7 @@ struct SystemStatusView: View {
                 }
             }
         }
+#endif
     }
 
     private var filterToggleTitle: String {
@@ -891,6 +962,12 @@ struct SystemStatusView: View {
     /// The build is the last version component, so it is not repeated.
 
     private var helperRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Bundle helper", comment: "System status"),
+                         value: String(localized: "Not included", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let present = model.daemonHelperPresent && model.daemonPlistPresent
         let value: String
         if present {
@@ -910,6 +987,7 @@ struct SystemStatusView: View {
             actionTitle: String(localized: "Reveal", comment: "System status"),
             action: { model.revealAppInFinder() }
         )
+#endif
     }
 
     private var dataCollectionRow: some View {
@@ -955,6 +1033,12 @@ struct SystemStatusView: View {
     }
 
     private var privilegedRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Privileged data", comment: "System status"),
+                         value: String(localized: "Your user only", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let full = model.hasFullDataAccess
         let detail: String
         if model.isRoot && !model.usingDaemon {
@@ -970,6 +1054,7 @@ struct SystemStatusView: View {
                              ? String(localized: "Full access", comment: "System status")
                              : String(localized: "Your user only", comment: "System status"),
                          detail: detail)
+#endif
     }
 
     private var fullDiskAccessRow: some View {
@@ -1001,6 +1086,12 @@ struct SystemStatusView: View {
     }
 
     private var serviceRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Background service", comment: "System status"),
+                         value: String(localized: "Not included", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let level: StatusLevel
         let value: String
         let detail: String
@@ -1053,9 +1144,16 @@ struct SystemStatusView: View {
                          actionTitle: actionTitle,
                          actionDisabled: actionDisabled,
                          action: action)
+#endif
     }
 
     private var approvalRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Login Items approval", comment: "System status"),
+                         value: String(localized: "Not needed", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let level: StatusLevel
         let value: String
         let detail: String
@@ -1086,9 +1184,16 @@ struct SystemStatusView: View {
                          actionTitle: String(localized: "Open Login Items", comment: "System status"),
                          actionDisabled: model.serviceActionInFlight,
                          action: { model.openLoginItemsSettings() })
+#endif
     }
 
     private var connectionRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Daemon connection", comment: "System status"),
+                         value: String(localized: "Local mode", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let connected = model.usingDaemon
         let connecting = model.isConnectingToDaemon
         let level: StatusLevel
@@ -1128,6 +1233,7 @@ struct SystemStatusView: View {
                          actionTitle: String(localized: "Retry", comment: "System status"),
                          actionDisabled: !canRetry,
                          action: { model.retryDaemonConnection() })
+#endif
     }
 
     private var menuBarRow: some View {
@@ -1174,6 +1280,12 @@ struct SystemStatusView: View {
     }
 
     private var daemonProcessRow: some View {
+#if APP_STORE
+        return statusRow(.info,
+                         title: String(localized: "Daemon process", comment: "System status"),
+                         value: String(localized: "Not included", comment: "System status"),
+                         detail: AppStoreLimitations.sandboxedBuildNotice)
+#else
         let enabled = model.serviceStatus == .enabled
         let running = model.daemonProcessRunning
         let level: StatusLevel = running ? .ok : (enabled ? .error : .info)
@@ -1199,9 +1311,13 @@ struct SystemStatusView: View {
                          actionTitle: actionTitle,
                          actionDisabled: model.serviceActionInFlight,
                          action: enabled && !running ? { showRepairConfirmation = true } : nil)
+#endif
     }
 
     private var processDataRow: some View {
+#if APP_STORE
+        EmptyView()
+#else
         statusRow(.warning,
                   title: String(localized: "Process data", comment: "System status"),
                   value: String(localized: "Incomplete", comment: "System status"),
@@ -1209,6 +1325,7 @@ struct SystemStatusView: View {
                   actionTitle: String(localized: "Repair…", comment: "System status"),
                   actionDisabled: !canRepair,
                   action: { showRepairConfirmation = true })
+#endif
     }
 
     private var filterExtensionRow: some View {
@@ -1286,9 +1403,15 @@ struct SystemStatusView: View {
     // MARK: - Setup guidance
 
     private var showsSetupSteps: Bool {
-        !model.hasFullDataAccess
+#if APP_STORE
+        // Full access cannot be enabled in the sandboxed build: there is no
+        // background service to register, so no setup steps apply.
+        return false
+#else
+        return !model.hasFullDataAccess
             || !model.daemonHelperPresent
             || !model.daemonPlistPresent
+#endif
     }
 
     private var setupSteps: some View {
@@ -1342,6 +1465,10 @@ struct SystemStatusView: View {
 
     @ViewBuilder
     private var primaryActionButton: some View {
+#if APP_STORE
+        // No background service to enable or repair in this build.
+        EmptyView()
+#else
         if !model.daemonHelperPresent || !model.daemonPlistPresent {
             // "Reveal app in Finder" is already in the rail action list.
             EmptyView()
@@ -1386,11 +1513,15 @@ struct SystemStatusView: View {
                 EmptyView()
             }
         }
+#endif
     }
 
     /// The prominent button already offers a repair in these states, so the
     /// secondary "Repair…" would be a duplicate.
     private var showsExplicitRepair: Bool {
+#if APP_STORE
+        return false
+#else
         guard canRepair, model.serviceStatus != .notFound else { return false }
         guard model.daemonHelperPresent, model.daemonPlistPresent else { return false }
         if model.serviceStatus == .enabled,
@@ -1399,6 +1530,7 @@ struct SystemStatusView: View {
             return false
         }
         return true
+#endif
     }
 
     private var canRetryConnection: Bool {
