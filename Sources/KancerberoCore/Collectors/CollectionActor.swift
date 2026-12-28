@@ -51,14 +51,45 @@ public actor CollectionActor {
     private var hostSampler = HostMetricsSampler()
     private var processCPUTracker = ProcessCPUTracker()
 
+    /// Per-process GPU time is an IOKit registry traversal and power assertions
+    /// copy every assertion on the system. Both are heavier than the rest of
+    /// the tick, so they are sampled less often and the last reading is held in
+    /// between. The socket inventory is an even heavier scan.
+    private static let gpuSampleIntervalNanoseconds: UInt64 = 5_000_000_000
+    private static let powerAssertionSampleIntervalNanoseconds: UInt64 = 10_000_000_000
+    private static let socketScanIntervalNanoseconds: UInt64 = 30_000_000_000
+    private var lastGPUSampleNanoseconds: UInt64 = 0
+    private var gpuAvailable = false
+    private var lastPowerAssertionSampleNanoseconds: UInt64 = 0
+    private var cachedPreventingSleepPIDs: Set<Int32>?
+
     public init() {}
 
-    public func refresh(timeoutMilliseconds: Int32 = 250,
-                        cadence: Double? = nil) -> KBCollectionSnapshot {
+    /// - Parameters:
+    ///   - needs: work the caller is going to display. Anything left out is
+    ///     skipped this tick; the default keeps the full collection.
+    public func refresh(timeoutMilliseconds: Int32 = 50,
+                        cadence: Double? = nil,
+                        needs: KBCollectionNeeds = .all) -> KBCollectionSnapshot {
         let start = KBInterop.monotonicNanoseconds()
-        // Read the GPU counter alongside the timestamp that defines the
-        // sample window, so its delta and `processElapsed` share an origin.
-        let gpuTimes = ProcessGPUUsageReader.current()
+        // Read the GPU counters alongside the timestamp that defines the sample
+        // window, so their delta and the divisor share an origin.
+        let gpuDue = needs.contains(.processGPU)
+            && (lastGPUSampleNanoseconds == 0
+                || start &- lastGPUSampleNanoseconds >= Self.gpuSampleIntervalNanoseconds)
+        var gpuTimes: [Int32: UInt64]?
+        var gpuElapsed: Double?
+        var gpuHold = false
+        if gpuDue {
+            gpuTimes = ProcessGPUUsageReader.current()
+            gpuAvailable = gpuTimes != nil
+            if lastGPUSampleNanoseconds != 0, start > lastGPUSampleNanoseconds {
+                gpuElapsed = Double(start - lastGPUSampleNanoseconds) / 1_000_000_000.0
+            }
+            lastGPUSampleNanoseconds = start
+        } else if needs.contains(.processGPU), gpuAvailable {
+            gpuHold = true
+        }
         var errorMessage: String?
 
         var statisticsPrivcheck: Int32 = -1
@@ -100,7 +131,8 @@ public actor CollectionActor {
         // nstat/process collection takes a variable amount of time.
         let counterNow = KBInterop.monotonicNanoseconds()
 
-        maybeStartSocketScan(processes: processes, sources: sources, now: counterNow)
+        maybeStartSocketScan(processes: processes, sources: sources, now: counterNow,
+                             enabled: needs.contains(.socketInventory))
 
         let processElapsed = lastProcessSampleNanoseconds == 0
             ? 0
@@ -124,14 +156,29 @@ public actor CollectionActor {
                                        totalMemoryBytes: host.memory.totalBytes,
                                        coreCount: host.cpu.coreCount,
                                        cadence: cadence,
-                                       gpuTimes: gpuTimes)
+                                       gpuTimes: gpuTimes,
+                                       gpuElapsed: gpuElapsed,
+                                       gpuHold: gpuHold)
         }
-        if let sleeping = PowerAssertionsReader.current() {
-            for index in processes.indices {
-                guard var usage = processes[index].usage else { continue }
-                let pid = processes[index].pid
-                usage.preventingSleep = sleeping.contains(pid)
-                processes[index].usage = usage
+        // Power assertions are a full CFDictionary of every assertion on the
+        // system: sampled every ~10 s and reused in between.
+        if needs.contains(.powerAssertions) {
+            let powerDue = lastPowerAssertionSampleNanoseconds == 0
+                || start &- lastPowerAssertionSampleNanoseconds
+                    >= Self.powerAssertionSampleIntervalNanoseconds
+            if powerDue {
+                if let sleeping = PowerAssertionsReader.current() {
+                    cachedPreventingSleepPIDs = sleeping
+                }
+                lastPowerAssertionSampleNanoseconds = start
+            }
+            if let sleeping = cachedPreventingSleepPIDs {
+                for index in processes.indices {
+                    guard var usage = processes[index].usage else { continue }
+                    let pid = processes[index].pid
+                    usage.preventingSleep = sleeping.contains(pid)
+                    processes[index].usage = usage
+                }
             }
         }
 
@@ -196,17 +243,20 @@ public actor CollectionActor {
     }
 
     /// Socket enumeration is expensive compared to the regular tick, so it runs
-    /// in the background at most every 10 seconds. Without root only processes
-    /// of the current uid are readable. NStat PIDs missing from the process
-    /// inventory are included as synthetic entries: libproc will report them as
-    /// restricted when they belong to another uid.
+    /// in the background at most every 30 seconds and only when the caller is
+    /// showing the socket inventory. Without root only processes of the current
+    /// uid are readable. NStat PIDs missing from the process inventory are
+    /// included as synthetic entries: libproc will report them as restricted
+    /// when they belong to another uid.
     private func maybeStartSocketScan(processes: [KBProcessInfo],
                                       sources: [KBNStatSource],
-                                      now: UInt64) {
+                                      now: UInt64,
+                                      enabled: Bool) {
+        guard enabled else { return }
         guard socketScanTask == nil else { return }
-        let interval: UInt64 = 10_000_000_000
         guard lastSocketScanNanoseconds == 0
-                || now &- lastSocketScanNanoseconds >= interval else { return }
+                || now &- lastSocketScanNanoseconds
+                    >= Self.socketScanIntervalNanoseconds else { return }
 
         var candidates = processes
         var known = Set(processes.map(\.pid))

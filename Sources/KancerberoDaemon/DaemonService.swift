@@ -109,12 +109,14 @@ final class DaemonService: NSObject, KancerberoDaemonXPC, @unchecked Sendable {
         }
 
         let interval = min(max(subscription.interval, 0.5), 10.0)
+        let needs = subscription.needs ?? .all
         let sink = ClientSink(proxy: proxy)
         let newTask = Task { [weak self, sink] in
             var sequence: UInt64 = 0
             while !Task.isCancelled {
                 guard let self else { return }
-                var collection = await self.collector.refresh(cadence: interval)
+                var collection = await self.collector.refresh(cadence: interval,
+                                                              needs: needs)
                 collection.mode = geteuid() == 0 ? .daemonFull : .daemonRestricted
                 let capabilities = KBCapabilitiesProbe.current()
                 let diagnostics = KBDiagnostics(

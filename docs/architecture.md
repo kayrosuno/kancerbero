@@ -151,8 +151,8 @@
   `filteredProcessRows(focus)`, el mismo conjunto que la tabla; Download/Upload, Processes y sin
   foco usan el total global de `processInventory`. `SocketSummaryCollector`
   enumera sockets por PID (TCP4/6, UDP4/6, UNIX, RAW4/6, OTHER y tipos stream/dgram/raw),
-  deduplica FDs por `soi_so` dentro de cada PID y corre en `CollectionActor` cada ~10 s en
-  background, sin bloquear NStat. El resultado viaja como campo **opcional**
+  deduplica FDs por `soi_so` dentro de cada PID y corre en `CollectionActor` cada ~30 s en
+  background, sin bloquear NStat, y solo cuando la sección Networking está visible. El resultado viaja como campo **opcional**
   `socketInventory` en `KBCollectionSnapshot` (sin subir `schema`), por lo que también lo
   produce el daemon root. Sin root solo cubre el uid actual. Los historiales y
   `KBRates` siguen en bytes/s; la presentación usa `KBFormat.bitRate` y los totales acumulados
@@ -485,8 +485,12 @@
   `@AppStorage("statusBarTextAnimationsEnabled")` (por defecto `false`) y controla el
   `numericText` y la animación de las cifras de la barra inferior.
   El selector “Startup interval” persiste en `@AppStorage("startupSamplingInterval")` (por defecto
-  `2` s) y solo fija el valor inicial de `AppModel.interval`: el selector del toolbar cambia la
-  cadencia de la sesión actual sin modificar esa preferencia.
+  `2` s en la edición directa y `5` s en la Mac App Store, que no tiene daemon al que delegar) y
+  solo fija el valor inicial de `AppModel.interval`: el selector del toolbar cambia la cadencia de
+  la sesión actual sin modificar esa preferencia. Con la ventana oculta o sin ninguna ventana
+  visible, y sin un Dock icon activo, el bucle usa `KBPreferences.backgroundInterval` (10 s) para
+  no muestrear a plena frecuencia en segundo plano; las notificaciones de ocultar/mostrar y de
+  oclusión despiertan el sueño para aplicar el cambio de inmediato.
   El selector “Active window” persiste en
   `@AppStorage("activeConnectionWindowSeconds")` (por defecto `10` s; opciones 5/10/20/30/60/120;
   cualquier otro valor cae al default) y fija la ventana que `AppModel` usa para
@@ -884,9 +888,26 @@
 - `KBCollectionSnapshot` transporta `socketInventory` y `hostMetrics` como campos opcionales;
   ambos se añadieron sin subir el schema, así que un daemon/app anterior sigue conectando.
 - El daemon comparte un único `CollectionActor`; el intervalo efectivo es el de la suscripción
-  (0.5–10 s). Cambiar el selector de intervalo reenvía `subscribe` desde `DaemonMetricsSource`;
-  el daemon cancela la tarea anterior y la reemplaza. En modo local, `AppModel` cancela el sueño
-  del bucle de polling para aplicar el nuevo intervalo de inmediato.
+  (0.5–10 s). `KBSubscription` lleva además `needs` (`KBCollectionNeeds`, opcional; ausente en
+  apps antiguas y nil = `.all`), de modo que la app pide solo el trabajo extra que la sección
+  visible muestra: `.processGPU` (CPU), `.powerAssertions` (Energy) o `.socketInventory`
+  (Networking). El daemon antiguo ignora el campo y un daemon nuevo que reciba una suscripción sin
+  él lo lee como `.all`. Cambiar el selector de intervalo o la sección reenvía `subscribe` desde
+  `DaemonMetricsSource` (`updateSubscription(interval:needs:)`); el daemon cancela la tarea
+  anterior y la reemplaza. En modo local, `AppModel` cancela el sueño del bucle de polling para
+  aplicar el nuevo intervalo o los nuevos needs de inmediato.
+- **Coste del tick (energía).** El colector evita trabajo cuyo resultado no cambia cada 2 s:
+  `kb_process_list` cachea nombre (TTL 10 s) y ruta (inmutable por `(pid, start time_us)`) en una
+  tabla hash por época que poda los procesos muertos, y sin root se salta `proc_pid_rusage`
+  cuando `proc_pidinfo` no pudo leer el task info (el syscall fallaría igual). En
+  `CollectionActor`, la lista de GPU por proceso se lee cada 5 s (el tracker conserva el último
+  valor y `ProcessGPURate` usa el tiempo real entre lecturas), las power assertions cada 10 s y el
+  inventario de sockets cada 30 s y solo con `.socketInventory`. `nstat.poll` espera 50 ms en vez
+  de 250. `AppModel.apply` deriva fuera del main actor las filas (`CPUProcessRow`), el inventario
+  y el historial de conexiones (`ApplyDerived`), descartando el resultado si llegó un snapshot más
+  nuevo mientras se calculaba. El gráfico de batería solo se lee con la sección Energy visible.
+  `KancerberoProbe bench` mide cada paso; `PulseRing` usa `TimelineView(.periodic)` a 2 Hz en vez
+  de `.animation` (redibujar a 60–120 Hz no cambia lo que se ve).
 - Si no hay daemon, la app usa `CollectionActor` en proceso y vuelve a intentar el daemon al
   arrancar.
 - Distribución: el helper y su plist van embebidos en

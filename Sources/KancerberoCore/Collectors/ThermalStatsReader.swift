@@ -25,8 +25,14 @@ public struct KBThermalReading: Sendable, Hashable {
 /// Readable without privileges, so it also fills the gap when a connected
 /// daemon predates the temperature fields.
 public enum ThermalStatsReader {
+    /// The IOHID event-system read is the most expensive step of a host
+    /// sample (tens of milliseconds), so the cached reading is reused for 5 s:
+    /// temperatures move slowly and the sampler asks on every tick.
+    public static let defaultMinIntervalMilliseconds: UInt32 = 5_000
+
     public static func current(coreCount: Int,
-                               minIntervalMilliseconds: UInt32 = 1_000)
+                               minIntervalMilliseconds: UInt32
+                                   = ThermalStatsReader.defaultMinIntervalMilliseconds)
         -> KBThermalReading? {
         // IOHID temperature services belong to the user's HID session. A
         // system-domain LaunchDaemon should not open one; the app fills the
@@ -65,7 +71,8 @@ public enum ThermalStatsReader {
 
     /// Fills only the fields an older daemon did not report.
     public static func fillMissing(_ cpu: inout KBCPUStats,
-                                   minIntervalMilliseconds: UInt32 = 1_000) {
+                                   minIntervalMilliseconds: UInt32
+                                       = ThermalStatsReader.defaultMinIntervalMilliseconds) {
         let count = cpu.coreCount > 0 ? cpu.coreCount : cpu.cores.count
         guard let reading = current(coreCount: count,
                                     minIntervalMilliseconds: minIntervalMilliseconds)

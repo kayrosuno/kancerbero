@@ -17,7 +17,8 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
     private var remote: KancerberoDaemonXPC?
     private var active = false
 
-    func start(interval: TimeInterval, privileged: Bool = false) throws -> KBHelloResponse {
+    func start(interval: TimeInterval, needs: KBCollectionNeeds = .all,
+               privileged: Bool = false) throws -> KBHelloResponse {
         let options: NSXPCConnection.Options = privileged ? [.privileged] : []
         let connection = NSXPCConnection(machServiceName: KancerberoXPCNames.machService,
                                          options: options)
@@ -52,7 +53,7 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
                                                     actual: hello.schemaVersion)
         }
 
-        try sendSubscription(interval: interval, remote: remote)
+        try sendSubscription(interval: interval, needs: needs, remote: remote)
 
         lock.lock()
         self.connection = connection
@@ -64,10 +65,11 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
         return hello
     }
 
-    /// Replaces the daemon subscription so a picker change takes effect without
-    /// reconnecting. `DaemonService.subscribe` cancels the previous task and
-    /// starts a new one with the requested interval.
-    func updateInterval(_ interval: TimeInterval) {
+    /// Replaces the daemon subscription so a picker or section change takes
+    /// effect without reconnecting. `DaemonService.subscribe` cancels the
+    /// previous task and starts a new one with the requested interval and
+    /// needs.
+    func updateSubscription(interval: TimeInterval, needs: KBCollectionNeeds) {
         lock.lock()
         let remote = self.remote
         let isActive = self.active
@@ -75,8 +77,8 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
 
         guard isActive, let remote else { return }
         do {
-            try sendSubscription(interval: interval, remote: remote)
-            logger.notice("resubscribed interval=\(interval, privacy: .public)")
+            try sendSubscription(interval: interval, needs: needs, remote: remote)
+            logger.notice("resubscribed interval=\(interval, privacy: .public) needs=\(needs.rawValue, privacy: .public)")
         } catch {
             logger.error("resubscribe failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -221,8 +223,10 @@ final class DaemonMetricsSource: NSObject, KancerberoClientXPC, @unchecked Senda
     // MARK: - Private
 
     private func sendSubscription(interval: TimeInterval,
+                                  needs: KBCollectionNeeds,
                                   remote: KancerberoDaemonXPC) throws {
-        let subscription = try KBWireCodec.encode(KBSubscription(interval: interval))
+        let subscription = try KBWireCodec.encode(
+            KBSubscription(interval: interval, needs: needs))
         remote.subscribe(subscription) { _, error in
             if let error {
                 logger.error("subscribe failed: \(error.localizedDescription, privacy: .public)")

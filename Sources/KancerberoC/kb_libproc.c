@@ -7,9 +7,12 @@
 #include <mach/mach_traps.h>
 #include <mach/task_info.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 #include <sys/proc.h>
 #include <sys/proc_info.h>
 #include <sys/resource.h>
@@ -21,7 +24,183 @@ static uint64_t kb_nonnegative(int32_t value)
     return value > 0 ? (uint64_t)value : 0;
 }
 
-static void kb_fill_identity(kb_process *item, const struct kinfo_proc *entry)
+/*
+ * Process identity cache.
+ *
+ * `proc_name` and `proc_pidpath` are syscalls and the list runs for every
+ * process on the machine: at a 2 s cadence with ~900 processes that is
+ * thousands of syscalls per tick. A process keeps its executable path for its
+ * whole lifetime, so the path is read once per (pid, start time). The name can
+ * be retitled with setproctitle, so it is refreshed every
+ * KB_IDENTITY_NAME_TTL_MS. Entries not touched by an epoch are dropped, so
+ * exited processes never accumulate.
+ */
+#define KB_IDENTITY_NAME_TTL_MS 10000ULL
+#define KB_IDENTITY_INITIAL_CAPACITY 1024
+
+typedef struct {
+    int32_t pid;
+    uint8_t has_path;
+    uint64_t start_time_us;
+    uint64_t name_checked_ms;
+    uint64_t seen_epoch;
+    char name[KB_NAME_MAX];
+    char path[KB_PATH_MAX];
+} kb_identity_entry;
+
+static pthread_mutex_t g_identity_mutex = PTHREAD_MUTEX_INITIALIZER;
+static kb_identity_entry **g_identity_table = NULL;
+static size_t g_identity_capacity = 0;
+static size_t g_identity_count = 0;
+static uint64_t g_identity_epoch = 0;
+
+static uint64_t kb_now_ms(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    return (uint64_t)now.tv_sec * 1000ULL + (uint64_t)now.tv_nsec / 1000000ULL;
+}
+
+static size_t kb_identity_slot(int32_t pid, size_t capacity)
+{
+    return (size_t)((uint32_t)pid * 2654435761u) & (capacity - 1);
+}
+
+/* Caller holds the mutex. Rebuilds the table, dropping entries older than
+   `prune_epoch` when `prune_epoch` is non-zero. */
+static int kb_identity_rebuild_locked(size_t capacity, uint64_t prune_epoch)
+{
+    kb_identity_entry **table =
+        (kb_identity_entry **)calloc(capacity, sizeof(kb_identity_entry *));
+    if (!table) {
+        return -1;
+    }
+    size_t kept = 0;
+    for (size_t index = 0; index < g_identity_capacity; index++) {
+        kb_identity_entry *entry = g_identity_table[index];
+        if (!entry) {
+            continue;
+        }
+        if (prune_epoch != 0 && entry->seen_epoch < prune_epoch) {
+            free(entry);
+            continue;
+        }
+        size_t slot = kb_identity_slot(entry->pid, capacity);
+        while (table[slot]) {
+            slot = (slot + 1) & (capacity - 1);
+        }
+        table[slot] = entry;
+        kept++;
+    }
+    free(g_identity_table);
+    g_identity_table = table;
+    g_identity_capacity = capacity;
+    g_identity_count = kept;
+    return 0;
+}
+
+static uint64_t kb_identity_begin_epoch(void)
+{
+    pthread_mutex_lock(&g_identity_mutex);
+    g_identity_epoch++;
+    uint64_t epoch = g_identity_epoch;
+    pthread_mutex_unlock(&g_identity_mutex);
+    return epoch;
+}
+
+/* Caller holds the mutex. Returns the entry for (pid, start time), creating it
+   or resetting it when the PID was reused. NULL on allocation failure. */
+static kb_identity_entry *kb_identity_slot_locked(int32_t pid, uint64_t start,
+                                                  uint64_t epoch)
+{
+    if (g_identity_capacity == 0) {
+        if (kb_identity_rebuild_locked(KB_IDENTITY_INITIAL_CAPACITY, 0) != 0) {
+            return NULL;
+        }
+    } else if ((g_identity_count + 1) * 2 >= g_identity_capacity) {
+        if (kb_identity_rebuild_locked(g_identity_capacity * 2, 0) != 0) {
+            return NULL;
+        }
+    }
+
+    size_t mask = g_identity_capacity - 1;
+    size_t slot = kb_identity_slot(pid, g_identity_capacity);
+    for (size_t probe = 0; probe <= mask; probe++) {
+        kb_identity_entry *entry = g_identity_table[slot];
+        if (!entry) {
+            break;
+        }
+        if (entry->pid == pid) {
+            if (entry->start_time_us == start) {
+                entry->seen_epoch = epoch;
+                return entry;
+            }
+            /* The PID now belongs to another process: its name and path are
+               stale. */
+            memset(entry->name, 0, sizeof(entry->name));
+            memset(entry->path, 0, sizeof(entry->path));
+            entry->has_path = 0;
+            entry->name_checked_ms = 0;
+            entry->start_time_us = start;
+            entry->seen_epoch = epoch;
+            return entry;
+        }
+        slot = (slot + 1) & mask;
+    }
+
+    kb_identity_entry *created =
+        (kb_identity_entry *)calloc(1, sizeof(kb_identity_entry));
+    if (!created) {
+        return NULL;
+    }
+    created->pid = pid;
+    created->start_time_us = start;
+    created->seen_epoch = epoch;
+    g_identity_table[slot] = created;
+    g_identity_count++;
+    return created;
+}
+
+/* Drops entries this epoch did not touch. In the steady state nothing died,
+   so this is one pass over the table and no allocation. */
+static void kb_identity_prune(uint64_t epoch)
+{
+    pthread_mutex_lock(&g_identity_mutex);
+    int dead = 0;
+    for (size_t index = 0; index < g_identity_capacity; index++) {
+        kb_identity_entry *entry = g_identity_table[index];
+        if (entry && entry->seen_epoch < epoch) {
+            dead = 1;
+            break;
+        }
+    }
+    if (dead) {
+        size_t capacity = g_identity_capacity >= KB_IDENTITY_INITIAL_CAPACITY
+            ? g_identity_capacity : KB_IDENTITY_INITIAL_CAPACITY;
+        (void)kb_identity_rebuild_locked(capacity, epoch);
+    }
+    pthread_mutex_unlock(&g_identity_mutex);
+}
+
+static void kb_fill_uncached_name(kb_process *item,
+                                  const struct kinfo_proc *entry)
+{
+    int name_length = proc_name((pid_t)item->pid, item->name,
+                                (uint32_t)sizeof(item->name));
+    if (name_length <= 0) {
+        strncpy(item->name, entry->kp_proc.p_comm, sizeof(item->name) - 1);
+        item->name[sizeof(item->name) - 1] = '\0';
+    }
+    if (item->pid == 0 && item->name[0] == '\0') {
+        strncpy(item->name, "kernel_task", sizeof(item->name) - 1);
+        item->name[sizeof(item->name) - 1] = '\0';
+    }
+}
+
+static void kb_fill_identity(kb_process *item, const struct kinfo_proc *entry,
+                             uint64_t epoch)
 {
     pid_t pid = entry->kp_proc.p_pid;
     item->pid = (int32_t)pid;
@@ -35,17 +214,55 @@ static void kb_fill_identity(kb_process *item, const struct kinfo_proc *entry)
     item->status = (uint32_t)entry->kp_proc.p_stat;
     item->has_task_info = 0;
 
-    int name_length = proc_name(pid, item->name,
-                                (uint32_t)sizeof(item->name));
-    if (name_length <= 0) {
-        strncpy(item->name, entry->kp_proc.p_comm,
-                sizeof(item->name) - 1);
-        item->name[sizeof(item->name) - 1] = '\0';
+    uint64_t now = kb_now_ms();
+    pthread_mutex_lock(&g_identity_mutex);
+    kb_identity_entry *cached =
+        kb_identity_slot_locked(item->pid, item->start_time_us, epoch);
+    if (!cached) {
+        kb_fill_uncached_name(item, entry);
+    } else {
+        if (cached->name[0] == '\0' || now == 0
+            || now < cached->name_checked_ms
+            || (now - cached->name_checked_ms) >= KB_IDENTITY_NAME_TTL_MS) {
+            kb_process scratch;
+            memset(&scratch, 0, sizeof(scratch));
+            scratch.pid = item->pid;
+            kb_fill_uncached_name(&scratch, entry);
+            memcpy(cached->name, scratch.name, sizeof(cached->name));
+            cached->name_checked_ms = now;
+        }
+        memcpy(item->name, cached->name, sizeof(item->name));
     }
-    if (pid == 0 && item->name[0] == '\0') {
-        strncpy(item->name, "kernel_task", sizeof(item->name) - 1);
-        item->name[sizeof(item->name) - 1] = '\0';
+    pthread_mutex_unlock(&g_identity_mutex);
+}
+
+/* Executable path from the cache. The path is immutable for a given (pid,
+   start time), so a failed read is cached as well: retrying it every tick is
+   exactly what this cache exists to avoid. */
+static void kb_fill_path(kb_process *item, uint64_t epoch)
+{
+    pthread_mutex_lock(&g_identity_mutex);
+    kb_identity_entry *cached =
+        kb_identity_slot_locked(item->pid, item->start_time_us, epoch);
+    if (!cached) {
+        item->path[0] = '\0';
+        if (proc_pidpath((pid_t)item->pid, item->path,
+                         (uint32_t)sizeof(item->path)) <= 0) {
+            item->path[0] = '\0';
+        }
+        item->path[sizeof(item->path) - 1] = '\0';
+    } else {
+        if (!cached->has_path) {
+            cached->path[0] = '\0';
+            if (proc_pidpath((pid_t)item->pid, cached->path,
+                             (uint32_t)sizeof(cached->path)) > 0) {
+                cached->path[sizeof(cached->path) - 1] = '\0';
+            }
+            cached->has_path = 1;
+        }
+        memcpy(item->path, cached->path, sizeof(item->path));
     }
+    pthread_mutex_unlock(&g_identity_mutex);
 }
 
 /*
@@ -101,10 +318,12 @@ int kb_process_metadata_list(kb_process **out, size_t *count)
         free(procs);
         return -1;
     }
+    uint64_t epoch = kb_identity_begin_epoch();
     for (size_t index = 0; index < found; index++) {
-        kb_fill_identity(&items[index], &procs[index]);
+        kb_fill_identity(&items[index], &procs[index], epoch);
     }
     free(procs);
+    kb_identity_prune(epoch);
     *out = items;
     *count = found;
     return 0;
@@ -116,10 +335,12 @@ int kb_process_list(kb_process **out, size_t *count)
         return -1;
     }
     kb_process *items = *out;
+    uint64_t epoch = kb_identity_begin_epoch();
+    int is_root = geteuid() == 0;
     for (size_t index = 0; index < *count; index++) {
         kb_process *item = &items[index];
         pid_t pid = (pid_t)item->pid;
-        proc_pidpath(pid, item->path, (uint32_t)sizeof(item->path));
+        kb_fill_path(item, epoch);
 
         struct proc_taskallinfo all;
         memset(&all, 0, sizeof(all));
@@ -157,6 +378,16 @@ int kb_process_list(kb_process **out, size_t *count)
             item->has_task_info = 1;
         }
 
+        /*
+         * Task info and rusage require privileges for other users' processes.
+         * When the task info was unreadable and this process is not root,
+         * proc_pid_rusage is going to fail as well: skip the syscall instead
+         * of paying for it on every tick.
+         */
+        if (!item->has_task_info && !is_root) {
+            continue;
+        }
+
         struct rusage_info_v6 usage;
         memset(&usage, 0, sizeof(usage));
         if (proc_pid_rusage(pid, RUSAGE_INFO_V6,
@@ -175,6 +406,7 @@ int kb_process_list(kb_process **out, size_t *count)
             item->has_rusage = 1;
         }
     }
+    kb_identity_prune(epoch);
     return 0;
 }
 

@@ -170,21 +170,37 @@ public struct ProcessCPUTracker {
     }
 
     private var previous: [KBProcessKey: Counters] = [:]
+    /// Last fresh GPU sample per process. Kept so a tick that reuses the
+    /// previous GPU reading (`gpuHold`) still shows the values the UI had.
+    private var lastGPU: [KBProcessKey: (time: UInt64, percent: Double)] = [:]
 
     public init() {}
 
+    /// - Parameters:
+    ///   - gpuTimes: fresh per-process GPU times, or nil when the tick did not
+    ///     read the registry.
+    ///   - gpuElapsed: seconds covered by `gpuTimes` when the GPU is sampled
+    ///     less often than the tick; nil means it equals `elapsed`.
+    ///   - gpuHold: keep the last fresh GPU values when `gpuTimes` is nil
+    ///     (the source was available on an earlier tick). Without it, nil
+    ///     means the source is unavailable and the fields are cleared.
     public mutating func annotate(_ processes: inout [KBProcessInfo],
                                   elapsed: Double,
                                   totalMemoryBytes: UInt64,
                                   coreCount: Int,
                                   cadence: Double? = nil,
-                                  gpuTimes: [Int32: UInt64]? = nil) {
+                                  gpuTimes: [Int32: UInt64]? = nil,
+                                  gpuElapsed: Double? = nil,
+                                  gpuHold: Bool = false) {
         // `CollectionActor` ya pasa `elapsed: 0` cuando la ventana no vale; se
         // repite el criterio para las llamadas directas (KancerberoProbe).
         let validInterval = RateTiming.isValidGap(elapsed, cadence: cadence)
         let maxPercent = Double(max(1, coreCount)) * 100
+        let gpuWindow = gpuElapsed ?? elapsed
         var baseline: [KBProcessKey: Counters] = [:]
         baseline.reserveCapacity(processes.count)
+        var nextGPU: [KBProcessKey: (time: UInt64, percent: Double)] = [:]
+        nextGPU.reserveCapacity(processes.count)
 
         for index in processes.indices {
             guard var usage = processes[index].usage else { continue }
@@ -198,7 +214,7 @@ public struct ProcessCPUTracker {
             baseline[key] = Counters(cpuTime: current, energy: energy,
                                      wakeups: wakeups,
                                      diskRead: diskRead, diskWrite: diskWrite,
-                                     gpuTime: gpuTime)
+                                     gpuTime: gpuTime ?? lastGPU[key]?.time)
 
             if let prior = previous[key], validInterval {
                 if current >= prior.cpuTime {
@@ -229,12 +245,21 @@ public struct ProcessCPUTracker {
 
             if let gpuTime {
                 usage.gpuTimeNanoseconds = gpuTime
-                if validInterval, let priorGPU = previous[key]?.gpuTime {
-                    usage.gpuPercent = ProcessGPURate.percent(
-                        current: gpuTime, previous: priorGPU, elapsed: elapsed)
+                let percent: Double
+                if let priorGPU = previous[key]?.gpuTime {
+                    percent = ProcessGPURate.percent(
+                        current: gpuTime, previous: priorGPU, elapsed: gpuWindow)
                 } else {
-                    usage.gpuPercent = 0
+                    percent = 0
                 }
+                usage.gpuPercent = percent
+                nextGPU[key] = (gpuTime, percent)
+            } else if gpuHold, let held = lastGPU[key] {
+                // The registry is read every few ticks: keep the values of the
+                // last fresh sample instead of blanking the columns.
+                usage.gpuTimeNanoseconds = held.time
+                usage.gpuPercent = held.percent
+                nextGPU[key] = held
             } else {
                 usage.gpuTimeNanoseconds = nil
                 usage.gpuPercent = nil
@@ -249,8 +274,9 @@ public struct ProcessCPUTracker {
             processes[index].usage = usage
         }
 
-        // Replacing the whole dictionary prunes dead processes.
+        // Replacing the whole dictionaries prunes dead processes.
         previous = baseline
+        lastGPU = nextGPU
     }
 }
 

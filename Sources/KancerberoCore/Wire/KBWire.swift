@@ -71,10 +71,16 @@ public enum KBSubscriptionTopic: String, Codable, Sendable {
 public struct KBSubscription: Codable, Sendable {
     public var interval: TimeInterval
     public var topics: [KBSubscriptionTopic]
+    /// Extra work the app is showing. Nil when the app predates this field,
+    /// which reads as `.all`; an older daemon ignores it.
+    public var needs: KBCollectionNeeds?
 
-    public init(interval: TimeInterval = 1.0, topics: [KBSubscriptionTopic] = [.networkByProcess, .connections, .interfaces]) {
+    public init(interval: TimeInterval = 1.0,
+                topics: [KBSubscriptionTopic] = [.networkByProcess, .connections, .interfaces],
+                needs: KBCollectionNeeds? = .all) {
         self.interval = interval
         self.topics = topics
+        self.needs = needs
     }
 }
 

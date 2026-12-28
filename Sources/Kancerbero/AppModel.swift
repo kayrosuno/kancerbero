@@ -32,7 +32,7 @@ final class AppModel {
             guard oldValue != interval else { return }
             // Keep the collected history: samples carry their own timestamps,
             // so the chart's time axis stays correct across cadence changes.
-            daemonSource?.updateInterval(interval)
+            syncDaemonSubscription(force: true)
             if !usingDaemon {
                 wakeRefreshLoop()
             }
@@ -198,6 +198,20 @@ final class AppModel {
     private var sleepTask: Task<Void, Never>?
     private var batteryGraphFetchedAt = Date.distantPast
     private var batteryGraphFetchInFlight = false
+    /// Section the dashboard is showing. Drives `collectionNeeds` so a tick
+    /// does not pay for the GPU registry, the power assertions or the socket
+    /// scan while a view that does not display them is on screen.
+    @ObservationIgnored private var visibleSection: AppSection = .networking
+    /// Hide/unhide and window visibility notifications that wake the sleep so a
+    /// visibility change is reflected without waiting for the background tick.
+    @ObservationIgnored private var visibilityObservers: [NSObjectProtocol] = []
+    /// Last interval and needs sent to the daemon, so an unchanged state does
+    /// not resubscribe on every tick.
+    @ObservationIgnored private var lastSubscribedInterval: TimeInterval = 0
+    @ObservationIgnored private var lastSubscribedNeeds: KBCollectionNeeds?
+    /// Bumped for every `apply` so a slow off-main computation drops its result
+    /// when a newer snapshot already landed.
+    @ObservationIgnored private var applySequence: UInt64 = 0
     private static let daemonServicePlist = "uno.kayros.kancerbero.daemon.service.plist"
 
     private var daemonService: SMAppService {
@@ -250,11 +264,6 @@ final class AppModel {
     private var previousInterfaceCounters: [UInt32: KBCounters] = [:]
     private var previousTimestamp: UInt64 = 0
     private var lastSampleSource: SampleSource?
-    private struct TrackedConnection {
-        var source: KBNStatSource
-        var firstSeenAt: Date
-        var processPath: String
-    }
     @ObservationIgnored private var trackedConnections: [String: TrackedConnection] = [:]
     /// Session-only exit dates keyed by "pid|path"; used by the connection
     /// history window to show when an exited process last ran.
@@ -486,11 +495,12 @@ final class AppModel {
                     self.connectDaemon()
                 }
 #endif
+                self.syncDaemonSubscription()
                 if Task.isCancelled { return }
-                let interval = self.isPaused ? 0.5 : self.interval
-                await self.sleepForRefreshInterval(interval)
+                await self.sleepForRefreshInterval(self.effectiveInterval)
             }
         }
+        registerVisibilityObservers()
 #if !APP_STORE
         connectDaemon()
 #endif
@@ -500,6 +510,107 @@ final class AppModel {
 #if !APP_STORE
         scheduleRegistrationHealthCheck()
 #endif
+    }
+
+    // MARK: - Visibility, cadence and collection needs
+
+    /// Called by the dashboard whenever the selected section changes. Only the
+    /// extra work that section displays is requested from the collector.
+    func setVisibleSection(_ section: AppSection) {
+        guard visibleSection != section else { return }
+        visibleSection = section
+        syncDaemonSubscription(force: true)
+        if section == .energy {
+            refreshBatteryChargeGraph()
+        }
+        if !isPaused && !usingDaemon {
+            wakeRefreshLoop()
+        }
+    }
+
+    /// The dashboard window is on screen (not hidden and not fully covered by
+    /// another app). The Dock tile keeps its own timer, so a hidden dashboard
+    /// can slow down unless a live Dock icon is configured.
+    private var isDashboardVisible: Bool {
+        if NSApp.isHidden { return false }
+        return NSApp.windows.contains {
+            $0.isVisible && $0.occlusionState.contains(.visible)
+        }
+    }
+
+    private var usesLiveDockIcon: Bool {
+        let raw = UserDefaults.standard.string(forKey: KBPreferences.dockIconStyleKey)
+            ?? KBPreferences.dockIconStyleDefault
+        let style = DockIconStyle(rawValue: raw) ?? .applicationIcon
+        return style != .applicationIcon
+    }
+
+    /// Cadence for the current visibility. The user's selection is honored
+    /// while the dashboard is visible or a live Dock icon is on; with no window
+    /// on screen the loop slows down instead of sampling at full rate forever.
+    private var effectiveInterval: TimeInterval {
+        if isPaused { return 0.5 }
+        if isDashboardVisible || usesLiveDockIcon { return interval }
+        return max(interval, KBPreferences.backgroundInterval)
+    }
+
+    /// Extra work the visible UI is going to display. Hidden or backgrounded,
+    /// only the base metrics are collected.
+    private var collectionNeeds: KBCollectionNeeds {
+        guard isDashboardVisible else { return [] }
+        switch visibleSection {
+        case .networking: return [.socketInventory]
+        case .cpu: return [.processGPU]
+        case .energy: return [.powerAssertions]
+        default: return []
+        }
+    }
+
+    /// Keeps the daemon subscription aligned with the current cadence and
+    /// needs. Does nothing while the app collects locally.
+    private func syncDaemonSubscription(force: Bool = false) {
+        guard usingDaemon, let source = daemonSource else { return }
+        let wantedInterval = effectiveInterval
+        let wantedNeeds = collectionNeeds
+        guard force || wantedInterval != lastSubscribedInterval
+                || wantedNeeds != lastSubscribedNeeds else { return }
+        lastSubscribedInterval = wantedInterval
+        lastSubscribedNeeds = wantedNeeds
+        source.updateSubscription(interval: wantedInterval, needs: wantedNeeds)
+    }
+
+    /// The loop sleeps at the background cadence while the dashboard is hidden;
+    /// these notifications wake it so showing the window or switching back to
+    /// the app is reflected immediately.
+    private func registerVisibilityObservers() {
+        guard visibilityObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSApplication.didHideNotification,
+            NSApplication.didUnhideNotification,
+            NSApplication.didBecomeActiveNotification,
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didChangeOcclusionStateNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+            NSWindow.willCloseNotification,
+        ]
+        for name in names {
+            let token = center.addObserver(forName: name, object: nil,
+                                           queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.visibilityDidChange()
+                }
+            }
+            visibilityObservers.append(token)
+        }
+    }
+
+    private func visibilityDidChange() {
+        syncDaemonSubscription()
+        if !isPaused && !usingDaemon {
+            wakeRefreshLoop()
+        }
     }
 
     /// Sleeps in an unstructured task so an interval or pause change can cancel
@@ -523,9 +634,11 @@ final class AppModel {
 
     /// Reads the 12-hour battery graph off the main actor. The private
     /// systemstats call is serialized in C; here we also avoid overlapping
-    /// refresh tasks. A failed read keeps the last good graph.
+    /// refresh tasks. A failed read keeps the last good graph. Only the Energy
+    /// section displays it, so the periodic read waits for that view.
     func refreshBatteryChargeGraph(force: Bool = false) {
         guard !batteryGraphFetchInFlight else { return }
+        guard force || visibleSection == .energy else { return }
         guard force || Date().timeIntervalSince(batteryGraphFetchedAt) > 60 else { return }
         batteryGraphFetchedAt = Date()
         batteryGraphFetchInFlight = true
@@ -1078,6 +1191,10 @@ final class AppModel {
         sleepTask = nil
         task?.cancel()
         task = nil
+        for observer in visibilityObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        visibilityObservers.removeAll()
         daemonGeneration += 1
         daemonConnectTask?.cancel()
         daemonConnectTask = nil
@@ -1101,7 +1218,7 @@ final class AppModel {
                 guard let snapshot,
                       self.daemonGeneration == generation,
                       self.usingDaemon else { return }
-                self.apply(snapshot, source: .daemon)
+                await self.apply(snapshot, source: .daemon)
             }
         } else {
             Task { await refreshOnce() }
@@ -1332,7 +1449,8 @@ final class AppModel {
         daemonGeneration += 1
         let generation = daemonGeneration
         daemonConnectTask?.cancel()
-        let requestedInterval = interval
+        let requestedInterval = effectiveInterval
+        let requestedNeeds = collectionNeeds
         let privileged = serviceStatus == .enabled
         daemonConnectTask = Task { [weak self] in
             let source = DaemonMetricsSource()
@@ -1341,7 +1459,7 @@ final class AppModel {
                     guard let self, self.daemonGeneration == generation,
                           !self.isPaused else { return }
                     self.usingDaemon = true
-                    self.apply(snapshot, source: .daemon)
+                    await self.apply(snapshot, source: .daemon)
                 }
             }
             source.onInvalidate = { [weak self] in
@@ -1362,10 +1480,12 @@ final class AppModel {
                 let hello = try await Task.detached(priority: .utility) {
                     do {
                         return try source.start(interval: requestedInterval,
+                                                needs: requestedNeeds,
                                                 privileged: privileged)
                     } catch {
                         if privileged {
                             return try source.start(interval: requestedInterval,
+                                                    needs: requestedNeeds,
                                                     privileged: false)
                         }
                         throw error
@@ -1410,8 +1530,11 @@ final class AppModel {
                              + "build=\(hello.daemonBuild ?? "—") "
                              + "root=\(hello.capabilities.root)",
                              category: .daemon)
-                if self.interval != requestedInterval {
-                    source.updateInterval(self.interval)
+                self.lastSubscribedInterval = requestedInterval
+                self.lastSubscribedNeeds = requestedNeeds
+                if self.effectiveInterval != requestedInterval
+                    || self.collectionNeeds != requestedNeeds {
+                    self.syncDaemonSubscription(force: true)
                 }
             } catch {
                 source.stop()
@@ -1583,6 +1706,8 @@ final class AppModel {
         daemonConnectionError = nil
         daemonConnecting = false
         lastDaemonAttempt = .distantPast
+        lastSubscribedInterval = 0
+        lastSubscribedNeeds = nil
     }
 
     /// Sends the self-stop and waits briefly so XPC delivers it before the
@@ -1599,14 +1724,18 @@ final class AppModel {
     }
 
     private func refreshOnce() async {
-        let snapshot = await collector.refresh(cadence: interval)
+        let needs = collectionNeeds
+        let snapshot = await collector.refresh(cadence: interval, needs: needs)
         // The daemon may have connected while the local collection was running;
         // never mix a local baseline into the daemon stream.
         guard !usingDaemon else { return }
-        apply(snapshot, source: .local)
+        await apply(snapshot, source: .local, needs: needs)
     }
 
-    private func apply(_ snapshot: KBCollectionSnapshot, source: SampleSource) {
+    private func apply(_ snapshot: KBCollectionSnapshot, source: SampleSource,
+                       needs: KBCollectionNeeds = .all) async {
+        applySequence &+= 1
+        let sequence = applySequence
         if lastSampleSource != source {
             // Local and daemon snapshots are independent sample streams. Sharing
             // their counter baselines at launch can make a delta negative and
@@ -1807,9 +1936,10 @@ final class AppModel {
             previousProcessIO = [:]
             previousProcessGPU = [:]
         }
-        if patchedProcesses.contains(where: {
-            $0.usage != nil && $0.usage?.preventingSleep == nil
-        }), let sleeping = PowerAssertionsReader.current() {
+        if needs.contains(.powerAssertions),
+           patchedProcesses.contains(where: {
+               $0.usage != nil && $0.usage?.preventingSleep == nil
+           }), let sleeping = PowerAssertionsReader.current() {
             for index in patchedProcesses.indices {
                 guard var usage = patchedProcesses[index].usage else { continue }
                 let pid = patchedProcesses[index].pid
@@ -1875,12 +2005,38 @@ final class AppModel {
             daemonReportedProcessCount = patchedProcesses.count
             daemonLocalProcessCount = patchedProcesses.count
         }
+        let timestamp = snapshot.generatedAt
+        // The rows, the process inventory and the connection history walk
+        // every process and every flow; they are derived off the main actor so
+        // the UI stays responsive, and dropped if a newer snapshot landed while
+        // they were being computed.
+        let derivedInputs = ApplyDerivedInputs(
+            processes: patchedProcesses,
+            sources: sources,
+            socketInventory: snapshot.socketInventory,
+            timestamp: timestamp,
+            trackedConnections: trackedConnections,
+            trackedProcessPaths: trackedProcessPaths,
+            processExitDates: processExitDates
+        )
+        let derived = await Task.detached(priority: .userInitiated) {
+            ApplyDerived.compute(derivedInputs)
+        }.value
+        guard sequence == applySequence else { return }
+
         processes = patchedProcesses
-        recordProcessExits(at: snapshot.generatedAt)
         updateDaemonProcessState()
         self.sources = sources
-        recordClosedConnections(from: sources, at: snapshot.generatedAt)
         socketInventory = snapshot.socketInventory
+        trackedConnections = derived.trackedConnections
+        trackedProcessPaths = derived.trackedProcessPaths
+        if derived.processExitDatesChanged {
+            processExitDates = derived.processExitDates
+        }
+        if !derived.closedConnections.isEmpty {
+            connectionHistory = ProcessConnectionHistory.trimmed(
+                connectionHistory + derived.closedConnections)
+        }
         // Pressure, GPU and battery are host-wide and readable without
         // privileges: fill them in when the daemon predates these fields.
         var host = snapshot.hostMetrics
@@ -1922,13 +2078,9 @@ final class AppModel {
             host = measured
         }
         hostMetrics = host
-        cpuProcessRows = patchedProcesses.map { CPUProcessRow(process: $0) }
+        cpuProcessRows = derived.cpuRows
         resolveUserNames(for: patchedProcesses.map(\.uid))
-        processInventory = ProcessInventoryBuilder.build(
-            processes: patchedProcesses,
-            sources: sources,
-            socketInventory: snapshot.socketInventory
-        )
+        processInventory = derived.inventory
         if !usingDaemon {
             mode = snapshot.mode
         } else if snapshot.mode == .localFullNStat {
@@ -2106,31 +2258,6 @@ final class AppModel {
 
     // MARK: - Connection history
 
-    /// Tracks processes that disappear from the sampled inventory so the
-    /// connection history window can show an exit day and time.
-    private func recordProcessExits(at timestamp: Date) {
-        let currentKeys = Set(processes.map(\.id))
-        if !trackedProcessPaths.isEmpty {
-            var updated = processExitDates
-            for (key, path) in trackedProcessPaths where !currentKeys.contains(key) {
-                updated["\(key.pid)|\(path)"] = timestamp
-            }
-            if updated.count > 2_000 {
-                let newest = updated.sorted { $0.value > $1.value }.prefix(2_000)
-                updated = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
-            }
-            if updated != processExitDates {
-                processExitDates = updated
-            }
-        }
-        var next: [KBProcessKey: String] = [:]
-        next.reserveCapacity(processes.count)
-        for process in processes {
-            next[process.id] = process.path
-        }
-        trackedProcessPaths = next
-    }
-
     func processExitDate(pid: Int32, path: String) -> Date? {
         if let exact = processExitDates["\(pid)|\(path)"] { return exact }
         guard path.isEmpty else { return nil }
@@ -2138,49 +2265,6 @@ final class AppModel {
         return processExitDates.compactMap { key, date in
             key.hasPrefix(prefix) ? date : nil
         }.max()
-    }
-
-    /// Records connections that were present in the previous sample and are
-    /// gone now, with their last cumulative counters as the sent/received
-    /// totals. The baseline is cleared whenever the SampleSource changes so a
-    /// local ↔ daemon switch does not look like every flow closed at once.
-    private func recordClosedConnections(from current: [KBNStatSource], at timestamp: Date) {
-        var pathsByPID: [Int32: String] = [:]
-        for process in processes where !process.path.isEmpty {
-            pathsByPID[process.pid] = process.path
-        }
-
-        var currentByID: [String: KBNStatSource] = [:]
-        for source in current where source.pid > 0 {
-            currentByID[source.id] = source
-        }
-
-        var closed: [ProcessConnectionHistoryEntry] = []
-        for (id, tracked) in trackedConnections where currentByID[id] == nil {
-            let startedAt = ProcessConnectionHistory.estimatedStartDate(
-                for: tracked.source,
-                firstSeenAt: tracked.firstSeenAt,
-                endedAt: timestamp)
-            closed.append(ProcessConnectionHistoryEntry(
-                source: tracked.source,
-                startedAt: startedAt,
-                endedAt: timestamp,
-                processPath: pathsByPID[tracked.source.pid] ?? tracked.processPath))
-        }
-        if !closed.isEmpty {
-            connectionHistory = ProcessConnectionHistory.trimmed(connectionHistory + closed)
-        }
-
-        var next: [String: TrackedConnection] = [:]
-        next.reserveCapacity(currentByID.count)
-        for (id, source) in currentByID {
-            let previous = trackedConnections[id]
-            next[id] = TrackedConnection(
-                source: source,
-                firstSeenAt: previous?.firstSeenAt ?? timestamp,
-                processPath: pathsByPID[source.pid] ?? previous?.processPath ?? "")
-        }
-        trackedConnections = next
     }
 
     /// Estimated wall-clock start for a currently open NetworkStatistics
@@ -2253,3 +2337,124 @@ final class AppModel {
         }
     }
 }
+
+// MARK: - Off-main snapshot derivation
+
+/// Connection tracked between samples, keyed by `KBNStatSource.id`.
+private struct TrackedConnection: Sendable {
+    var source: KBNStatSource
+    var firstSeenAt: Date
+    var processPath: String
+}
+
+/// Inputs for the per-snapshot work that does not need the main actor.
+private struct ApplyDerivedInputs: Sendable {
+    var processes: [KBProcessInfo]
+    var sources: [KBNStatSource]
+    var socketInventory: KBSocketInventory?
+    var timestamp: Date
+    var trackedConnections: [String: TrackedConnection]
+    var trackedProcessPaths: [KBProcessKey: String]
+    var processExitDates: [String: Date]
+}
+
+private struct ApplyDerivedOutputs: Sendable {
+    var cpuRows: [CPUProcessRow]
+    var inventory: [ProcessInventoryRow]
+    var trackedConnections: [String: TrackedConnection]
+    var trackedProcessPaths: [KBProcessKey: String]
+    var processExitDates: [String: Date]
+    var processExitDatesChanged: Bool
+    var closedConnections: [ProcessConnectionHistoryEntry]
+}
+
+/// Builds the table rows, the networked-process inventory and the connection
+/// history from one snapshot. Pure: safe on any thread, no shared state.
+private enum ApplyDerived {
+    static func compute(_ inputs: ApplyDerivedInputs) -> ApplyDerivedOutputs {
+        let cpuRows = inputs.processes.map { CPUProcessRow(process: $0) }
+        let inventory = ProcessInventoryBuilder.build(
+            processes: inputs.processes,
+            sources: inputs.sources,
+            socketInventory: inputs.socketInventory
+        )
+        let (exitDates, exitDatesChanged, trackedPaths) = processExits(inputs)
+        let (closed, connections) = closedConnections(inputs)
+        return ApplyDerivedOutputs(
+            cpuRows: cpuRows,
+            inventory: inventory,
+            trackedConnections: connections,
+            trackedProcessPaths: trackedPaths,
+            processExitDates: exitDates,
+            processExitDatesChanged: exitDatesChanged,
+            closedConnections: closed
+        )
+    }
+
+    /// Tracks processes that disappear from the sampled inventory so the
+    /// connection history window can show an exit day and time.
+    private static func processExits(_ inputs: ApplyDerivedInputs)
+        -> (dates: [String: Date], changed: Bool, tracked: [KBProcessKey: String]) {
+        let timestamp = inputs.timestamp
+        let currentKeys = Set(inputs.processes.map(\.id))
+        var updated = inputs.processExitDates
+        var changed = false
+        if !inputs.trackedProcessPaths.isEmpty {
+            for (key, path) in inputs.trackedProcessPaths
+            where !currentKeys.contains(key) {
+                updated["\(key.pid)|\(path)"] = timestamp
+            }
+            if updated.count > 2_000 {
+                let newest = updated.sorted { $0.value > $1.value }.prefix(2_000)
+                updated = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+            }
+            changed = updated != inputs.processExitDates
+        }
+        var next: [KBProcessKey: String] = [:]
+        next.reserveCapacity(inputs.processes.count)
+        for process in inputs.processes {
+            next[process.id] = process.path
+        }
+        return (updated, changed, next)
+    }
+
+    /// Records connections that were present in the previous sample and are
+    /// gone now, with their last cumulative counters as the sent/received
+    /// totals. The baseline is cleared whenever the SampleSource changes so a
+    /// local ↔ daemon switch does not look like every flow closed at once.
+    private static func closedConnections(_ inputs: ApplyDerivedInputs)
+        -> (closed: [ProcessConnectionHistoryEntry], tracked: [String: TrackedConnection]) {
+        let timestamp = inputs.timestamp
+        var pathsByPID: [Int32: String] = [:]
+        for process in inputs.processes where !process.path.isEmpty {
+            pathsByPID[process.pid] = process.path
+        }
+        var currentByID: [String: KBNStatSource] = [:]
+        for source in inputs.sources where source.pid > 0 {
+            currentByID[source.id] = source
+        }
+        var closed: [ProcessConnectionHistoryEntry] = []
+        for (id, tracked) in inputs.trackedConnections where currentByID[id] == nil {
+            let startedAt = ProcessConnectionHistory.estimatedStartDate(
+                for: tracked.source,
+                firstSeenAt: tracked.firstSeenAt,
+                endedAt: timestamp)
+            closed.append(ProcessConnectionHistoryEntry(
+                source: tracked.source,
+                startedAt: startedAt,
+                endedAt: timestamp,
+                processPath: pathsByPID[tracked.source.pid] ?? tracked.processPath))
+        }
+        var next: [String: TrackedConnection] = [:]
+        next.reserveCapacity(currentByID.count)
+        for (id, source) in currentByID {
+            let previous = inputs.trackedConnections[id]
+            next[id] = TrackedConnection(
+                source: source,
+                firstSeenAt: previous?.firstSeenAt ?? timestamp,
+                processPath: pathsByPID[source.pid] ?? previous?.processPath ?? "")
+        }
+        return (closed, next)
+    }
+}
+

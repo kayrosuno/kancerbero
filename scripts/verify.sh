@@ -12,6 +12,9 @@ kancerbero_banner "Ejecuta la sonda KancerberoProbe"
 "$PROBE" battery-graph
 "$PROBE" ifaces
 "$PROBE" nstat --seconds 2
+echo
+echo "==> coste por tick del colector (energía)"
+"$PROBE" bench --iterations 3 --interval 0.5
 
 echo
 echo "==> interface counters vs netstat (en0)"

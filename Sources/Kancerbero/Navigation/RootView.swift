@@ -10,7 +10,7 @@ struct RootView: View {
     @Environment(FilterModel.self) private var filter
     @Environment(UIState.self) private var ui
     @Environment(\.openWindow) private var openWindow
-    @AppStorage("selectedSection") private var sectionRaw = AppSection.networking.rawValue
+    @AppStorage(KBPreferences.selectedSectionKey) private var sectionRaw = AppSection.networking.rawValue
     @AppStorage("networkingTab") private var tabRaw = NetworkingTab.interfaces.rawValue
     @AppStorage("diskTab") private var diskTabRaw = DiskTab.volumes.rawValue
     @AppStorage("applicationsTab") private var applicationsTabRaw = ApplicationsTab.inventory.rawValue
@@ -281,9 +281,13 @@ struct RootView: View {
             }
         }
         .task {
+            model.setVisibleSection(currentSection)
             syncApproval(filter.pending)
             await autoOpenWindowsIfRequested()
             consumeRoute()
+        }
+        .onChange(of: sectionRaw) { _, _ in
+            model.setVisibleSection(currentSection)
         }
         .onOpenURL { url in
             AppRouter.shared.handle(url)

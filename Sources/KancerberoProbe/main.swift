@@ -702,6 +702,92 @@ private func printNStat(seconds: Int) {
     }
 }
 
+/// Times each step of a collection tick. Used to compare the cost of the
+/// shared collector before and after a change and to see what a section-gated
+/// `needs` set saves.
+private func printBench(iterations: Int, interval: Double) async {
+    let count = max(1, iterations)
+    write("bench iterations=\(count) interval=\(String(format: "%.2f", interval))s\n")
+
+    func measure(_ label: String, iterations: Int, _ body: () -> Int) {
+        let started = DispatchTime.now().uptimeNanoseconds
+        var last = 0
+        for _ in 0..<max(1, iterations) {
+            last = body()
+        }
+        let elapsed = DispatchTime.now().uptimeNanoseconds - started
+        let average = Double(elapsed) / 1_000_000.0 / Double(max(1, iterations))
+        write(String(format: "  %-22@ %8.2f ms  (%ld)\n",
+                     label as NSString, average, last))
+    }
+
+    var processes: [KBProcessInfo] = []
+    measure("process snapshot", iterations: count) {
+        processes = (try? ProcessCollector.snapshot()) ?? []
+        return processes.count
+    }
+    measure("metadata snapshot", iterations: count) {
+        ProcessCollector.metadataSnapshot().count
+    }
+    measure("gpu process list", iterations: count) {
+        ProcessGPUUsageReader.current()?.count ?? -1
+    }
+    measure("gpu stats", iterations: count) {
+        GPUStatsReader.current() == nil ? 0 : 1
+    }
+    measure("power assertions", iterations: count) {
+        PowerAssertionsReader.current()?.count ?? -1
+    }
+    measure("interfaces", iterations: count) {
+        (try? InterfaceCollector.snapshot())?.count ?? -1
+    }
+    measure("disk io", iterations: count) {
+        DiskIOReader.current() == nil ? 0 : 1
+    }
+    var sampler = HostMetricsSampler()
+    measure("host metrics", iterations: count) {
+        sampler.sample(processes: processes) == nil ? 0 : 1
+    }
+    // Uncached: the sampler itself caches the IOHID read for a few seconds.
+    measure("thermal (uncached)", iterations: count) {
+        ThermalStatsReader.current(coreCount: 10,
+                                   minIntervalMilliseconds: 0) == nil ? 0 : 1
+    }
+    measure("power stats", iterations: count) {
+        PowerStatsReader.current() == nil ? 0 : 1
+    }
+    let euid = geteuid()
+    let visible = euid == 0
+        ? processes
+        : processes.filter { $0.uid == 0 || $0.uid == euid }
+    measure("socket summary", iterations: max(1, count / 5)) {
+        SocketSummaryCollector.summaries(for: visible).summaries.count
+    }
+
+    let sets: [(String, KBCollectionNeeds)] = [
+        ("tick .all", .all),
+        ("tick []", []),
+    ]
+    for (label, needs) in sets {
+        let actor = CollectionActor()
+        _ = await actor.refresh(cadence: interval, needs: needs)
+        var total: UInt64 = 0
+        var processCount = 0
+        for _ in 0..<count {
+            try? await Task.sleep(for: .seconds(max(0.1, interval)))
+            let began = DispatchTime.now().uptimeNanoseconds
+            let snapshot = await actor.refresh(cadence: interval, needs: needs)
+            total &+= DispatchTime.now().uptimeNanoseconds - began
+            processCount = snapshot.processes.count
+        }
+        let average = Double(total) / 1_000_000.0 / Double(count)
+        write(String(format: "  %-22@ %8.2f ms  (%ld procs)\n",
+                     label as NSString, average, processCount))
+        await actor.stop()
+    }
+}
+
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "all"
 let remainder = Array(arguments.dropFirst())
@@ -844,6 +930,9 @@ case "sources":
     printSources()
 case "nstat":
     printNStat(seconds: integerOption("--seconds", default: 5))
+case "bench":
+    await printBench(iterations: integerOption("--iterations", default: 10),
+                     interval: doubleOption("--interval", default: 1.0))
 case "all":
     printVersion()
     printSymbols()
@@ -851,5 +940,5 @@ case "all":
     printInterfaces()
     printNStat(seconds: integerOption("--seconds", default: 3))
 default:
-    fail("unknown command '\(command)'. Use: version|symbols|procs [--cpu]|cpu|thermal|battery-graph|apps|fda|ifaces|routes|sockets <pid>|sockets-summary [pid...]|files <pid>|daemons|disk|nstat|all")
+    fail("unknown command '\(command)'. Use: version|symbols|procs [--cpu]|cpu|thermal|battery-graph|apps|fda|ifaces|routes|sockets <pid>|sockets-summary [pid...]|files <pid>|daemons|disk|nstat|bench|all")
 }

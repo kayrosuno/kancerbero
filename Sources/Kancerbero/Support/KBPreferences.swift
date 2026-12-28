@@ -14,7 +14,25 @@ enum KBPreferences {
     static let statusBarTextAnimationsDefault = false
 
     static let startupIntervalKey = "startupSamplingInterval"
-    static let startupIntervalDefault: TimeInterval = 2.0
+    /// The Mac App Store edition has no root daemon to delegate collection to,
+    /// so the app itself does all the per-process work. It starts at a calmer
+    /// cadence and the toolbar selector can still change it per session.
+    static var startupIntervalDefault: TimeInterval {
+#if APP_STORE
+        return 5.0
+#else
+        return 2.0
+#endif
+    }
+
+    /// Cadence used while the dashboard is hidden or has no visible window and
+    /// no live Dock icon is configured. Keeps the app from sampling at full
+    /// rate forever in the background.
+    static let backgroundInterval: TimeInterval = 10.0
+
+    /// Shared with `RootView` (`@AppStorage("selectedSection")`). The model
+    /// reads it to collect only what the visible section displays.
+    static let selectedSectionKey = "selectedSection"
 
     static let dockIconStyleKey = "dockIconStyle"
     static let dockIconStyleDefault = DockIconStyle.applicationIcon.rawValue

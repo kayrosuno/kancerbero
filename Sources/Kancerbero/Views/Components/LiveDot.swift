@@ -35,6 +35,10 @@ enum LiveStatus: Equatable {
 ///
 /// Drawn in a Canvas around the explicit center of a fixed-size frame so it
 /// stays exactly concentric with the filled dot it surrounds.
+///
+/// The timeline ticks at 2 Hz instead of `.animation`: the ring's fade runs
+/// over 2.2 s, so a display-rate redraw (up to 120 Hz on ProMotion) only burns
+/// energy without changing what is visible.
 struct PulseRing: View {
     var color: Color
     var diameter: CGFloat = 8
@@ -45,7 +49,7 @@ struct PulseRing: View {
 
     var body: some View {
         let side = diameter * maximumScale
-        TimelineView(.animation) { context in
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let raw = context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: duration) / duration
             let phase = raw < 0 ? raw + 1 : raw

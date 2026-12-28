@@ -4,7 +4,7 @@ import KancerberoCore
 /// Row for the CPU tab. Sort keys are non-optional so restricted processes
 /// (no task info) sort consistently at the end instead of producing `nil`
 /// comparators.
-struct CPUProcessRow: Identifiable, Hashable {
+struct CPUProcessRow: Identifiable, Hashable, Sendable {
     let process: KBProcessInfo
 
     var id: KBProcessKey { process.id }
