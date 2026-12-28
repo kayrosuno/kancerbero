@@ -72,6 +72,12 @@ final class AppModel {
     var processInventory: [ProcessInventoryRow] = []
     var hostMetrics: KBHostMetrics?
     var cpuProcessRows: [CPUProcessRow] = []
+    /// Rows shown by the process tables (CPU, Memory, Energy, Disk I/O).
+    /// With hundreds of processes SwiftUI's NSTableView recalculates automatic
+    /// row heights on every change, so the table refreshes at a calmer cadence
+    /// while the collector, histories and summary cards stay on the user's
+    /// interval.
+    private(set) var processTableRows: [CPUProcessRow] = []
     var userNames: [UInt32: String] = [:]
     /// Session-only reverse-DNS cache keyed by the address exactly as it
     /// appears in `KBEndpoint.address` / `FilterEndpoint.address`. Misses are
@@ -213,6 +219,8 @@ final class AppModel {
     /// validation uses the real sleep interval also in the 10 s background mode.
     @ObservationIgnored private var localCadence: TimeInterval = KBPreferences.startupIntervalDefault
     @ObservationIgnored private var lastServiceStatusRefresh = Date.distantPast
+    @ObservationIgnored private var lastProcessTableRowsAt = Date.distantPast
+    @ObservationIgnored private var lastProcessTableRowsSection: AppSection?
     /// Set by `DockIconController.start(model:)`; updated once per applied
     /// snapshot instead of polling the style on a timer.
     @ObservationIgnored weak var dockIconController: DockIconController?
@@ -2121,6 +2129,14 @@ final class AppModel {
         }
         hostMetrics = host
         cpuProcessRows = derived.cpuRows
+        let tableCadence = derived.cpuRows.count > 400 ? max(interval, 5.0) : interval
+        if lastProcessTableRowsAt == .distantPast
+            || lastProcessTableRowsSection != visibleSection
+            || timestamp.timeIntervalSince(lastProcessTableRowsAt) >= tableCadence - 0.05 {
+            processTableRows = derived.cpuRows
+            lastProcessTableRowsAt = timestamp
+            lastProcessTableRowsSection = visibleSection
+        }
         resolveUserNames(for: patchedProcesses.map(\.uid))
         processInventory = derived.inventory
         if !usingDaemon {
@@ -2267,6 +2283,7 @@ final class AppModel {
         diskWriteHistory.removeAll()
         diskReadOpsHistory.removeAll()
         diskWriteOpsHistory.removeAll()
+        processTableRows = cpuProcessRows
         dockIconController?.modelDidUpdate()
     }
 

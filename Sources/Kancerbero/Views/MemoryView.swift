@@ -505,7 +505,7 @@ struct MemoryView: View {
     // MARK: - Processes
 
     private var processCard: some View {
-        MemoryProcessTable(rows: model.cpuProcessRows)
+        MemoryProcessTable(rows: model.processTableRows)
             .padding(6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {

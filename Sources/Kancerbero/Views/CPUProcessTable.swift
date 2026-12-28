@@ -184,6 +184,7 @@ struct CPUProcessTable: View {
             stateColumn
             cpuAndGPUColumns
         }
+        .background(FixedProcessRowHeight())
         .contextMenu(forSelectionType: KBProcessKey.self) { keys in
             if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
                 Button("Inspect \(row.commandText)") {

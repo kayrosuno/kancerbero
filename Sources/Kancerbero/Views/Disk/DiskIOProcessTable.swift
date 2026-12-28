@@ -42,7 +42,8 @@ struct DiskIOProcessTable: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        let visibleRows = displayRows
+        return VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Text("Processes by disk activity")
                     .font(.system(size: 12, weight: .semibold))
@@ -79,14 +80,14 @@ struct DiskIOProcessTable: View {
                         .help("Per-process disk counters for other users require the root daemon; reinstall the current build if the daemon is outdated.")
                 }
 
-                Text("\(displayRows.count) of \(rows.count)")
+                Text("\(visibleRows.count) of \(rows.count)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
 
-            Table(displayRows, selection: selection, sortOrder: sortOrder) {
+            Table(visibleRows, selection: selection, sortOrder: sortOrder) {
                 commandColumn
                 pidColumn
                 userColumn
@@ -97,6 +98,7 @@ struct DiskIOProcessTable: View {
                 writesColumn
                 stateColumn
             }
+            .background(FixedProcessRowHeight())
             .contextMenu(forSelectionType: KBProcessKey.self) { keys in
                 if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
                     Button("Inspect \(row.commandText)") {

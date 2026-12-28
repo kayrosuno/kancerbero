@@ -40,12 +40,10 @@ struct EnergyProcessTable: View {
         return filtered.sorted(using: ui.energy.processSortOrder)
     }
 
-    private var maximumEnergy: Double {
-        max(displayRows.map { $0.energyWatts ?? 0 }.max() ?? 0, 0.000_001)
-    }
-
     var body: some View {
-        VStack(spacing: 8) {
+        let visibleRows = displayRows
+        let maxEnergy = max(visibleRows.map { $0.energyWatts ?? 0 }.max() ?? 0, 0.000_001)
+        return VStack(spacing: 8) {
             HStack(spacing: 10) {
                 Text("Processes by energy")
                     .font(.system(size: 12, weight: .semibold))
@@ -68,23 +66,24 @@ struct EnergyProcessTable: View {
                         .help("macOS exposes other users' processes only through the root daemon.")
                 }
 
-                Text("\(displayRows.count) of \(rows.count)")
+                Text("\(visibleRows.count) of \(rows.count)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
 
-            Table(displayRows, selection: selection, sortOrder: sortOrder) {
+            Table(visibleRows, selection: selection, sortOrder: sortOrder) {
                 commandColumn
                 pidColumn
                 userColumn
                 energyColumn
-                impactColumn
+                impactColumn(maxEnergy: maxEnergy)
                 wakeupsColumn
                 cpuColumn
                 sleepColumn
             }
+            .background(FixedProcessRowHeight())
             .contextMenu(forSelectionType: KBProcessKey.self) { keys in
                 if let key = keys.first, let row = rows.first(where: { $0.id == key }) {
                     Button("Inspect \(row.commandText)") {
@@ -136,12 +135,12 @@ struct EnergyProcessTable: View {
         .width(min: 70, ideal: 85)
     }
 
-    private var impactColumn: some TableColumnContent<CPUProcessRow,
-                                                      KeyPathComparator<CPUProcessRow>> {
+    private func impactColumn(maxEnergy: Double) -> some TableColumnContent<CPUProcessRow,
+                                                                             KeyPathComparator<CPUProcessRow>> {
         TableColumn("Impact", value: \.energySortValue) { row in
-            Text(impactText(row))
+            Text(impactText(row, maxEnergy: maxEnergy))
                 .monospacedDigit()
-                .foregroundStyle(impactColor(row))
+                .foregroundStyle(impactColor(row, maxEnergy: maxEnergy))
                 .help("Energy relative to the busiest process in this list")
         }
         .width(min: 60, ideal: 72)
@@ -207,15 +206,15 @@ struct EnergyProcessTable: View {
         openWindow(id: ProcessInspectorWindow.id, value: process.id)
     }
 
-    private func impactText(_ row: CPUProcessRow) -> String {
+    private func impactText(_ row: CPUProcessRow, maxEnergy: Double) -> String {
         guard let energy = row.energyWatts, energy > 0 else { return "—" }
-        let percentage = min(100, energy / maximumEnergy * 100)
+        let percentage = min(100, energy / maxEnergy * 100)
         return String(format: "%.0f%%", percentage)
     }
 
-    private func impactColor(_ row: CPUProcessRow) -> Color {
+    private func impactColor(_ row: CPUProcessRow, maxEnergy: Double) -> Color {
         guard let energy = row.energyWatts, energy > 0 else { return .secondary }
-        let ratio = energy / maximumEnergy
+        let ratio = energy / maxEnergy
         if ratio >= 0.66 { return .orange }
         if ratio >= 0.33 { return .primary }
         return .secondary

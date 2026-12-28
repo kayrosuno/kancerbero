@@ -1087,7 +1087,7 @@ struct CPUView: View {
     // MARK: - Processes
 
     private var processCard: some View {
-        CPUProcessTable(rows: model.cpuProcessRows)
+        CPUProcessTable(rows: model.processTableRows)
             .padding(6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {

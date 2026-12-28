@@ -17,7 +17,8 @@ struct EnergyView: View {
     @State private var showWakeupsDetails = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        let summary = EnergySummary(rows: model.cpuProcessRows)
+        return VStack(spacing: 14) {
             CollapsibleSectionHeader(
                 section: .energy,
                 title: "Energy",
@@ -26,7 +27,7 @@ struct EnergyView: View {
 
             VStack(spacing: 14) {
                 if !ui.cardsCollapsed(for: .energy) {
-                    topGroups
+                    topGroups(summary)
                         .frame(height: KBTheme.cardStripHeight)
                         .transition(.opacity)
                 }
@@ -43,15 +44,15 @@ struct EnergyView: View {
 
     // MARK: - Top strip
 
-    private var topGroups: some View {
+    private func topGroups(_ summary: EnergySummary) -> some View {
         HStack(alignment: .top, spacing: 14) {
             batteryCard
                 .frame(maxWidth: .infinity)
 
-            energyCard
+            energyCard(summary)
                 .frame(maxWidth: .infinity)
 
-            wakeupsCard
+            wakeupsCard(summary)
                 .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: Self.cardMaxWidth * 3 + 28, alignment: .leading)
@@ -146,18 +147,18 @@ struct EnergyView: View {
         .cardHighlight(batteryTint)
     }
 
-    private var energyCard: some View {
+    private func energyCard(_ summary: EnergySummary) -> some View {
         Button {
             openEnergyDetails()
         } label: {
-            energyCardContent
+            energyCardContent(summary)
                 .hoverHelpPopover("Energy history and top processes. Click to see more details.",
                                   isEnabled: !showEnergyDetails,
                                   onActivate: openEnergyDetails)
         }
         .buttonStyle(.plain)
         .delayedPopover(isPresented: $showEnergyDetails, arrowEdge: .bottom) {
-            energyDetails
+            energyDetails(summary)
                 .padding(16)
                 .frame(width: 560)
         }
@@ -167,31 +168,31 @@ struct EnergyView: View {
         showEnergyDetails = true
     }
 
-    private var energyCardContent: some View {
+    private func energyCardContent(_ summary: EnergySummary) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Energy")
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text(String(format: "%.2f W", totalEnergy))
+                Text(String(format: "%.2f W", summary.totalEnergy))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
 
-            Text(String(format: "%.2f W", totalEnergy))
+            Text(String(format: "%.2f W", summary.totalEnergy))
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
 
-            Text(topEnergyProcess.map {
+            Text(summary.topEnergyProcess.map {
                 "Top: \($0.commandText) · \($0.energyText)"
             } ?? "No process energy yet")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(topEnergyProcess?.process.path
+                .help(summary.topEnergyProcess?.process.path
                       ?? String(localized: "Energy history", comment: "Energy help"))
 
             if model.energyUsageHistory.count > 1 {
@@ -212,18 +213,18 @@ struct EnergyView: View {
         .cardHighlight(energyTint)
     }
 
-    private var wakeupsCard: some View {
+    private func wakeupsCard(_ summary: EnergySummary) -> some View {
         Button {
             openWakeupsDetails()
         } label: {
-            wakeupsCardContent
+            wakeupsCardContent(summary)
                 .hoverHelpPopover("Idle wake-ups and top processes. Click to see more details.",
                                   isEnabled: !showWakeupsDetails,
                                   onActivate: openWakeupsDetails)
         }
         .buttonStyle(.plain)
         .delayedPopover(isPresented: $showWakeupsDetails, arrowEdge: .bottom) {
-            wakeupsDetails
+            wakeupsDetails(summary)
                 .padding(16)
                 .frame(width: 460)
         }
@@ -233,31 +234,31 @@ struct EnergyView: View {
         showWakeupsDetails = true
     }
 
-    private var wakeupsCardContent: some View {
+    private func wakeupsCardContent(_ summary: EnergySummary) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Idle wake-ups")
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text(String(format: "%.0f/s", totalWakeups))
+                Text(String(format: "%.0f/s", summary.totalWakeups))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
 
-            Text(String(format: "%.0f/s", totalWakeups))
+            Text(String(format: "%.0f/s", summary.totalWakeups))
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
 
-            Text(topWakeupProcess.map {
+            Text(summary.topWakeupProcess.map {
                 "Top: \($0.commandText) · \($0.wakeupsText)"
             } ?? "No wake-up data yet")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(topWakeupProcess?.process.path
+                .help(summary.topWakeupProcess?.process.path
                       ?? String(localized: "Idle wake-ups", comment: "Energy help"))
 
             if model.wakeupHistory.count > 1 {
@@ -294,56 +295,50 @@ struct EnergyView: View {
 
     // MARK: - Derived values
 
-    private var totalEnergy: Double {
-        model.cpuProcessRows.reduce(0) { $0 + ($1.energyWatts ?? 0) }
-    }
+    /// One filter/sort pass per render for the cards and detail popovers.
+    private struct EnergySummary {
+        let totalEnergy: Double
+        let totalWakeups: Double
+        let topEnergyProcesses: [CPUProcessRow]
+        let topWakeupProcesses: [CPUProcessRow]
 
-    private var totalWakeups: Double {
-        model.cpuProcessRows.reduce(0) { $0 + ($1.wakeupsPerSecond ?? 0) }
-    }
+        var topEnergyProcess: CPUProcessRow? { topEnergyProcesses.first }
+        var topWakeupProcess: CPUProcessRow? { topWakeupProcesses.first }
 
-    private var topEnergyProcess: CPUProcessRow? {
-        topEnergyProcesses(limit: 1).first
-    }
-
-    private var topWakeupProcess: CPUProcessRow? {
-        topWakeupProcesses(limit: 1).first
-    }
-
-    private func topEnergyProcesses(limit: Int) -> [CPUProcessRow] {
-        Array(model.cpuProcessRows
-            .filter { ($0.energyWatts ?? 0) > 0 }
-            .sorted {
-                let lhs = $0.energyWatts ?? 0
-                let rhs = $1.energyWatts ?? 0
-                if lhs == rhs {
-                    return $0.commandText.localizedStandardCompare($1.commandText) == .orderedAscending
+        init(rows: [CPUProcessRow]) {
+            totalEnergy = rows.reduce(0) { $0 + ($1.energyWatts ?? 0) }
+            totalWakeups = rows.reduce(0) { $0 + ($1.wakeupsPerSecond ?? 0) }
+            topEnergyProcesses = Array(rows
+                .filter { ($0.energyWatts ?? 0) > 0 }
+                .sorted {
+                    let lhs = $0.energyWatts ?? 0
+                    let rhs = $1.energyWatts ?? 0
+                    if lhs == rhs {
+                        return $0.commandText.localizedStandardCompare($1.commandText) == .orderedAscending
+                    }
+                    return lhs > rhs
                 }
-                return lhs > rhs
-            }
-            .prefix(limit))
-    }
-
-    private func topWakeupProcesses(limit: Int) -> [CPUProcessRow] {
-        Array(model.cpuProcessRows
-            .filter { ($0.wakeupsPerSecond ?? 0) > 0 }
-            .sorted {
-                let lhs = $0.wakeupsPerSecond ?? 0
-                let rhs = $1.wakeupsPerSecond ?? 0
-                if lhs == rhs {
-                    return $0.commandText.localizedStandardCompare($1.commandText) == .orderedAscending
+                .prefix(5))
+            topWakeupProcesses = Array(rows
+                .filter { ($0.wakeupsPerSecond ?? 0) > 0 }
+                .sorted {
+                    let lhs = $0.wakeupsPerSecond ?? 0
+                    let rhs = $1.wakeupsPerSecond ?? 0
+                    if lhs == rhs {
+                        return $0.commandText.localizedStandardCompare($1.commandText) == .orderedAscending
+                    }
+                    return lhs > rhs
                 }
-                return lhs > rhs
-            }
-            .prefix(limit))
+                .prefix(5))
+        }
     }
 
-    private func energyShareText(_ row: CPUProcessRow) -> String {
+    private func energyShareText(_ row: CPUProcessRow, totalEnergy: Double) -> String {
         guard totalEnergy > 0, let watts = row.energyWatts else { return "—" }
         return String(format: "%.0f%%", min(100, watts / totalEnergy * 100))
     }
 
-    private func wakeupShareText(_ row: CPUProcessRow) -> String {
+    private func wakeupShareText(_ row: CPUProcessRow, totalWakeups: Double) -> String {
         guard totalWakeups > 0, let rate = row.wakeupsPerSecond else { return "—" }
         return String(format: "%.0f%%", min(100, rate / totalWakeups * 100))
     }
@@ -500,7 +495,7 @@ struct EnergyView: View {
         }
     }
 
-    private var energyDetails: some View {
+    private func energyDetails(_ summary: EnergySummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Energy")
@@ -511,7 +506,7 @@ struct EnergyView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text(String(format: "%.2f W", totalEnergy))
+            Text(String(format: "%.2f W", summary.totalEnergy))
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
 
@@ -535,7 +530,7 @@ struct EnergyView: View {
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
 
-            let rows = topEnergyProcesses(limit: 5)
+            let rows = summary.topEnergyProcesses
             if rows.isEmpty {
                 Text("No per-process energy reported yet.")
                     .font(.system(size: 11))
@@ -545,7 +540,8 @@ struct EnergyView: View {
                     ForEach(rows) { row in
                         processShareRow(row,
                                         detail: row.energyText,
-                                        share: energyShareText(row))
+                                        share: energyShareText(row,
+                                                               totalEnergy: summary.totalEnergy))
                     }
                 }
             }
@@ -556,7 +552,7 @@ struct EnergyView: View {
         }
     }
 
-    private var wakeupsDetails: some View {
+    private func wakeupsDetails(_ summary: EnergySummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Idle wake-ups")
@@ -567,7 +563,7 @@ struct EnergyView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text(String(format: "%.0f/s", totalWakeups))
+            Text(String(format: "%.0f/s", summary.totalWakeups))
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .monospacedDigit()
 
@@ -591,7 +587,7 @@ struct EnergyView: View {
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
 
-            let rows = topWakeupProcesses(limit: 5)
+            let rows = summary.topWakeupProcesses
             if rows.isEmpty {
                 Text("No per-process wake-up data yet.")
                     .font(.system(size: 11))
@@ -601,7 +597,8 @@ struct EnergyView: View {
                     ForEach(rows) { row in
                         processShareRow(row,
                                         detail: row.wakeupsText,
-                                        share: wakeupShareText(row))
+                                        share: wakeupShareText(row,
+                                                               totalWakeups: summary.totalWakeups))
                     }
                 }
             }
@@ -615,7 +612,7 @@ struct EnergyView: View {
     // MARK: - Processes
 
     private var processCard: some View {
-        EnergyProcessTable(rows: model.cpuProcessRows)
+        EnergyProcessTable(rows: model.processTableRows)
             .padding(6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {

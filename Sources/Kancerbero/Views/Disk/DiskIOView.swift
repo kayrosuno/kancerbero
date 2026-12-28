@@ -314,7 +314,7 @@ struct DiskIOView: View {
     }
 
     private var processCard: some View {
-        DiskIOProcessTable(rows: model.cpuProcessRows)
+        DiskIOProcessTable(rows: model.processTableRows)
             .padding(6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
