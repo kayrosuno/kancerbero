@@ -179,8 +179,7 @@ struct SystemStatusView: View {
             VStack(spacing: 4) {
                 primaryActionButton
 
-                if model.serviceStatus != .requiresApproval
-                    || model.menuBarServiceStatus == .requiresApproval {
+                if primaryRailAction != .openLoginItems {
                     railAction("Open Login Items") {
                         model.openLoginItemsSettings()
                     }
@@ -1571,78 +1570,104 @@ struct SystemStatusView: View {
 
     // MARK: - Actions
 
-    @ViewBuilder
-    private var primaryActionButton: some View {
+    /// The prominent action the Troubleshooting rail offers. One source of
+    /// truth for the button and for the secondary list, so the same action is
+    /// never drawn twice (the sandboxed build ships no daemon, so
+    /// `serviceStatus` stays `.notFound` and cannot decide this).
+    private enum PrimaryRailAction: Equatable {
+        case none
+        case openLoginItems
+        case enableMenuBarIcon
+        case enableNetworkExtension
+        case enableBackgroundService
+        case repair
+    }
+
+    private var primaryRailAction: PrimaryRailAction {
 #if APP_STORE
         if model.menuBarServiceStatus == .notRegistered,
            model.canManageMenuBarService,
            model.menuBarHelperPresent {
+            return .enableMenuBarIcon
+        }
+        if model.menuBarServiceStatus == .requiresApproval
+            || model.menuBarServiceNeedsApproval {
+            return .openLoginItems
+        }
+        if filter.filterHealth == .requiresApproval
+            || filter.filterHealth == .notInstalled {
+            return .openLoginItems
+        }
+        if filter.filterHealth == .disabled
+            || filter.filterHealth == .configuredNotRunning {
+            return .enableNetworkExtension
+        }
+        return .none
+#else
+        // "Reveal app in Finder" is already in the rail action list.
+        guard model.daemonHelperPresent, model.daemonPlistPresent else { return .none }
+        switch model.serviceStatus {
+        case .notRegistered:
+            return model.serviceNeedsApproval ? .openLoginItems : .enableBackgroundService
+        case .requiresApproval:
+            return .openLoginItems
+        case .enabled:
+            // Retry connection and Repair… are in the rail.
+            return model.usingDaemon || model.daemonProcessRunning ? .none : .repair
+        case .notFound:
+            return .repair
+        @unknown default:
+            return .none
+        }
+#endif
+    }
+
+    @ViewBuilder
+    private var primaryActionButton: some View {
+        switch primaryRailAction {
+        case .none:
+            EmptyView()
+#if APP_STORE
+        case .enableMenuBarIcon:
             railAction("Enable menu bar icon", prominent: true) {
                 Task { await model.enableMenuBarService() }
             }
             .disabled(model.menuBarServiceActionInFlight)
-        } else if model.menuBarServiceStatus == .requiresApproval || model.menuBarServiceNeedsApproval {
+        case .openLoginItems:
             railAction("Open Login Items", prominent: true) {
                 model.openLoginItemsSettings()
             }
-            .disabled(model.menuBarServiceActionInFlight)
-        } else if filter.filterHealth == .requiresApproval || filter.filterHealth == .notInstalled {
-            railAction("Open Login Items", prominent: true) {
-                model.openLoginItemsSettings()
-            }
-            .disabled(filter.isBusy)
-        } else if filter.filterHealth == .disabled || filter.filterHealth == .configuredNotRunning {
+            .disabled(model.menuBarServiceActionInFlight || filter.isBusy)
+        case .enableNetworkExtension:
             railAction("Enable network extension", prominent: true) {
                 Task { await filter.enableFilter() }
             }
             .disabled(filter.isBusy || filter.controller.isActivating)
-        }
-#else
-        if !model.daemonHelperPresent || !model.daemonPlistPresent {
-            // "Reveal app in Finder" is already in the rail action list.
+        case .enableBackgroundService, .repair:
             EmptyView()
-        } else {
-            switch model.serviceStatus {
-            case .notRegistered:
-                if model.serviceNeedsApproval {
-                    railAction("Open Login Items", prominent: true) {
-                        model.openLoginItemsSettings()
-                    }
-                    .disabled(model.serviceActionInFlight)
-                } else {
-                    railAction("Enable background service", prominent: true) {
-                        Task { await model.registerDaemonService() }
-                    }
-                    .disabled(model.serviceActionInFlight || !model.canManageDaemonService)
-                    .help(model.canManageDaemonService
-                          ? String(localized: "Register the background helper with macOS.", comment: "System status help")
-                          : String(localized: "The background daemon can only be registered from the installed app in /Applications.", comment: "System status help"))
-                }
-            case .requiresApproval:
-                railAction("Open Login Items", prominent: true) {
-                    model.openLoginItemsSettings()
-                }
-                .disabled(model.serviceActionInFlight)
-            case .enabled:
-                if model.usingDaemon || model.daemonProcessRunning {
-                    // Retry connection and Repair… are in the rail.
-                    EmptyView()
-                } else {
-                    railAction("Repair / re-register…", prominent: true) {
-                        showRepairConfirmation = true
-                    }
-                    .disabled(!canRepair)
-                }
-            case .notFound:
-                railAction("Repair / re-register…", prominent: true) {
-                    showRepairConfirmation = true
-                }
-                .disabled(!canRepair)
-            @unknown default:
-                EmptyView()
+#else
+        case .openLoginItems:
+            railAction("Open Login Items", prominent: true) {
+                model.openLoginItemsSettings()
             }
-        }
+            .disabled(model.serviceActionInFlight)
+        case .enableBackgroundService:
+            railAction("Enable background service", prominent: true) {
+                Task { await model.registerDaemonService() }
+            }
+            .disabled(model.serviceActionInFlight || !model.canManageDaemonService)
+            .help(model.canManageDaemonService
+                  ? String(localized: "Register the background helper with macOS.", comment: "System status help")
+                  : String(localized: "The background daemon can only be registered from the installed app in /Applications.", comment: "System status help"))
+        case .repair:
+            railAction("Repair / re-register…", prominent: true) {
+                showRepairConfirmation = true
+            }
+            .disabled(!canRepair)
+        case .enableMenuBarIcon, .enableNetworkExtension:
+            EmptyView()
 #endif
+        }
     }
 
     /// The prominent button already offers a repair in these states, so the
