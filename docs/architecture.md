@@ -40,8 +40,8 @@
 - `LiveStatus`/`LiveDot`: estado compartido (`live`, `paused`, `loading`, `unavailable`) con
   `LiveStatusText` para las cards (`Network statistics` y `Disk statistics` muestran solo el
   texto, sin punto) y `LiveStatusView` (punto + texto) para `SidebarView` y `StatusBar`. El
-  `PulseRing` se dibuja en un `Canvas` centrado en su frame para quedar concéntrico con el
-  punto relleno, con pulso suave y tenue.
+  `PulseRing` se dibuja en un `Canvas` estático (sin animación ni `TimelineView` periódico)
+  centrado en su frame para quedar concéntrico con el punto relleno, con un aro suave y tenue.
 - Cards de dashboard: `CardHighlight` (`.cardHighlight`/`.cardHighlightWash`) aplica el mismo
   resalte que Network statistics —material, lavado y borde degradados con el color de la tarjeta,
   y sombra/borde más intensos en hover— a las franjas de Networking (incluida Traffic), CPU,
@@ -361,11 +361,12 @@
   timeout y sin shell (`CommandRunner`).
 - `DockIconController`/`DockIconView`: `NSDockTile.contentView` con una vista AppKit que dibuja
   CPU usage/history, red, disco (`IOBlockStorageDriver`), memoria, presión, GPU y energía; el
-  controlador vive en `KancerberoApp`, refresca cada 0,5 s y no depende de ninguna vista. La
-  preferencia es `@AppStorage("dockIconStyle")` y “Show Application Icon” pone el contentView a
-  `nil` para recuperar el icono de la app. `AppDelegate.applicationDockMenu` construye el submenú
-  **Dock Icon** del clic derecho en el Dock: solo lee y escribe esa misma clave, y el controlador
-  aplica el cambio en el siguiente refresco.
+  controlador vive en `KancerberoApp`, no tiene bucle de polling y se redibuja cuando
+  `AppModel.apply` publica una muestra nueva (solo si el snapshot visible cambió) y al cambiar
+  `dockIconStyle` por KVO. La preferencia es `@AppStorage("dockIconStyle")` y “Show Application
+  Icon” pone el contentView a `nil` para recuperar el icono de la app.
+  `AppDelegate.applicationDockMenu` construye el submenú **Dock Icon** del clic derecho en el
+  Dock: solo lee y escribe esa misma clave, y el controlador aplica el cambio al instante.
 - `StatusBar`: barra inferior contextual; muestra métricas de la sección activa, el estado
   `live`/`paused`/`loading`/`unavailable` (punto + texto) y el estado global
   del daemon/actualización de la fuente correspondiente.
@@ -902,12 +903,34 @@
   cuando `proc_pidinfo` no pudo leer el task info (el syscall fallaría igual). En
   `CollectionActor`, la lista de GPU por proceso se lee cada 5 s (el tracker conserva el último
   valor y `ProcessGPURate` usa el tiempo real entre lecturas), las power assertions cada 10 s y el
-  inventario de sockets cada 30 s y solo con `.socketInventory`. `nstat.poll` espera 50 ms en vez
-  de 250. `AppModel.apply` deriva fuera del main actor las filas (`CPUProcessRow`), el inventario
-  y el historial de conexiones (`ApplyDerived`), descartando el resultado si llegó un snapshot más
-  nuevo mientras se calculaba. El gráfico de batería solo se lee con la sección Energy visible.
-  `KancerberoProbe bench` mide cada paso; `PulseRing` usa `TimelineView(.periodic)` a 2 Hz en vez
-  de `.animation` (redibujar a 60–120 Hz no cambia lo que se ve).
+  inventario de sockets cada 30 s y solo con `.socketInventory`; el `socketInventory` cacheado
+  solo se adjunta al snapshot cuando ese need está activo, y la térmica IOHID solo se lee con
+  `.temperature` (sección CPU visible), fuera del main actor cuando la rellena la app a partir de
+  un daemon. `nstat.poll` se mantiene en todos los ticks para no dejar huecos en el tráfico por
+  proceso ni en el historial de conexiones; espera 50 ms en vez de 250.
+  `AppModel.apply` deriva fuera del main actor las filas (`CPUProcessRow`), el inventario, el
+  historial de conexiones y la térmica (`ApplyDerived`), descartando el resultado si llegó un
+  snapshot más nuevo mientras se calculaba. Todas las series de historial (procesos, interfaces,
+  host/GPU, disco y nstat) se alimentan en cada tick aunque la sección visible no las muestre;
+  solo se omiten los extras que no alimentan historiales. En segundo plano sin Dock vivo se
+  mantiene el muestreo lento cada 10 s, usando la cadencia efectiva real en `RateTiming` y el
+  divisor de tasas; los huecos inválidos (primer tick, wake from sleep, cambio de fuente) no
+  añaden ceros a las series de tasa, se reinician los baselines y se salta esa muestra. El
+  gráfico de batería solo se lee con la sección Energy visible y cada 5 min.
+  `KancerberoProbe bench` mide cada paso.
+- **Coste en reposo de la app y componentes siempre activos.** `DockIconController` no tiene
+  bucle de polling: se redibuja cuando `AppModel.apply` publica una muestra nueva, solo si el
+  snapshot visible cambió, y al cambiar `dockIconStyle` (KVO); con el icono de aplicación no
+  hace trabajo. `PulseRing`/`LiveDot` son estáticos (sin `TimelineView` periódico), para que la
+  barra de estado y el sidebar no provoquen un `NSHostingView.layout()` continuo de la sección.
+  `AppModel.isDashboardVisible` mira la ventana principal (`MainWindowRegistry`), no cualquier
+  ventana auxiliar, y el estado del servicio se refresca como mucho cada 30 s en el bucle.
+  En la extensión de filtro `FilterCore.flushLocked` solo incluye `status` y `pending` cuando
+  cambiaron y usa un temporizador one-shot que solo existe mientras hay trabajo; un filtro o
+  DNS en reposo no envía pushes ni despierta a los clientes. `DNSProxyEngine` arma el barrido
+  solo mientras hay consultas pendientes. El agente de la barra de menús y `FilterModel`
+  reconectan con backoff exponencial (5→60 s) en vez de sondear cada 3 s, y el agente observa un
+  `MenuBarBadge` equatable para no redibujar el `NSStatusItem` cuando solo cambian contadores.
 - Si no hay daemon, la app usa `CollectionActor` en proceso y vuelve a intentar el daemon al
   arrancar.
 - Distribución: el helper y su plist van embebidos en

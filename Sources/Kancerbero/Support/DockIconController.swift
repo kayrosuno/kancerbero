@@ -6,7 +6,7 @@ import KancerberoCore
 
 /// Values the Dock view needs. Histories are copied (60 samples) so drawing
 /// never touches the observable model from the Dock.
-struct DockIconSnapshot {
+struct DockIconSnapshot: Equatable {
     var cpuUsage: Double = 0
     var cpuUser: Double = 0
     var cpuSystem: Double = 0
@@ -87,23 +87,47 @@ struct DockIconSnapshot {
 
 // MARK: - Controller
 
-/// Owns the Dock tile content view and refreshes it independently of any
-/// SwiftUI view, so the graph keeps updating after the window is closed.
+/// Owns the Dock tile content view and refreshes it whenever the model
+/// publishes a new sample. There is no polling loop: an idle app or the
+/// default application icon costs no wake-ups.
 @MainActor
-final class DockIconController {
+final class DockIconController: NSObject {
+    private static nonisolated(unsafe) var kvoContext = 0
+
     private let view = DockIconView()
     private weak var model: AppModel?
-    private var task: Task<Void, Never>?
     private var installedStyle: DockIconStyle = .applicationIcon
+    private var lastSnapshot: DockIconSnapshot?
+    private var lastRenderedStyle: DockIconStyle?
 
     func start(model: AppModel) {
-        guard task == nil else { return }
+        guard self.model == nil else { return }
         self.model = model
-        task = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.refresh()
-                try? await Task.sleep(for: .milliseconds(500))
-            }
+        model.dockIconController = self
+        UserDefaults.standard.addObserver(self,
+                                          forKeyPath: KBPreferences.dockIconStyleKey,
+                                          options: [],
+                                          context: &Self.kvoContext)
+        refresh()
+    }
+
+    /// Called by `AppModel` at the end of each applied snapshot.
+    func modelDidUpdate() {
+        refresh()
+    }
+
+    nonisolated override func observeValue(forKeyPath keyPath: String?,
+                                           of object: Any?,
+                                           change: [NSKeyValueChangeKey: Any]?,
+                                           context: UnsafeMutableRawPointer?) {
+        guard context == &Self.kvoContext,
+              keyPath == KBPreferences.dockIconStyleKey else {
+            super.observeValue(forKeyPath: keyPath, of: object,
+                               change: change, context: context)
+            return
+        }
+        Task { @MainActor [weak self] in
+            self?.refresh()
         }
     }
 
@@ -119,17 +143,26 @@ final class DockIconController {
                 dockTile.display()
             }
             installedStyle = .applicationIcon
+            lastSnapshot = nil
+            lastRenderedStyle = nil
             return
         }
 
+        let snapshot = DockIconSnapshot(model: model)
+        if installedStyle == style, lastRenderedStyle == style,
+           lastSnapshot == snapshot, dockTile.contentView === view {
+            return
+        }
         let size = dockTile.size
         guard size.width > 0, size.height > 0 else { return }
         view.frame = NSRect(origin: .zero, size: size)
-        view.apply(style: style, snapshot: DockIconSnapshot(model: model))
+        view.apply(style: style, snapshot: snapshot)
         if dockTile.contentView !== view {
             dockTile.contentView = view
         }
         installedStyle = style
+        lastSnapshot = snapshot
+        lastRenderedStyle = style
         dockTile.display()
     }
 }

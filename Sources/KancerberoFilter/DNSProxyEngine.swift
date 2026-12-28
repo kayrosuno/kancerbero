@@ -25,6 +25,9 @@ final class DNSProxyEngine: @unchecked Sendable {
     private var sweepTimer: DispatchSourceTimer?
     private var lastError: String?
     private var running = false
+    /// Called on the DNS queue whenever records change, so the filter core can
+    /// coalesce a push without keeping a periodic timer alive.
+    var onDelta: (() -> Void)?
 
     private let maxRecords = 500
     private let maxSessions = 512
@@ -43,7 +46,7 @@ final class DNSProxyEngine: @unchecked Sendable {
         queue.sync {
             running = true
             lastError = nil
-            ensureSweepTimerLocked()
+            if !pendingSince.isEmpty { ensureSweepTimerLocked() }
         }
     }
 
@@ -74,7 +77,10 @@ final class DNSProxyEngine: @unchecked Sendable {
     }
 
     func noteError(_ message: String) {
-        queue.async { self.lastError = message }
+        queue.async {
+            self.lastError = message
+            self.onDelta?()
+        }
     }
 
     /// Drops incremental deltas without touching the records. Safe while no app
@@ -166,6 +172,8 @@ final class DNSProxyEngine: @unchecked Sendable {
             removed.formUnion(ids)
             let result = Array(removed)
             removed.removeAll()
+            stopSweepTimerIfIdleLocked()
+            onDelta?()
             return result
         }
     }
@@ -187,18 +195,24 @@ final class DNSProxyEngine: @unchecked Sendable {
             ensureSweepTimerLocked()
         } else {
             pendingSince.removeValue(forKey: record.id)
+            stopSweepTimerIfIdleLocked()
         }
         pruneLocked()
+        onDelta?()
     }
 
     private func markLocked(_ ids: [UUID], status: DNSQueryStatus) {
+        var changed = false
         for id in ids {
             guard var record = records[id], record.status == .pending else { continue }
             record.status = status
             records[id] = record
             dirty.insert(id)
             pendingSince.removeValue(forKey: id)
+            changed = true
         }
+        stopSweepTimerIfIdleLocked()
+        if changed { onDelta?() }
     }
 
     private func markPendingLocked(_ status: DNSQueryStatus) {
@@ -210,6 +224,8 @@ final class DNSProxyEngine: @unchecked Sendable {
             dirty.insert(id)
         }
         pendingSince.removeAll()
+        stopSweepTimerIfIdleLocked()
+        if !ids.isEmpty { onDelta?() }
     }
 
     private func pruneLocked() {
@@ -224,7 +240,7 @@ final class DNSProxyEngine: @unchecked Sendable {
     }
 
     private func ensureSweepTimerLocked() {
-        guard sweepTimer == nil else { return }
+        guard sweepTimer == nil, !pendingSince.isEmpty else { return }
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
         timer.setEventHandler { [weak self] in
@@ -234,12 +250,21 @@ final class DNSProxyEngine: @unchecked Sendable {
         sweepTimer = timer
     }
 
+    private func stopSweepTimerIfIdleLocked() {
+        guard pendingSince.isEmpty else { return }
+        sweepTimer?.cancel()
+        sweepTimer = nil
+    }
+
     private func sweepLocked() {
         let now = Date()
         let expired = pendingSince.compactMap { (id, since) -> UUID? in
             now.timeIntervalSince(since) >= pendingTimeout ? id : nil
         }
-        guard !expired.isEmpty else { return }
+        if expired.isEmpty {
+            stopSweepTimerIfIdleLocked()
+            return
+        }
         for id in expired {
             guard var record = records[id], record.status == .pending else {
                 pendingSince.removeValue(forKey: id)
@@ -250,5 +275,7 @@ final class DNSProxyEngine: @unchecked Sendable {
             dirty.insert(id)
             pendingSince.removeValue(forKey: id)
         }
+        stopSweepTimerIfIdleLocked()
+        onDelta?()
     }
 }

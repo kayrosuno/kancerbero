@@ -16,12 +16,15 @@ public struct HostMetricsSampler {
 
     public init() {}
 
-    public mutating func sample(processes: [KBProcessInfo]) -> KBHostMetrics? {
+    public mutating func sample(processes: [KBProcessInfo],
+                                includeThermal: Bool = true) -> KBHostMetrics? {
         var raw = kb_host_stats()
         guard kb_host_stats_read(&raw) == 0 else { return nil }
 
         let coreCount = min(Int(raw.core_count), 256)
-        let thermal = ThermalStatsReader.current(coreCount: coreCount)
+        let thermal = includeThermal
+            ? ThermalStatsReader.current(coreCount: coreCount)
+            : nil
         var cores: [KBCoreCPU] = []
         cores.reserveCapacity(coreCount)
 

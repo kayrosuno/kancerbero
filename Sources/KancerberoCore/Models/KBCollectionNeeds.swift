@@ -20,9 +20,12 @@ public struct KBCollectionNeeds: OptionSet, Hashable, Sendable {
     public static let powerAssertions = KBCollectionNeeds(rawValue: 1 << 1)
     /// Socket inventory scan (Networking table).
     public static let socketInventory = KBCollectionNeeds(rawValue: 1 << 2)
+    /// IOHID thermal reading (CPU table temperatures). Not a history series,
+    /// so it is only requested while the CPU section is visible.
+    public static let temperature = KBCollectionNeeds(rawValue: 1 << 3)
 
     public static let all: KBCollectionNeeds = [.processGPU, .powerAssertions,
-                                                .socketInventory]
+                                                .socketInventory, .temperature]
 }
 
 extension KBCollectionNeeds: Codable {

@@ -48,7 +48,16 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     private var listener: NSXPCListener?
     private var listenerDelegate: FilterListenerDelegate?
+    /// One-shot coalescing timer for flow reports and DNS deltas. It exists
+    /// only while there is something to send, so an idle extension does not
+    /// wake four times a second.
     private var flushTimer: DispatchSourceTimer?
+    /// What the connected clients already know. Pushes carry `status` and
+    /// `pending` only when these change, instead of repeating them every tick.
+    private var lastDeliveredStatus: FilterStatus?
+    private var lastDeliveredPending: [FilterRequest]?
+
+    static let flushCoalesceDelay: TimeInterval = 0.25
 
     private let maxFlows = 2_000
     private let maxHistory = 200
@@ -60,6 +69,12 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     private override init() {
         super.init()
+        dns.onDelta = { [weak self] in
+            guard let self else { return }
+            self.queue.async { [weak self] in
+                self?.scheduleFlushLocked()
+            }
+        }
     }
 
     func startFilter(provider: FilterDataProvider) {
@@ -117,17 +132,18 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                           resolvers: resolvers)
     }
 
-    /// Starts the shared XPC listener, cache and flush timer on the first
-    /// provider attach. Must be called on `queue`.
+    /// Starts the shared XPC listener and cache on the first provider attach.
+    /// Must be called on `queue`. The flush timer is armed on demand.
     private func activateLockedIfNeeded() {
         guard listener == nil else { return }
         startedAt = Date()
         processedFlows = 0
         allowedFlows = 0
         deniedFlows = 0
+        lastDeliveredStatus = nil
+        lastDeliveredPending = nil
         loadCacheLocked()
         startListenerLocked()
-        startFlushTimerLocked()
     }
 
     /// Tears the shared infrastructure down only when no provider remains.
@@ -136,6 +152,8 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         guard filterProvider == nil && dnsProvider == nil else { return }
         flushTimer?.cancel()
         flushTimer = nil
+        lastDeliveredStatus = nil
+        lastDeliveredPending = nil
         listener?.invalidate()
         listener = nil
         listenerDelegate = nil
@@ -274,6 +292,8 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
             if state == .pending {
                 flushLocked()
+            } else {
+                scheduleFlushLocked()
             }
             return verdict
         }
@@ -300,6 +320,7 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                 self.flows[flowID] = record
                 self.dirtyFlows.insert(flowID)
             }
+            self.scheduleFlushLocked()
         }
     }
 
@@ -314,8 +335,9 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
         queue.sync {
             self.clients[ObjectIdentifier(connection)] = connection
             self.log.info("client connected (\(self.clients.count, privacy: .public))")
-            self.deliverLocked(FilterPush(status: self.statusLocked(),
-                                          pending: Array(self.pending.values)))
+            let pending = self.pending.values.sorted { $0.startedAt < $1.startedAt }
+            self.deliverLocked(FilterPush(status: self.statusLocked(), pending: pending))
+            self.lastDeliveredPending = pending
         }
     }
 
@@ -324,7 +346,14 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             self.clients.removeValue(forKey: connectionID)
             self.log.info("client disconnected (\(self.clients.count, privacy: .public))")
             if self.clients.isEmpty {
+                self.flushTimer?.cancel()
+                self.flushTimer = nil
+                self.lastDeliveredStatus = nil
+                self.lastDeliveredPending = nil
                 self.dropAllPausedLocked(reason: "app disconnected")
+            } else {
+                // clientCount is part of FilterStatus; tell the remaining ones.
+                self.scheduleFlushLocked()
             }
         }
     }
@@ -359,11 +388,6 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
                 if previousActive != filterActive {
                     applyFilterActiveTransitionLocked(from: previousActive, resolved: &dropped)
                     flushLocked(resolved: dropped)
-                    if filterActive {
-                        // The deactivation push may be empty; always announce
-                        // the fresh session counters and active flag.
-                        deliverLocked(FilterPush(status: statusLocked()))
-                    }
                 } else {
                     flushLocked(resolved: dropped)
                 }
@@ -586,12 +610,25 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
 
     // MARK: - Push
 
-    private func startFlushTimerLocked() {
+    /// Coalesces flow reports and DNS deltas into one push. The timer is
+    /// created only when there is work and fires once, so an idle extension
+    /// does not wake periodically.
+    private func scheduleFlushLocked() {
+        guard !clients.isEmpty else {
+            dirtyFlows.removeAll()
+            removedFlows.removeAll()
+            newHistory.removeAll()
+            dns.discardDeltas()
+            return
+        }
         guard flushTimer == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
+        timer.schedule(deadline: .now() + Self.flushCoalesceDelay)
         timer.setEventHandler { [weak self] in
-            self?.flushLocked()
+            guard let self else { return }
+            self.flushTimer?.cancel()
+            self.flushTimer = nil
+            self.flushLocked()
         }
         timer.resume()
         flushTimer = timer
@@ -605,30 +642,40 @@ final class FilterCore: NSObject, @unchecked Sendable, KancerberoFilterXPC {
             dns.discardDeltas()
             return
         }
+        let currentPending = pending.values.sorted { $0.startedAt < $1.startedAt }
+        let status = statusLocked()
+        let statusChanged = status != lastDeliveredStatus
+        let pendingChanged = currentPending != lastDeliveredPending
         let delta = dns.drain(limit: 64)
-        let push = FilterPush(status: statusLocked(),
-                              pending: pending.values.sorted { $0.startedAt < $1.startedAt },
-                              resolved: resolved,
-                              flows: dirtyFlows.compactMap { flows[$0] },
-                              removedFlows: Array(removedFlows),
-                              history: newHistory,
-                              dns: delta.upserts.isEmpty ? nil : delta.upserts,
-                              removedDNS: delta.removed.isEmpty ? nil : delta.removed)
+        let changedFlows = dirtyFlows.compactMap { flows[$0] }
+        let removed = Array(removedFlows)
+        let history = newHistory
         dirtyFlows.removeAll()
         removedFlows.removeAll()
         newHistory.removeAll()
-        if push.resolved.isEmpty && push.flows.isEmpty
-            && push.removedFlows.isEmpty && push.history.isEmpty
-            && push.pending.isEmpty
-            && (push.dns?.isEmpty ?? true)
-            && (push.removedDNS?.isEmpty ?? true) {
+
+        guard statusChanged || pendingChanged || !resolved.isEmpty
+                || !changedFlows.isEmpty || !removed.isEmpty || !history.isEmpty
+                || !delta.upserts.isEmpty || !delta.removed.isEmpty else {
             return
         }
+        let push = FilterPush(status: statusChanged ? status : nil,
+                              pending: pendingChanged ? currentPending : [],
+                              resolved: resolved,
+                              flows: changedFlows,
+                              removedFlows: removed,
+                              history: history,
+                              dns: delta.upserts.isEmpty ? nil : delta.upserts,
+                              removedDNS: delta.removed.isEmpty ? nil : delta.removed)
         deliverLocked(push)
+        lastDeliveredPending = currentPending
     }
 
     private func deliverLocked(_ push: FilterPush) {
         guard !clients.isEmpty else { return }
+        if let status = push.status {
+            lastDeliveredStatus = status
+        }
         // Consume the number even if encoding fails: the next successful push
         // then shows a gap and the app refetches a snapshot.
         pushSequence &+= 1

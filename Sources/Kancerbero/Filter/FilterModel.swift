@@ -47,6 +47,8 @@ final class FilterModel {
     private var locallyResolved: Set<UUID> = []
     private var connecting = false
     private var reconnectTask: Task<Void, Never>?
+    private var reconnectBackoffTask: Task<Void, Never>?
+    private var reconnectDelay: TimeInterval = FilterModel.initialReconnectDelay
     private var lastApprovalRecheck = Date.distantPast
     private var notificationAuthorized = false
     private var pushSequence = FilterPushSequenceTracker()
@@ -58,6 +60,9 @@ final class FilterModel {
 
     private static let resyncMinimumInterval: TimeInterval = 2
     private static let maxResyncAttempts = 2
+    private static let initialReconnectDelay: TimeInterval = 5
+    private static let maximumReconnectDelay: TimeInterval = 60
+    private static let maintenanceInterval: TimeInterval = 60
 
     /// Persisted build of the extension that was last confirmed current.
     private static let activatedExtensionBuildKey = "filter.lastActivatedExtensionBuild"
@@ -185,16 +190,19 @@ final class FilterModel {
                 }
                 await self.connect()
             }
-            var dnsTick = 0
+            if self.anyCaptureEnabled && !self.isConnected {
+                self.scheduleReconnect()
+            }
+            // Low-frequency safety net for changes made outside the app (for
+            // example disabling the configuration in System Settings). The
+            // old 3 s loop refreshed DNS every 15 s; state changes now reconnect
+            // immediately through the XPC callback and app activation.
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
-                dnsTick += 1
-                if dnsTick >= 5 {
-                    dnsTick = 0
-                    await self.dns.refresh()
-                    self.prepareConfigurationIfNeeded()
-                    self.syncDNSContext()
-                }
+                try? await Task.sleep(for: .seconds(Self.maintenanceInterval))
+                guard !Task.isCancelled else { return }
+                await self.dns.refresh()
+                self.prepareConfigurationIfNeeded()
+                self.syncDNSContext()
                 if self.anyCaptureEnabled && !self.isConnected && !self.connecting {
                     await self.connect()
                 }
@@ -202,9 +210,31 @@ final class FilterModel {
         }
     }
 
+    /// Retries the extension connection with exponential backoff instead of
+    /// polling. A successful connection resets the delay.
+    private func scheduleReconnect() {
+        guard anyCaptureEnabled, !isConnected, reconnectBackoffTask == nil else { return }
+        let delay = reconnectDelay
+        reconnectDelay = min(max(reconnectDelay * 2, Self.initialReconnectDelay),
+                             Self.maximumReconnectDelay)
+        reconnectBackoffTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            self.reconnectBackoffTask = nil
+            guard self.anyCaptureEnabled, !self.isConnected else { return }
+            if self.connecting {
+                self.scheduleReconnect()
+                return
+            }
+            await self.connect()
+        }
+    }
+
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
+        reconnectBackoffTask?.cancel()
+        reconnectBackoffTask = nil
         extensionUpdateRetryTask?.cancel()
         extensionUpdateRetryTask = nil
         controller.onActivationOutcome = nil
@@ -594,6 +624,11 @@ final class FilterModel {
                     self.pushSequence.reset()
                     self.isResyncing = false
                     self.resyncRequestedWhileBusy = false
+                    self.scheduleReconnect()
+                } else {
+                    self.reconnectDelay = Self.initialReconnectDelay
+                    self.reconnectBackoffTask?.cancel()
+                    self.reconnectBackoffTask = nil
                 }
                 if changed {
                     KBLog.notice("filter XPC \(connected ? "connected" : "disconnected")",
@@ -610,9 +645,13 @@ final class FilterModel {
         guard await client.connect() else {
             isConnected = false
             syncDNSContext()
+            scheduleReconnect()
             return
         }
         isConnected = true
+        reconnectDelay = Self.initialReconnectDelay
+        reconnectBackoffTask?.cancel()
+        reconnectBackoffTask = nil
         syncDNSContext()
         if FilterRuleStore.isInitialized {
             await pushRules()
@@ -861,8 +900,14 @@ final class FilterModel {
             KBLog.notice("filter push sequence gap; requesting snapshot", category: .xpc)
             requestSnapshotResync()
         }
+        var dnsContextChanged = false
         if let status = push.status {
-            self.status = status
+            let previous = self.status
+            dnsContextChanged = previous?.dnsProxyRunning != status.dnsProxyRunning
+                || previous?.filterActive != status.filterActive
+            if previous != status {
+                self.status = status
+            }
         }
 
         for request in push.pending {
@@ -870,7 +915,7 @@ final class FilterModel {
             // the extension confirms them through `resolved`.
             guard !locallyResolved.contains(request.id) else { continue }
             if let index = pending.firstIndex(where: { $0.id == request.id }) {
-                pending[index] = request
+                if pending[index] != request { pending[index] = request }
             } else {
                 pending.append(request)
             }
@@ -883,7 +928,7 @@ final class FilterModel {
 
         for flow in push.flows {
             if let index = flows.firstIndex(where: { $0.id == flow.id }) {
-                flows[index] = flow
+                if flows[index] != flow { flows[index] = flow }
             } else {
                 flows.append(flow)
             }
@@ -921,7 +966,7 @@ final class FilterModel {
         if !push.pending.isEmpty {
             announcePendingIfNeeded()
         }
-        if push.status != nil {
+        if dnsContextChanged {
             syncDNSContext()
         }
     }

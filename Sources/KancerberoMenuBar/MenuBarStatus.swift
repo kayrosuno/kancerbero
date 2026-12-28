@@ -4,7 +4,7 @@ import SwiftUI
 /// `MenuBarAgentModel`.
 @MainActor
 struct MenuBarStatus {
-    enum Indicator {
+    enum Indicator: Equatable {
         case running
         case attention
         case disabled
@@ -119,5 +119,33 @@ struct MenuBarStatus {
             lines.append(String(localized: "DNS capture on", comment: "Menu bar help"))
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// The subset of `MenuBarStatus` the menu bar label draws. Kept small and
+/// equatable so flow counters (processed/allowed/denied) changing in the
+/// status do not invalidate the label and redraw the `NSStatusItem`.
+@MainActor
+struct MenuBarBadge: Equatable {
+    var indicator: MenuBarStatus.Indicator = .disabled
+    var iconOpacity: Double = 1
+    var pendingCount: Int = 0
+    var blockAllArmed: Bool = false
+    var blockAllEnforced: Bool = false
+    var dnsCapturing: Bool = false
+    var accessibilityLabel: String = ""
+    var helpText: String = ""
+
+    init() {}
+
+    init(status: MenuBarStatus) {
+        indicator = status.indicator
+        iconOpacity = status.iconOpacity
+        pendingCount = status.pendingCount
+        blockAllArmed = status.blockAllArmed
+        blockAllEnforced = status.blockAllEnforced
+        dnsCapturing = status.dnsCapturing
+        accessibilityLabel = status.accessibilityLabel
+        helpText = status.helpText
     }
 }

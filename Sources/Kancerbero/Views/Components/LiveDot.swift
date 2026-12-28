@@ -29,43 +29,28 @@ enum LiveStatus: Equatable {
     }
 }
 
-/// Expanding ring driven by wall-clock time rather than a repeating SwiftUI
-/// animation. Each window derives the same phase independently, so opening
-/// another window cannot reset or shift the pulse.
-///
-/// Drawn in a Canvas around the explicit center of a fixed-size frame so it
-/// stays exactly concentric with the filled dot it surrounds.
-///
-/// The timeline ticks at 2 Hz instead of `.animation`: the ring's fade runs
-/// over 2.2 s, so a display-rate redraw (up to 120 Hz on ProMotion) only burns
-/// energy without changing what is visible.
+/// Soft ring around the live dot. Kept static on purpose: a repeating
+/// timeline redraw kept a SwiftUI transaction and the hosting view's layout
+/// busy several times per second even when no sample changed. The dot still
+/// changes colour/state with the live status.
 struct PulseRing: View {
     var color: Color
     var diameter: CGFloat = 8
     var maximumScale: CGFloat = 1.9
-    var duration: TimeInterval = 2.2
     var lineWidth: CGFloat = 0.75
     var maximumOpacity: Double = 0.6
 
     var body: some View {
         let side = diameter * maximumScale
-        TimelineView(.periodic(from: .now, by: 0.5)) { context in
-            let raw = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: duration) / duration
-            let phase = raw < 0 ? raw + 1 : raw
-            // Gentle ease-out; the ring fades while it expands.
-            let eased = 1 - pow(1 - phase, 2)
-            let radius = diameter * (1 + (maximumScale - 1) * eased) / 2
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let rect = CGRect(x: center.x - radius, y: center.y - radius,
-                                  width: radius * 2, height: radius * 2)
-                context.opacity = maximumOpacity * (1 - phase)
-                context.stroke(Path(ellipseIn: rect),
-                               with: .color(color),
-                               lineWidth: lineWidth)
-            }
-            .frame(width: side, height: side)
+        let radius = diameter * 1.35 / 2
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let rect = CGRect(x: center.x - radius, y: center.y - radius,
+                              width: radius * 2, height: radius * 2)
+            context.opacity = maximumOpacity * 0.55
+            context.stroke(Path(ellipseIn: rect),
+                           with: .color(color),
+                           lineWidth: lineWidth)
         }
         .frame(width: side, height: side)
         .allowsHitTesting(false)

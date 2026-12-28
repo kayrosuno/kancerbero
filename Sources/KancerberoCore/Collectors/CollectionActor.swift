@@ -149,7 +149,8 @@ public actor CollectionActor {
                 : 0
         let validRateInterval = RateTiming.isValidGap(rateElapsed, cadence: cadence)
 
-        let host = hostSampler.sample(processes: processes)
+        let host = hostSampler.sample(processes: processes,
+                                      includeThermal: needs.contains(.temperature))
         if let host {
             processCPUTracker.annotate(&processes,
                                        elapsed: validProcessInterval ? processElapsed : 0,
@@ -237,7 +238,7 @@ public actor CollectionActor {
             error: errorMessage,
             generatedAt: Date(),
             monotonicNanoseconds: counterNow,
-            socketInventory: socketInventory,
+            socketInventory: needs.contains(.socketInventory) ? socketInventory : nil,
             hostMetrics: host
         )
     }

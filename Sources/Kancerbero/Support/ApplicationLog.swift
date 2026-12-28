@@ -44,7 +44,7 @@ final class ApplicationLog {
 
         snapshotTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(60))
                 guard !Task.isCancelled else { return }
                 self?.recordStateChange("periodic")
             }

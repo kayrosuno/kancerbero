@@ -209,6 +209,13 @@ final class AppModel {
     /// not resubscribe on every tick.
     @ObservationIgnored private var lastSubscribedInterval: TimeInterval = 0
     @ObservationIgnored private var lastSubscribedNeeds: KBCollectionNeeds?
+    /// Cadence the local collector used for the current tick, so rate
+    /// validation uses the real sleep interval also in the 10 s background mode.
+    @ObservationIgnored private var localCadence: TimeInterval = KBPreferences.startupIntervalDefault
+    @ObservationIgnored private var lastServiceStatusRefresh = Date.distantPast
+    /// Set by `DockIconController.start(model:)`; updated once per applied
+    /// snapshot instead of polling the style on a timer.
+    @ObservationIgnored weak var dockIconController: DockIconController?
     /// Bumped for every `apply` so a slow off-main computation drops its result
     /// when a newer snapshot already landed.
     @ObservationIgnored private var applySequence: UInt64 = 0
@@ -483,7 +490,9 @@ final class AppModel {
             while !Task.isCancelled {
                 guard let self else { return }
 #if !APP_STORE
-                self.refreshServiceStatus()
+                if Date().timeIntervalSince(self.lastServiceStatusRefresh) > 30 {
+                    self.refreshServiceStatus()
+                }
 #endif
                 if !self.isPaused && !self.usingDaemon {
                     await self.refreshOnce()
@@ -533,9 +542,8 @@ final class AppModel {
     /// can slow down unless a live Dock icon is configured.
     private var isDashboardVisible: Bool {
         if NSApp.isHidden { return false }
-        return NSApp.windows.contains {
-            $0.isVisible && $0.occlusionState.contains(.visible)
-        }
+        guard let window = MainWindowRegistry.shared.window else { return false }
+        return window.isVisible && window.occlusionState.contains(.visible)
     }
 
     private var usesLiveDockIcon: Bool {
@@ -560,7 +568,7 @@ final class AppModel {
         guard isDashboardVisible else { return [] }
         switch visibleSection {
         case .networking: return [.socketInventory]
-        case .cpu: return [.processGPU]
+        case .cpu: return [.processGPU, .temperature]
         case .energy: return [.powerAssertions]
         default: return []
         }
@@ -639,7 +647,7 @@ final class AppModel {
     func refreshBatteryChargeGraph(force: Bool = false) {
         guard !batteryGraphFetchInFlight else { return }
         guard force || visibleSection == .energy else { return }
-        guard force || Date().timeIntervalSince(batteryGraphFetchedAt) > 60 else { return }
+        guard force || Date().timeIntervalSince(batteryGraphFetchedAt) > 300 else { return }
         batteryGraphFetchedAt = Date()
         batteryGraphFetchInFlight = true
         Task { [weak self] in
@@ -655,6 +663,7 @@ final class AppModel {
     }
 
     func refreshServiceStatus() {
+        lastServiceStatusRefresh = Date()
         let previous = serviceStatus
         serviceStatus = daemonService.status
         if serviceStatus == .enabled {
@@ -1459,7 +1468,8 @@ final class AppModel {
                     guard let self, self.daemonGeneration == generation,
                           !self.isPaused else { return }
                     self.usingDaemon = true
-                    await self.apply(snapshot, source: .daemon)
+                    await self.apply(snapshot, source: .daemon,
+                                      needs: self.lastSubscribedNeeds ?? [])
                 }
             }
             source.onInvalidate = { [weak self] in
@@ -1725,7 +1735,9 @@ final class AppModel {
 
     private func refreshOnce() async {
         let needs = collectionNeeds
-        let snapshot = await collector.refresh(cadence: interval, needs: needs)
+        let cadence = effectiveInterval
+        localCadence = cadence
+        let snapshot = await collector.refresh(cadence: cadence, needs: needs)
         // The daemon may have connected while the local collection was running;
         // never mix a local baseline into the daemon stream.
         guard !usingDaemon else { return }
@@ -1757,7 +1769,13 @@ final class AppModel {
         let elapsed = previousTimestamp == 0 || now <= previousTimestamp
             ? 0
             : Double(now - previousTimestamp) / 1_000_000_000.0
-        let validInterval = RateTiming.isValidGap(elapsed, cadence: interval)
+        let activeCadence: TimeInterval
+        if source == .daemon {
+            activeCadence = lastSubscribedInterval > 0 ? lastSubscribedInterval : effectiveInterval
+        } else {
+            activeCadence = localCadence
+        }
+        let validInterval = RateTiming.isValidGap(elapsed, cadence: activeCadence)
 
         if let io = DiskIOReader.current() {
             if validInterval, let previous = previousDiskIO {
@@ -1904,7 +1922,7 @@ final class AppModel {
         }
         // A daemon built before the GPU fields existed leaves them nil. The
         // registry is readable without privileges, so fill them locally.
-        if usingDaemon, patchedProcesses.contains(where: {
+        if usingDaemon, needs.contains(.processGPU), patchedProcesses.contains(where: {
             $0.usage != nil && $0.usage?.gpuTimeNanoseconds == nil
         }) {
             var gpuBaseline: [KBProcessKey: UInt64] = [:]
@@ -2010,6 +2028,16 @@ final class AppModel {
         // every process and every flow; they are derived off the main actor so
         // the UI stays responsive, and dropped if a newer snapshot landed while
         // they were being computed.
+        let thermalCoreCount: Int? = {
+            guard usingDaemon, needs.contains(.temperature),
+                  let measured = snapshot.hostMetrics,
+                  measured.cpu.packageTemperatureCelsius == nil,
+                  measured.cpu.cores.allSatisfy({ $0.temperatureCelsius == nil })
+            else { return nil }
+            let count = measured.cpu.coreCount > 0
+                ? measured.cpu.coreCount : measured.cpu.cores.count
+            return count > 0 ? count : nil
+        }()
         let derivedInputs = ApplyDerivedInputs(
             processes: patchedProcesses,
             sources: sources,
@@ -2017,7 +2045,8 @@ final class AppModel {
             timestamp: timestamp,
             trackedConnections: trackedConnections,
             trackedProcessPaths: trackedProcessPaths,
-            processExitDates: processExitDates
+            processExitDates: processExitDates,
+            thermalCoreCount: thermalCoreCount
         )
         let derived = await Task.detached(priority: .userInitiated) {
             ApplyDerived.compute(derivedInputs)
@@ -2068,12 +2097,25 @@ final class AppModel {
             measured.cpu.threadsRestricted = patchedProcesses.reduce(0) {
                 $0 + ($1.usage == nil ? 1 : 0)
             }
-            // Temperature is host-wide and readable without privileges, so a
-            // daemon that predates the thermal fields still gets values.
+            // Temperature is read off the main actor (IOHID can take tens of
+            // milliseconds) when the CPU section needs it. The daemon root does
+            // not own a HID session, so the app fills it locally.
             if usingDaemon,
+               let thermal = derived.thermal,
                measured.cpu.packageTemperatureCelsius == nil,
                measured.cpu.cores.allSatisfy({ $0.temperatureCelsius == nil }) {
-                ThermalStatsReader.fillMissing(&measured.cpu)
+                if measured.cpu.packageTemperatureCelsius == nil {
+                    measured.cpu.packageTemperatureCelsius = thermal.packageCelsius
+                }
+                if measured.cpu.temperatureSource == nil {
+                    measured.cpu.temperatureSource = thermal.source
+                }
+                for index in measured.cpu.cores.indices
+                where measured.cpu.cores[index].temperatureCelsius == nil {
+                    let core = measured.cpu.cores[index]
+                    measured.cpu.cores[index].temperatureCelsius =
+                        thermal.coreCelsius[core.index] ?? thermal.coreCelsius[index]
+                }
             }
             host = measured
         }
@@ -2091,17 +2133,24 @@ final class AppModel {
         privcheck = snapshot.privcheck
         lastError = snapshot.error
         lastUpdate = snapshot.generatedAt
-        recordHistory()
+        recordHistory(validRates: validInterval)
         refreshBatteryChargeGraph()
+        dockIconController?.modelDidUpdate()
     }
 
-    private func recordHistory() {
+    /// Rate histories are windows of fixed-size value arrays. When the elapsed
+    /// gap is not a real sampling window (first sample, wake from sleep, source
+    /// switch) skip the rate series instead of appending artificial zeros; the
+    /// baselines were refreshed so the next tick is valid again.
+    private func recordHistory(validRates: Bool) {
         let rates = systemRates
-        rxHistory.append(rates.rxBytesPerSecond)
-        txHistory.append(rates.txBytesPerSecond)
-        rxPacketHistory.append(rates.rxPacketsPerSecond)
-        txPacketHistory.append(rates.txPacketsPerSecond)
-        sampleDates.append(lastUpdate ?? Date())
+        if validRates {
+            rxHistory.append(rates.rxBytesPerSecond)
+            txHistory.append(rates.txBytesPerSecond)
+            rxPacketHistory.append(rates.rxPacketsPerSecond)
+            txPacketHistory.append(rates.txPacketsPerSecond)
+            sampleDates.append(lastUpdate ?? Date())
+        }
 
         if let host = hostMetrics {
             cpuUsageHistory.append(host.cpu.totalUsagePercent)
@@ -2145,16 +2194,18 @@ final class AppModel {
             }
         }
 
-        energyUsageHistory.append(processes.reduce(0.0) {
-            $0 + ($1.usage?.energyWatts ?? 0)
-        })
-        wakeupHistory.append(processes.reduce(0.0) {
-            $0 + ($1.usage?.wakeupsPerSecond ?? 0)
-        })
-        diskReadHistory.append(diskReadRate)
-        diskWriteHistory.append(diskWriteRate)
-        diskReadOpsHistory.append(diskReadOpsRate)
-        diskWriteOpsHistory.append(diskWriteOpsRate)
+        if validRates {
+            energyUsageHistory.append(processes.reduce(0.0) {
+                $0 + ($1.usage?.energyWatts ?? 0)
+            })
+            wakeupHistory.append(processes.reduce(0.0) {
+                $0 + ($1.usage?.wakeupsPerSecond ?? 0)
+            })
+            diskReadHistory.append(diskReadRate)
+            diskWriteHistory.append(diskWriteRate)
+            diskReadOpsHistory.append(diskReadOpsRate)
+            diskWriteOpsHistory.append(diskWriteOpsRate)
+        }
 
         let limit = 60
         // Traffic and Disk activity graphs display twice the samples.
@@ -2216,6 +2267,7 @@ final class AppModel {
         diskWriteHistory.removeAll()
         diskReadOpsHistory.removeAll()
         diskWriteOpsHistory.removeAll()
+        dockIconController?.modelDidUpdate()
     }
 
     private func trim<Element>(_ values: inout [Element], limit: Int) {
@@ -2356,6 +2408,7 @@ private struct ApplyDerivedInputs: Sendable {
     var trackedConnections: [String: TrackedConnection]
     var trackedProcessPaths: [KBProcessKey: String]
     var processExitDates: [String: Date]
+    var thermalCoreCount: Int? = nil
 }
 
 private struct ApplyDerivedOutputs: Sendable {
@@ -2366,6 +2419,7 @@ private struct ApplyDerivedOutputs: Sendable {
     var processExitDates: [String: Date]
     var processExitDatesChanged: Bool
     var closedConnections: [ProcessConnectionHistoryEntry]
+    var thermal: KBThermalReading? = nil
 }
 
 /// Builds the table rows, the networked-process inventory and the connection

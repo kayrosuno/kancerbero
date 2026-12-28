@@ -7,15 +7,15 @@ struct MenuBarLabel: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let status = model.menuBarStatus
+        let badge = model.badge
 
         HStack(spacing: 3) {
             ZStack(alignment: .topTrailing) {
                 logo
-                    .opacity(status.iconOpacity)
+                    .opacity(badge.iconOpacity)
 
                 Circle()
-                    .fill(status.indicator.tint)
+                    .fill(badge.indicator.tint)
                     .frame(width: 5.5, height: 5.5)
                     .overlay {
                         Circle().strokeBorder(ringColor, lineWidth: 0.5)
@@ -24,8 +24,8 @@ struct MenuBarLabel: View {
                     .accessibilityHidden(true)
             }
 
-            if status.pendingCount > 0 {
-                Text(verbatim: status.pendingCount > 9 ? "9+" : "\(status.pendingCount)")
+            if badge.pendingCount > 0 {
+                Text(verbatim: badge.pendingCount > 9 ? "9+" : "\(badge.pendingCount)")
                     .font(.system(size: 9, weight: .bold).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 4)
@@ -33,14 +33,15 @@ struct MenuBarLabel: View {
                     .background(Capsule().fill(.orange))
             }
 
-            if status.blockAllArmed {
+            if badge.blockAllArmed {
                 Image(systemName: "hand.raised.fill")
                     .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(status.blockAllTint)
+                    .foregroundStyle(badge.blockAllEnforced
+                        ? KBTheme.approvalDenyTint : .orange)
                     .help(Text("Block all new connections armed"))
             }
 
-            if status.dnsCapturing {
+            if badge.dnsCapturing {
                 Image(systemName: "globe")
                     .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(KBTheme.dnsTint)
@@ -48,8 +49,8 @@ struct MenuBarLabel: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(status.accessibilityLabel))
-        .help(status.helpText)
+        .accessibilityLabel(Text(badge.accessibilityLabel))
+        .help(badge.helpText)
     }
 
     @ViewBuilder

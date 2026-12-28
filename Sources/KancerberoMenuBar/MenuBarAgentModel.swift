@@ -27,10 +27,15 @@ final class MenuBarAgentModel {
     /// extension is expected to be attached when this is true.
     private(set) var filterConfigEnabled = false
     private(set) var dnsConfigEnabled = false
+    /// Small equatable slice the menu bar label observes, so status counter
+    /// changes do not redraw the `NSStatusItem`.
+    private(set) var badge = MenuBarBadge()
     var lastError: String?
 
     private var client: FilterXPCClient?
+    private var started = false
     private var reconnectTask: Task<Void, Never>?
+    private var reconnectDelay: TimeInterval = MenuBarAgentModel.initialReconnectDelay
     private var rulePushTask: Task<Void, Never>?
     private var storeObserver: DarwinNotificationObserver?
     private var runtimeObserver: DarwinNotificationObserver?
@@ -39,6 +44,8 @@ final class MenuBarAgentModel {
     private var lastSnapshotRequest = Date.distantPast
 
     private static let snapshotMinimumInterval: TimeInterval = 1
+    private static let initialReconnectDelay: TimeInterval = 5
+    private static let maximumReconnectDelay: TimeInterval = 60
 
     var filterHealth: FilterHealth {
         guard filterActive else { return .disabled }
@@ -65,33 +72,38 @@ final class MenuBarAgentModel {
     // MARK: - Lifecycle
 
     func start() {
-        guard reconnectTask == nil else { return }
+        guard !started else { return }
+        started = true
         loadStore()
         reloadRuntimeState()
         storeObserver = FilterRuleStore.observe { [weak self] in
             self?.reloadFromStore()
         }
         runtimeObserver = FilterRuntimeState.observe { [weak self] in
-            self?.reloadRuntimeState()
+            guard let self else { return }
+            self.reloadRuntimeState()
+            self.scheduleReconnect(immediate: true)
         }
 
         reconnectTask = Task { [weak self] in
             guard let self else { return }
             await self.cleanupLegacyOwnershipIfNeeded()
+            guard !Task.isCancelled else { return }
+            self.reconnectTask = nil
             if self.anyConfigEnabled {
                 await self.connect()
-            }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
-                self.reloadRuntimeState()
-                if self.anyConfigEnabled && !self.isConnected && !self.connecting {
-                    await self.connect()
+                guard !Task.isCancelled else { return }
+                if self.isConnected {
+                    self.reconnectDelay = Self.initialReconnectDelay
+                } else {
+                    self.scheduleReconnect()
                 }
             }
         }
     }
 
     func stop() {
+        started = false
         reconnectTask?.cancel()
         reconnectTask = nil
         storeObserver = nil
@@ -99,6 +111,35 @@ final class MenuBarAgentModel {
         client?.disconnect()
         client = nil
         isConnected = false
+        updateBadge()
+    }
+
+    /// Retries the extension connection with exponential backoff instead of
+    /// polling every few seconds. Notifications wake it immediately.
+    private func scheduleReconnect(immediate: Bool = false) {
+        guard started, !isConnected, reconnectTask == nil else { return }
+        guard anyConfigEnabled else { return }
+        let delay = immediate ? 0 : reconnectDelay
+        reconnectDelay = min(max(reconnectDelay * 2, Self.initialReconnectDelay),
+                             Self.maximumReconnectDelay)
+        reconnectTask = Task { [weak self] in
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.reconnectTask = nil
+            guard self.anyConfigEnabled, !self.isConnected else { return }
+            if self.connecting {
+                self.scheduleReconnect()
+                return
+            }
+            await self.connect()
+            if self.isConnected {
+                self.reconnectDelay = Self.initialReconnectDelay
+            } else {
+                self.scheduleReconnect()
+            }
+        }
     }
 
     // MARK: - Runtime state and store
@@ -121,11 +162,15 @@ final class MenuBarAgentModel {
     }
 
     private func reloadRuntimeState() {
-        filterConfigEnabled = FilterRuntimeState.filterEnabled
-        dnsConfigEnabled = FilterRuntimeState.dnsEnabled
-        if let build = FilterRuntimeState.extensionBuild {
+        let configEnabled = FilterRuntimeState.filterEnabled
+        if filterConfigEnabled != configEnabled { filterConfigEnabled = configEnabled }
+        let dnsEnabled = FilterRuntimeState.dnsEnabled
+        if dnsConfigEnabled != dnsEnabled { dnsConfigEnabled = dnsEnabled }
+        if let build = FilterRuntimeState.extensionBuild,
+           runningExtensionBuild != build {
             runningExtensionBuild = build
         }
+        updateBadge()
     }
 
     private func loadStore() {
@@ -156,7 +201,9 @@ final class MenuBarAgentModel {
             if isConnected {
                 schedulePushRules()
             }
+            scheduleReconnect(immediate: true)
         }
+        updateBadge()
     }
 
     private var storeSnapshot: FilterRuleSnapshot {
@@ -179,16 +226,30 @@ final class MenuBarAgentModel {
             onPush: { [weak self] push in self?.apply(push) },
             onConnectionChange: { [weak self] connected in
                 guard let self else { return }
-                self.isConnected = connected
-                if !connected { self.runningExtensionBuild = nil }
+                if self.isConnected != connected {
+                    self.isConnected = connected
+                }
+                if !connected {
+                    self.runningExtensionBuild = nil
+                    self.updateBadge()
+                    self.scheduleReconnect()
+                } else {
+                    self.reconnectDelay = Self.initialReconnectDelay
+                    self.reconnectTask?.cancel()
+                    self.reconnectTask = nil
+                    self.updateBadge()
+                }
             })
         self.client = client
 
         guard await client.connect() else {
             isConnected = false
+            updateBadge()
             return
         }
         isConnected = true
+        reconnectDelay = Self.initialReconnectDelay
+        updateBadge()
 
         if FilterRuleStore.isInitialized {
             await pushRules()
@@ -206,8 +267,8 @@ final class MenuBarAgentModel {
     }
 
     private func apply(_ snapshot: FilterSnapshot) {
-        status = snapshot.status
-        pending = snapshot.pending
+        if status != snapshot.status { status = snapshot.status }
+        if pending != snapshot.pending { pending = snapshot.pending }
 
         if !FilterRuleStore.isInitialized {
             rules = snapshot.rules
@@ -222,11 +283,12 @@ final class MenuBarAgentModel {
         // Once the shared store is initialized it is the source of truth for
         // rules: adopting them from a snapshot could resurrect a rule the
         // standalone rules window just deleted or undo a policy change.
+        updateBadge()
     }
 
     private func apply(_ push: FilterPush) {
         if let status = push.status {
-            self.status = status
+            if self.status != status { self.status = status }
             if status.ruleCount != rules.count {
                 requestSnapshotSoon()
             }
@@ -234,16 +296,23 @@ final class MenuBarAgentModel {
         if !push.pending.isEmpty || !push.resolved.isEmpty {
             let resolved = Set(push.resolved)
             if !resolved.isEmpty {
-                pending.removeAll { resolved.contains($0.id) }
+                let remaining = pending.filter { !resolved.contains($0.id) }
+                if remaining.count != pending.count { pending = remaining }
             }
             for request in push.pending {
                 if let index = pending.firstIndex(where: { $0.id == request.id }) {
-                    pending[index] = request
+                    if pending[index] != request { pending[index] = request }
                 } else {
                     pending.append(request)
                 }
             }
         }
+        updateBadge()
+    }
+
+    private func updateBadge() {
+        let next = MenuBarBadge(status: menuBarStatus)
+        if next != badge { badge = next }
     }
 
     private func requestSnapshotSoon() {
@@ -296,6 +365,7 @@ final class MenuBarAgentModel {
             guard let self else { return }
             if self.anyConfigEnabled && !self.isConnected && !self.connecting {
                 await self.connect()
+                if !self.isConnected { self.scheduleReconnect() }
             } else if let snapshot = await self.fetchSnapshot() {
                 self.apply(snapshot)
             }
@@ -307,10 +377,12 @@ final class MenuBarAgentModel {
         blockAllNewConnections = enabled
         FilterRuleStore.save(storeSnapshot)
         schedulePushRules()
+        updateBadge()
     }
 
     func decide(_ request: FilterRequest, allow: Bool) async {
         pending.removeAll { $0.id == request.id }
+        updateBadge()
         let message = FilterDecisionMessage(flowID: request.id,
                                             allow: allow,
                                             remember: .none,
@@ -324,6 +396,7 @@ final class MenuBarAgentModel {
         rules[index].policy = policy
         FilterRuleStore.save(storeSnapshot)
         schedulePushRules()
+        updateBadge()
     }
 
     func removeRule(id: FilterRule.ID) {
@@ -332,6 +405,7 @@ final class MenuBarAgentModel {
         remembered.removeAll { $0.executablePath == rule.executablePath }
         FilterRuleStore.save(storeSnapshot)
         schedulePushRules()
+        updateBadge()
     }
 
     func removeRemembered(id: RememberedDecision.ID) {
@@ -356,9 +430,11 @@ final class MenuBarAgentModel {
         }
         FilterRuleStore.save(storeSnapshot)
         schedulePushRules()
+        updateBadge()
         if enabled && !isConnected && !connecting {
             Task { [weak self] in
                 await self?.connect()
+                if let self, !self.isConnected { self.scheduleReconnect() }
             }
         }
     }
