@@ -60,6 +60,20 @@ struct DiskDeviceTabBar: View {
                 Text("\(number)")
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
+                    .frame(width: 17, height: 17)
+                    .background {
+                        Circle()
+                            .fill(isSelected
+                                  ? Color.white.opacity(0.22)
+                                  : Color.primary.opacity(0.08))
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(isSelected
+                                          ? Color.white.opacity(0.45)
+                                          : Color.primary.opacity(0.16),
+                                          lineWidth: 0.75)
+                    }
                 Image(systemName: disk.isRemovable == true
                       ? "externaldrive" : "internaldrive")
                     .font(.system(size: 10, weight: .semibold))

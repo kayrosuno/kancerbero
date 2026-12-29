@@ -185,11 +185,11 @@ struct InterfacesView: View {
             TableColumn("RX bit/s", value: \InterfaceRow.rxRate) { row in
                 Text(KBFormat.bitRate(row.rxRate)).monospacedDigit()
             }
-            .width(min: 74, ideal: 86, max: 100)
+            .width(min: 62, ideal: 72, max: 86)
             TableColumn("TX bit/s", value: \InterfaceRow.txRate) { row in
                 Text(KBFormat.bitRate(row.txRate)).monospacedDigit()
             }
-            .width(min: 74, ideal: 86, max: 100)
+            .width(min: 62, ideal: 72, max: 86)
             TableColumn("MTU", value: \InterfaceRow.item.mtu) { row in
                 Text("\(row.item.mtu)").monospacedDigit()
             }
@@ -273,7 +273,7 @@ struct ConnectionsView: View {
             TableColumn("Guard") { source in
                 guardCell(for: process(for: source))
             }
-            .width(min: 48, ideal: 56)
+            .width(min: 40, ideal: 44)
         }
         Group {
             TableColumn("Local", value: \KBNStatSource.local, comparator: EndpointComparator()) { source in
@@ -297,23 +297,23 @@ struct ConnectionsView: View {
             TableColumn("RX", value: \KBNStatSource.counters.rxBytes) { source in
                 Text(KBFormat.bytes(source.counters.rxBytes)).monospacedDigit()
             }
-            .width(min: 75, ideal: 80)
+            .width(min: 54, ideal: 62)
         }
         Group {
             TableColumn("TX", value: \KBNStatSource.counters.txBytes) { source in
                 Text(KBFormat.bytes(source.counters.txBytes)).monospacedDigit()
             }
-            .width(min: 75, ideal: 80)
+            .width(min: 54, ideal: 62)
             TableColumn("RX bit/s", value: \KBNStatSource.rates.rxBytesPerSecond) { source in
                 Text(KBFormat.bitRate(source.rates.rxBytesPerSecond))
                     .monospacedDigit()
             }
-            .width(min: 70, ideal: 84)
+            .width(min: 60, ideal: 68)
             TableColumn("TX bit/s", value: \KBNStatSource.rates.txBytesPerSecond) { source in
                 Text(KBFormat.bitRate(source.rates.txBytesPerSecond))
                     .monospacedDigit()
             }
-            .width(min: 70, ideal: 84)
+            .width(min: 60, ideal: 68)
             TableColumn("Iface", value: \KBNStatSource.interfaceName) { source in
                 Text(source.interfaceName.isEmpty ? "—" : source.interfaceName).monospaced()
             }
@@ -616,7 +616,7 @@ struct ProcessesView: View {
             TableColumn("Guard") { row in
                 guardCell(for: row.process)
             }
-            .width(min: 48, ideal: 56)
+            .width(min: 40, ideal: 44)
         }
         Group {
             TableColumn("Domain", value: \ProcessInventoryRow.domainSortRank) { row in
@@ -646,22 +646,22 @@ struct ProcessesView: View {
                 ByteCounterCell(text: row.connectionCount > 0
                                 ? KBFormat.bytes(row.counters.rxBytes) : "—")
             }
-            .width(min: 75, ideal: 90)
+            .width(min: 54, ideal: 62)
             TableColumn("TX", value: \ProcessInventoryRow.counters.txBytes) { row in
                 ByteCounterCell(text: row.connectionCount > 0
                                 ? KBFormat.bytes(row.counters.txBytes) : "—")
             }
-            .width(min: 75, ideal: 90)
+            .width(min: 54, ideal: 62)
             TableColumn("RX bit/s", value: \ProcessInventoryRow.rates.rxBytesPerSecond) { row in
                 ByteCounterCell(text: row.connectionCount > 0
                                 ? KBFormat.bitRate(row.rates.rxBytesPerSecond) : "—")
             }
-            .width(min: 70, ideal: 84)
+            .width(min: 60, ideal: 68)
             TableColumn("TX bit/s", value: \ProcessInventoryRow.rates.txBytesPerSecond) { row in
                 ByteCounterCell(text: row.connectionCount > 0
                                 ? KBFormat.bitRate(row.rates.txBytesPerSecond) : "—")
             }
-            .width(min: 70, ideal: 84)
+            .width(min: 60, ideal: 68)
             TableColumn("Path", value: \ProcessInventoryRow.process.path) { row in
                 ProcessPathCell(path: row.process.path)
             }
