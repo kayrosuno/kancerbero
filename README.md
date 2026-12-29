@@ -131,7 +131,7 @@ there.
   <tr>
     <td width="50%" valign="top">
       <img src="screenshots/02-Disk.png" width="100%" alt="Disk volumes and APFS treemap">
-      <p><sub><b>Disk</b> — APFS containers, volumes, capacity and a nested treemap.</sub></p>
+      <p><sub><b>Disk</b> — sortable disk table, APFS containers, volumes, capacity and a nested treemap.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="screenshots/03-Daemons.png" width="100%" alt="Launchd daemons inventory">
@@ -161,7 +161,7 @@ there.
 </table>
 
 <p align="center">
-  <img src="screenshots/extras/03-Networking-Filter.png" alt="Network filter with per-process flows" width="100%">
+  <img src="screenshots/08-Networking-Filter.png" alt="Network filter with per-process flows" width="100%">
 </p>
 
 <p align="center"><sub><b>Network Filter</b> — observe every flow, arm “Block all new connections”, and decide per process with remembered rules.</sub></p>
