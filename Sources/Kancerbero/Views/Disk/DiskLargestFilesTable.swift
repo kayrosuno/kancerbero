@@ -6,26 +6,49 @@ struct DiskLargestFilesTable: View {
     let files: [KBDiskFile]
     /// Shared Analyzer selection (exact node path).
     @Binding var selection: String?
+    /// Paths checked for moving to the Trash.
+    let trashSelection: Set<String>
+    let trashButtonTitle: String
+    var excludedPaths: Set<String> = []
+    let onToggleSelection: (String, Bool) -> Void
+    let onTrash: () -> Void
 
     @Environment(\.byteUnitSystem) private var byteUnitSystem
 
+    private var visibleFiles: [KBDiskFile] {
+        files.filter { !excludedPaths.contains($0.path) }
+    }
+
     var body: some View {
+        let rows = visibleFiles
         VStack(spacing: 0) {
             HStack {
                 Text("Largest files")
                     .font(.system(size: 11, weight: .semibold))
                 Spacer()
-                Text("\(files.count)")
+                Text("\(rows.count)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                Divider().frame(height: 12)
+                Button {
+                    onTrash()
+                } label: {
+                    Label(trashButtonTitle, systemImage: "trash")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(trashSelection.isEmpty ? Color.secondary : Color.red)
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .disabled(trashSelection.isEmpty)
+                .help("Move the checked files to the Trash")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
 
             Divider().opacity(0.5)
 
-            if files.isEmpty {
+            if rows.isEmpty {
                 ContentUnavailableView(
                     "No files",
                     systemImage: "doc",
@@ -33,7 +56,21 @@ struct DiskLargestFilesTable: View {
                 )
                 .frame(maxWidth: .infinity, minHeight: 90)
             } else {
-                Table(files, selection: tableSelection) {
+                Table(rows, selection: tableSelection) {
+                    TableColumn("") { file in
+                        Toggle("", isOn: Binding(
+                            get: { trashSelection.contains(file.path) },
+                            set: { checked in
+                                onToggleSelection(file.path, checked)
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.checkbox)
+                        .controlSize(.small)
+                        .accessibilityLabel("Select \(file.name)")
+                    }
+                    .width(min: 22, ideal: 24)
+
                     TableColumn("Name") { file in
                         HStack(spacing: 6) {
                             Image(systemName: "doc")
@@ -46,6 +83,9 @@ struct DiskLargestFilesTable: View {
                         }
                         .contextMenu {
                             Button("Reveal in Finder") { reveal(file) }
+                            Button("Get Info") {
+                                FinderInfo.show(atPath: file.path)
+                            }
                             Button("Copy Path") { copy(file.path) }
                         }
                     }

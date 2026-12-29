@@ -378,6 +378,7 @@ final class DiskModel {
     var scanRootPath: String
     var scanOptions = KBDiskScanOptions()
     var scanState: ScanState = .idle
+    var isScanPaused = false
     var scanProgress: KBDiskScanProgress?
     var scanSnapshot: KBDiskScanSnapshot?
     var liveSnapshot: KBDiskScanSnapshot?
@@ -396,6 +397,7 @@ final class DiskModel {
 
     private let inventoryCollector = DiskInventoryCollector()
     private var scanTask: Task<Void, Never>?
+    private var scanControl: KBDiskScanControl?
     private var scanGeneration = 0
 #if APP_STORE
     private static let scanBookmarkDefaultsKey = "analyzer.scanRootBookmark.v1"
@@ -609,6 +611,9 @@ final class DiskModel {
         scanRootPath = target
         scanGeneration &+= 1
         let generation = scanGeneration
+        let control = KBDiskScanControl()
+        scanControl = control
+        isScanPaused = false
         scanState = .scanning
         scanProgress = nil
         scanSnapshot = nil
@@ -631,6 +636,7 @@ final class DiskModel {
             let snapshot = DiskScanner.scan(
                 rootPath: scanRoot.path,
                 options: options,
+                control: control,
                 partial: { partial in
                     Task { @MainActor in
                         guard self.scanGeneration == generation,
@@ -673,6 +679,10 @@ final class DiskModel {
                     self.scanState = .finished
                 }
                 self.scanTask = nil
+                if self.scanControl === control {
+                    self.scanControl = nil
+                    self.isScanPaused = false
+                }
             }
         }
 
@@ -684,7 +694,22 @@ final class DiskModel {
     }
 
     func cancelScan() {
+        scanControl?.cancel()
+        scanControl = nil
+        isScanPaused = false
         scanTask?.cancel()
+    }
+
+    func pauseScan() {
+        guard isScanning, !isScanPaused else { return }
+        scanControl?.pause()
+        isScanPaused = true
+    }
+
+    func resumeScan() {
+        guard isScanning, isScanPaused else { return }
+        scanControl?.resume()
+        isScanPaused = false
     }
 
     func consumeAutoScan() -> Bool {

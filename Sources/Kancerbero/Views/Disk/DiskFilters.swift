@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import KancerberoCore
 
 enum DiskVolumesFocus: String, CaseIterable, Identifiable, Sendable {
@@ -83,6 +84,28 @@ enum DiskVolumeTreeMetrics {
 }
 
 extension KBDiskItem {
+    /// Connection classification shared by the Volumes disk chips and their
+    /// header. USB requires an explicit USB protocol/bus; disk images are
+    /// recognized before removable media so mounted images are not called USB.
+    var volumesConnectionLabel: String {
+        if isInternal == true {
+            return String(localized: "Internal", comment: "Disk connection")
+        }
+        let model = deviceModel?.lowercased() ?? ""
+        let loweredName = name.lowercased()
+        let protocolName = deviceProtocol?.lowercased() ?? ""
+        if model.contains("disk image")
+            || loweredName.contains("disk image")
+            || protocolName.contains("virtual interface") {
+            return String(localized: "Disk Image", comment: "Disk connection")
+        }
+        let bus = busName?.lowercased() ?? ""
+        if protocolName.contains("usb") || bus.contains("usb") {
+            return String(localized: "USB", comment: "Disk connection")
+        }
+        return String(localized: "External", comment: "Disk connection")
+    }
+
     /// Short media description shared by the Volumes disk tabs and the card
     /// header.
     var volumesMediaLabel: String {
@@ -145,7 +168,7 @@ enum DiskVolumesPanel: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
-enum DiskAnalyzerFocus: String, CaseIterable, Identifiable, Sendable {
+enum DiskAnalyzerFocus: String, CaseIterable, Identifiable, Hashable, Sendable, PillTabItem {
     case scanned
     case files
     case folders
@@ -159,6 +182,24 @@ enum DiskAnalyzerFocus: String, CaseIterable, Identifiable, Sendable {
         case .files: return "Files"
         case .folders: return "Folders"
         case .denied: return "Denied"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .scanned: return "chart.pie.fill"
+        case .files: return "doc.on.doc"
+        case .folders: return "folder.fill"
+        case .denied: return "lock.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .scanned: return Color(red: 0.94, green: 0.56, blue: 0.18)
+        case .files: return Color(red: 0.16, green: 0.62, blue: 0.94)
+        case .folders: return Color(red: 0.20, green: 0.70, blue: 0.62)
+        case .denied: return Color(red: 0.62, green: 0.42, blue: 0.95)
         }
     }
 }

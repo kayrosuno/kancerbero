@@ -66,23 +66,22 @@ struct DNSView: View {
 
     private var toolbar: some View {
         HStack(spacing: 10) {
-            Text("DNS")
-                .font(.system(size: 12, weight: .semibold))
-
             TextField("Filter domains, processes or answers", text: search)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 240)
                 .help("Filter by domain, process, path, type, answer, rcode or resolver")
 
+            Text("\(rows.count) of \(filter.dnsQueries.count) queries")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 130, alignment: .leading)
+                .opacity(rows.count != filter.dnsQueries.count ? 1 : 0)
+            Spacer().frame(width: 4)
+
             summary
 
             Spacer()
-
-            if rows.count != filter.dnsQueries.count {
-                Text("\(rows.count) of \(filter.dnsQueries.count) queries")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
 
             if filter.isDNSBusy || filter.dns.isBusy {
                 ProgressView().controlSize(.mini)

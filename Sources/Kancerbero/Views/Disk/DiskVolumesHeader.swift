@@ -9,14 +9,6 @@ struct DiskVolumesHeader: View {
     let usedText: String
     let freeText: String
 
-    private var displayName: String {
-        disk.name.isEmpty ? disk.deviceIdentifier : disk.name
-    }
-
-    private var mediaLabel: String {
-        "\(disk.deviceIdentifier) · \(disk.volumesMediaLabel)"
-    }
-
     private var counts: [DiskComponentCount] {
         DiskComponentCount.counts(for: disk)
     }
@@ -25,16 +17,6 @@ struct DiskVolumesHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(displayName)
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Text("— \(mediaLabel)")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
             chips
                 .layoutPriority(1)
 

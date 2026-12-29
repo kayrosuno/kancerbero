@@ -120,7 +120,7 @@ struct MetricTile: View {
                     Spacer(minLength: 2)
                     checkmark
                         .opacity(isSelected ? 1 : 0)
-                        .frame(width: 12)
+                        .frame(width: 12, height: 12)
                 }
                 valueText
                 if let caption {
@@ -166,7 +166,7 @@ struct MetricTile: View {
 
     private var checkmark: some View {
         Image(systemName: "checkmark.circle.fill")
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(tint)
     }
 

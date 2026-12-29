@@ -79,19 +79,19 @@ struct FilesystemView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Label("Filesystems", systemImage: "internaldrive")
-                .font(.system(size: 12, weight: .semibold))
-
             TextField("Filter filesystems", text: $search)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 210)
-
-            Spacer(minLength: 8)
 
             Text("\(rows.count) of \(filesystems.count)")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .frame(width: 80, alignment: .leading)
+            Spacer().frame(width: 4)
+
+            Spacer(minLength: 8)
 
             if disk.isLoadingFilesystems {
                 ProgressView().controlSize(.small)

@@ -11,8 +11,6 @@ struct ApplicationsTable: View {
         VStack(spacing: 0) {
             searchBar
             Divider().opacity(0.4)
-            columnHeader
-            Divider().opacity(0.4)
 
             if model.isScanning, model.bundles.isEmpty {
                 ProgressView("Scanning applications…")
@@ -24,14 +22,28 @@ struct ApplicationsTable: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(Array(model.visibleBundles.enumerated()),
-                                id: \.element.id) { index, bundle in
-                            row(bundle, shaded: index.isMultiple(of: 2))
+                GeometryReader { proxy in
+                    let layout = columnLayout()
+                    let contentWidth = max(layout.tableWidth, proxy.size.width)
+                    ScrollView(.vertical) {
+                        ScrollView(.horizontal) {
+                            VStack(spacing: 0) {
+                                columnHeader(layout: layout)
+                                Divider().opacity(0.4)
+                                LazyVStack(spacing: 4) {
+                                    ForEach(Array(model.visibleBundles.enumerated()),
+                                            id: \.element.id) { index, bundle in
+                                        row(bundle, shaded: index.isMultiple(of: 2),
+                                            layout: layout)
+                                    }
+                                }
+                                .padding(.horizontal, Column.listPadding)
+                                .padding(.vertical, 4)
+                            }
+                            .frame(width: contentWidth, alignment: .topLeading)
                         }
+                        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     }
-                    .padding(8)
                 }
             }
         }
@@ -51,6 +63,7 @@ struct ApplicationsTable: View {
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 searchField(model)
+                countLabel(model)
                 scopeGroup
                 kindGroup(model)
                 fullDiskAccessNoticeIfNeeded
@@ -63,6 +76,7 @@ struct ApplicationsTable: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     searchField(model)
+                    countLabel(model)
                     scopeGroup
                     fullDiskAccessNoticeIfNeeded
                     Spacer(minLength: 6)
@@ -75,7 +89,7 @@ struct ApplicationsTable: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 6)
     }
 
     private func searchField(_ model: ApplicationsModel) -> some View {
@@ -115,18 +129,23 @@ struct ApplicationsTable: View {
 #endif
     }
 
-    private func statusGroup(_ model: ApplicationsModel) -> some View {
-        HStack(spacing: 8) {
-            if model.isScanning || model.isTrashing {
-                ProgressView().controlSize(.mini)
-            }
-
+    private func countLabel(_ model: ApplicationsModel) -> some View {
+        HStack(spacing: 0) {
             Text("\(model.visibleBundles.count) of \(model.bundles.count)")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
-                .layoutPriority(1)
+                .frame(width: 84, alignment: .leading)
+            Spacer().frame(width: 4)
+        }
+    }
+
+    private func statusGroup(_ model: ApplicationsModel) -> some View {
+        HStack(spacing: 8) {
+            if model.isScanning || model.isTrashing {
+                ProgressView().controlSize(.mini)
+            }
 
             Button {
                 Task { await model.refresh(force: true) }
@@ -192,36 +211,142 @@ struct ApplicationsTable: View {
     }
 #endif
 
-    private var columnHeader: some View {
-        HStack(spacing: 10) {
-            Text("Name")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Kind")
-                .frame(width: 100, alignment: .leading)
-            Text("Source")
-                .frame(width: 90, alignment: .leading)
-            Text("Size")
-                .frame(width: 100, alignment: .trailing)
-        }
-        .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+    private enum Column {
+        static let spacing: CGFloat = 10
+        static let iconSize: CGFloat = 32
+        static let horizontalPadding: CGFloat = 18
+        static let listPadding: CGFloat = 8
+        static let rowPadding: CGFloat = 10
+        static let handleWidth: CGFloat = 9
     }
 
-    private func row(_ bundle: KBAppBundle, shaded: Bool) -> some View {
+    private struct ColumnLayout {
+        let name: CGFloat
+        let identifier: CGFloat
+        let kind: CGFloat
+        let source: CGFloat
+        let size: CGFloat
+
+        var tableWidth: CGFloat {
+            name + identifier + kind + source + size
+                + Column.spacing * 4 + Column.horizontalPadding * 2
+        }
+    }
+
+    private func columnLayout() -> ColumnLayout {
+        let stored = model.columnWidths
+        return ColumnLayout(
+            name: ApplicationsColumnWidths.clamp(
+                stored.name, to: ApplicationsColumnWidths.nameRange),
+            identifier: ApplicationsColumnWidths.clamp(
+                stored.identifier, to: ApplicationsColumnWidths.identifierRange),
+            kind: ApplicationsColumnWidths.clamp(
+                stored.kind, to: ApplicationsColumnWidths.kindRange),
+            source: ApplicationsColumnWidths.clamp(
+                stored.source, to: ApplicationsColumnWidths.sourceRange),
+            size: ApplicationsColumnWidths.clamp(
+                stored.size, to: ApplicationsColumnWidths.sizeRange)
+        )
+    }
+
+    private func columnHeader(layout: ColumnLayout) -> some View {
+        HStack(spacing: Column.spacing) {
+            sortButton(.name, "Name")
+                .padding(.leading, Column.iconSize + Column.spacing)
+                .frame(width: layout.name, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    columnResizeHandle(
+                        "Name", width: layout.name,
+                        range: ApplicationsColumnWidths.nameRange
+                    ) { model.columnWidths.name = $0 }
+                }
+            sortButton(.identifier, "Identifier")
+                .frame(width: layout.identifier, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    columnResizeHandle(
+                        "Identifier", width: layout.identifier,
+                        range: ApplicationsColumnWidths.identifierRange
+                    ) { model.columnWidths.identifier = $0 }
+                }
+            sortButton(.kind, "Kind")
+                .frame(width: layout.kind, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    columnResizeHandle(
+                        "Kind", width: layout.kind,
+                        range: ApplicationsColumnWidths.kindRange
+                    ) { model.columnWidths.kind = $0 }
+                }
+            sortButton(.scope, "Source")
+                .frame(width: layout.source, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    columnResizeHandle(
+                        "Source", width: layout.source,
+                        range: ApplicationsColumnWidths.sourceRange
+                    ) { model.columnWidths.source = $0 }
+                }
+            sortButton(.size, "Size", alignment: .trailing)
+                .frame(width: layout.size, alignment: .trailing)
+                .overlay(alignment: .trailing) {
+                    columnResizeHandle(
+                        "Size", width: layout.size,
+                        range: ApplicationsColumnWidths.sizeRange
+                    ) { model.columnWidths.size = $0 }
+                }
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.horizontal, Column.horizontalPadding)
+        .padding(.vertical, 4)
+    }
+
+    private func columnResizeHandle(_ title: LocalizedStringKey,
+                                    width: CGFloat,
+                                    range: ClosedRange<CGFloat>,
+                                    onResize: @escaping (CGFloat) -> Void) -> some View {
+        ApplicationsColumnResizeHandle(title: title, width: width,
+                                       range: range, onResize: onResize)
+    }
+
+    private func sortButton(_ column: ApplicationsSortColumn,
+                            _ title: LocalizedStringKey,
+                            alignment: Alignment = .leading) -> some View {
+        let active = model.sortColumn == column
+        return Button {
+            model.sort(by: column)
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                if active {
+                    Image(systemName: model.sortAscending ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+            }
+            .foregroundStyle(active ? Color.primary : Color.secondary)
+            .frame(maxWidth: .infinity, alignment: alignment)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text("Sort by \(title)"))
+        .accessibilityLabel(Text("Sort by \(title)"))
+        .accessibilityValue(active
+            ? Text(model.sortAscending ? "Ascending" : "Descending")
+            : Text(""))
+    }
+
+    private func row(_ bundle: KBAppBundle, shaded: Bool,
+                     layout: ColumnLayout) -> some View {
         Button {
             Task { await model.select(bundle.path) }
         } label: {
-            HStack(spacing: 10) {
-                Image(nsImage: Self.icon(for: bundle.path))
-                    .resizable()
-                    .frame(width: 32, height: 32)
+            HStack(spacing: Column.spacing) {
+                HStack(spacing: Column.spacing) {
+                    Image(nsImage: Self.icon(for: bundle.path))
+                        .resizable()
+                        .frame(width: Column.iconSize, height: Column.iconSize)
 
-                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(bundle.name)
-                            .font(.system(size: 16, weight: .medium))
+                            .font(.system(size: 13, weight: .medium))
                             .lineLimit(1)
                         if bundle.isProtected {
                             Image(systemName: "lock.fill")
@@ -230,36 +355,40 @@ struct ApplicationsTable: View {
                                 .help("Protected by macOS")
                         }
                     }
-                    Text(bundle.bundleIdentifier ?? bundle.path)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: layout.name, alignment: .leading)
+
+                Text(bundle.bundleIdentifier ?? bundle.path)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(width: layout.identifier, alignment: .leading)
 
                 Text(bundle.kind.title)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 100, alignment: .leading)
+                    .frame(width: layout.kind, alignment: .leading)
 
                 Text(bundle.scope.title)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(bundle.scope == .system
                         ? Color.secondary
                         : Color.accentColor)
-                    .frame(width: 90, alignment: .leading)
+                    .frame(width: layout.source, alignment: .leading)
 
                 Text(bundle.sizeBytes.map { KBFormat.bytes($0) } ?? "—")
                     .font(.system(size: 13, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .frame(width: 100, alignment: .trailing)
+                    .frame(width: layout.size, alignment: .trailing)
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 9)
-            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .padding(.horizontal, Column.rowPadding)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(selection == bundle.path
                         ? Color.accentColor.opacity(0.16)
                         : shaded ? Color.primary.opacity(0.04) : Color.clear)
@@ -277,8 +406,59 @@ struct ApplicationsTable: View {
             return cached
         }
         let image = NSWorkspace.shared.icon(forFile: path)
-        image.size = NSSize(width: 32, height: 32)
+        image.size = NSSize(width: Column.iconSize, height: Column.iconSize)
         icons.setObject(image, forKey: key)
         return image
+    }
+}
+
+private struct ApplicationsColumnResizeHandle: View {
+    let title: LocalizedStringKey
+    let width: CGFloat
+    let range: ClosedRange<CGFloat>
+    let onResize: (CGFloat) -> Void
+
+    @State private var startWidth: CGFloat?
+    @State private var hovering = false
+
+    var body: some View {
+        Rectangle()
+            .fill(hovering
+                  ? Color.accentColor.opacity(0.8)
+                  : Color.primary.opacity(0.18))
+            .frame(width: 0.75)
+            .frame(width: 9, alignment: .trailing)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        let base = startWidth ?? width
+                        if startWidth == nil {
+                            startWidth = width
+                        }
+                        let next = ApplicationsColumnWidths.clamp(
+                            base + value.translation.width, to: range)
+                        if next != width {
+                            onResize(next)
+                        }
+                    }
+                    .onEnded { _ in
+                        startWidth = nil
+                    }
+            )
+            .onHover { inside in
+                hovering = inside
+                if inside {
+                    NSCursor.resizeLeftRight.set()
+                } else {
+                    NSCursor.arrow.set()
+                }
+            }
+            .onDisappear {
+                NSCursor.arrow.set()
+            }
+            .help(Text("Drag to resize the \(Text(title)) column"))
+            .accessibilityLabel(Text("Resize \(Text(title)) column"))
+            .accessibilityHint("Drag left or right")
     }
 }

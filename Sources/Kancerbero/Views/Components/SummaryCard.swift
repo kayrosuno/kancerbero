@@ -24,6 +24,8 @@ struct SummaryCard: View {
     private let sparklineHeight: CGFloat = 20
 
     private var isInteractive: Bool { action != nil }
+    /// Selectable cards that are not active are shown entirely in gray.
+    private var isInactive: Bool { isInteractive && !isSelected }
 
     var body: some View {
         if let helpText {
@@ -125,30 +127,33 @@ struct SummaryCard: View {
 
     private var singleLineContent: some View {
         HStack(spacing: 6) {
-            iconBadge(size: 18, glyph: 9, corner: 5)
+            iconBadge(size: 20, glyph: 10, corner: 5, inactive: isInactive)
 
             Text(title)
-                .font(.system(size: 9.5, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(isInactive ? Color.gray : Color.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
 
             Text(value)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .foregroundStyle(isInactive ? Color.gray : Color.primary)
                 .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(caption)
-                .font(.system(size: 8.5))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 9))
+                .foregroundStyle(isInactive ? Color.gray : Color.secondary.opacity(0.7))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
-            Spacer(minLength: 2)
-
-            if isSelected { checkmark }
+            // Always reserve the checkmark's width so selecting or
+            // deselecting never changes how the text scales.
+            checkmark
+                .opacity(isSelected ? 1 : 0)
+                .accessibilityHidden(!isSelected)
         }
     }
 
@@ -189,20 +194,23 @@ struct SummaryCard: View {
 
     private func iconBadge(size: CGFloat = 22,
                            glyph: CGFloat = 11,
-                           corner: CGFloat = 6) -> some View {
+                           corner: CGFloat = 6,
+                           inactive: Bool = false) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: glyph, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(KBTheme.gradient(tint))
+                    .fill(inactive
+                          ? AnyShapeStyle(Color.gray)
+                          : AnyShapeStyle(KBTheme.gradient(tint)))
             )
     }
 
     private var checkmark: some View {
         Image(systemName: "checkmark.circle.fill")
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(tint)
     }
 }

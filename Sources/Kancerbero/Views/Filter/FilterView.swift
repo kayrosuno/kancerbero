@@ -101,23 +101,22 @@ struct FilterView: View {
 
     private var toolbar: some View {
         HStack(spacing: 10) {
-            Text("Filter")
-                .font(.system(size: 12, weight: .semibold))
-
             TextField("Filter flows", text: search)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 200)
                 .help("Filter by process, path or endpoint")
 
+            Text("\(displayRows.count) flows · \(filter.watchedCount) watched")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 160, alignment: .leading)
+                .opacity(filter.isFilterOn ? 1 : 0)
+            Spacer().frame(width: 4)
+
             rulesSummary
 
             Spacer()
-
-            if filter.isFilterOn {
-                Text("\(displayRows.count) flows · \(filter.watchedCount) watched")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
 
             if filter.isBusy || filter.controller.isActivating {
                 ProgressView().controlSize(.mini)

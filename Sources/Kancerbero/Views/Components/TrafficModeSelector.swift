@@ -29,12 +29,15 @@ struct GraphModeSelector<Mode: GraphModeOption>: View {
     var accessibilityLabel: LocalizedStringKey
     var help: LocalizedStringKey
     var legacyWidth: CGFloat = 124
+    /// Smaller variant used at the right edge of the Disk header.
+    var compact = false
 
     var body: some View {
         if #available(macOS 26.0, *) {
             GlassModeSelector(mode: $mode,
                               accessibilityLabel: accessibilityLabel,
-                              help: help)
+                              help: help,
+                              compact: compact)
                 .fixedSize()
         } else {
             Picker(accessibilityLabel, selection: $mode) {
@@ -45,7 +48,8 @@ struct GraphModeSelector<Mode: GraphModeOption>: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
-            .frame(width: legacyWidth)
+            .frame(width: compact ? min(legacyWidth, 130) : legacyWidth,
+                   height: compact ? 24 : 37)
             .accessibilityLabel(accessibilityLabel)
             .help(help)
         }
@@ -57,6 +61,7 @@ private struct GlassModeSelector<Mode: GraphModeOption>: View {
     @Binding var mode: Mode
     var accessibilityLabel: LocalizedStringKey
     var help: LocalizedStringKey
+    var compact = false
 
     var body: some View {
         GlassEffectContainer(spacing: 0) {
@@ -65,7 +70,7 @@ private struct GlassModeSelector<Mode: GraphModeOption>: View {
                     segment(option)
                 }
             }
-            .padding(2)
+            .padding(compact ? 2 : 4)
             .glassEffect(.regular.interactive(), in: Capsule())
         }
         .accessibilityElement(children: .contain)
@@ -80,11 +85,11 @@ private struct GlassModeSelector<Mode: GraphModeOption>: View {
             withAnimation(.snappy(duration: 0.2)) { mode = value }
         } label: {
             Text(value.title)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: compact ? 10 : 12, weight: .medium))
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .frame(height: 18)
+                .padding(.horizontal, compact ? 10 : 13)
+                .frame(height: compact ? 18 : 29)
                 .background {
                     if selected {
                         Capsule(style: .continuous)

@@ -97,7 +97,7 @@ struct HomebrewGroupTable: View {
         } label: {
             HStack(spacing: 9) {
                 icon(for: package)
-                    .frame(width: 26, height: 26)
+                    .frame(width: iconSize(for: package), height: iconSize(for: package))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(package.displayName)
@@ -164,12 +164,16 @@ struct HomebrewGroupTable: View {
             Image(systemName: fallbackSymbol(for: package))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(tint)
-                .frame(width: 26, height: 26)
+                .frame(width: iconSize(for: package), height: iconSize(for: package))
                 .background {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(tint.opacity(0.12))
                 }
         }
+    }
+
+    private func iconSize(for package: KBHomebrewPackage) -> CGFloat {
+        package.kind == .cask ? 32 : 26
     }
 
     private func fallbackSymbol(for package: KBHomebrewPackage) -> String {

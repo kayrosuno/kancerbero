@@ -34,8 +34,8 @@ struct DiskDeviceTabBar: View {
 
     private var row: some View {
         HStack(spacing: 4) {
-            ForEach(disks) { disk in
-                tab(for: disk)
+            ForEach(Array(disks.enumerated()), id: \.element.id) { index, disk in
+                tab(for: disk, number: index + 1)
                     .id(disk.deviceIdentifier)
             }
         }
@@ -45,10 +45,11 @@ struct DiskDeviceTabBar: View {
         .animation(selectionAnimation, value: selection)
     }
 
-    private func tab(for disk: KBDiskItem) -> some View {
+    private func tab(for disk: KBDiskItem, number: Int) -> some View {
         let isSelected = selection == disk.deviceIdentifier
         let capacity = KBFormat.bytes(disk.sizeBytes, units: byteUnitSystem)
-        let summary = "\(disk.deviceIdentifier) · \(disk.volumesMediaLabel) · \(capacity)"
+        let connection = disk.volumesConnectionLabel
+        let summary = "\(disk.deviceIdentifier) · \(connection) · \(disk.volumesMediaLabel) · \(capacity)"
         // The tab truncates the media name; the hover popover shows it whole.
         let popover = "\(disk.name)\n\(summary)"
 
@@ -56,6 +57,9 @@ struct DiskDeviceTabBar: View {
             selection = disk.deviceIdentifier
         } label: {
             HStack(spacing: 6) {
+                Text("\(number)")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                 Image(systemName: disk.isRemovable == true
                       ? "externaldrive" : "internaldrive")
                     .font(.system(size: 10, weight: .semibold))
@@ -64,10 +68,11 @@ struct DiskDeviceTabBar: View {
                 if !disk.name.isEmpty, disk.name != disk.deviceIdentifier {
                     Text(disk.name)
                         .font(.system(size: 10.5, weight: .medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: 120, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                Text(connection)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .opacity(0.8)
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
@@ -85,7 +90,7 @@ struct DiskDeviceTabBar: View {
         .buttonStyle(.plain)
         .hoverHelpPopover(verbatim: popover, maxWidth: 320,
                           onActivate: { selection = disk.deviceIdentifier })
-        .accessibilityLabel("\(disk.name), \(summary)")
+        .accessibilityLabel("Disk \(number), \(disk.name), \(summary)")
         .accessibilityHint("Shows this disk's volumes")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

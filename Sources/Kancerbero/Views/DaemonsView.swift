@@ -5,10 +5,63 @@ import KancerberoCore
 struct DaemonsView: View {
     @Environment(AppModel.self) private var model
     @Environment(UIState.self) private var ui
+    @Environment(\.openWindow) private var openWindow
 
     @State private var pendingAction: KBDaemonAction?
     @State private var pendingService: KBDaemonService?
     @State private var showConfirmation = false
+
+    private var splitContent: some View {
+        GeometryReader { proxy in
+            let entry = selectedEntry
+            let divider = entry != nil ? DaemonsSplit.dividerWidth : 0
+            let available = max(0, proxy.size.width - divider)
+            let fraction = DaemonsSplit.clampedFraction(
+                ui.daemons.detailFraction, availableWidth: available)
+            let detailWidth = entry != nil
+                ? (available * fraction).rounded(.toNearestOrAwayFromZero)
+                : 0
+            let tableWidth = max(0, available - detailWidth)
+
+            HStack(spacing: 0) {
+                tableCard
+                    .frame(width: tableWidth)
+
+                if let entry {
+                    PanelResizeDivider(
+                        height: proxy.size.height,
+                        width: DaemonsSplit.dividerWidth,
+                        fraction: fraction,
+                        availableWidth: available,
+                        accessibilityLabel: "Resize daemons panels",
+                        help: "Drag to resize the service table and detail panel",
+                        clamp: {
+                            DaemonsSplit.clampedFraction($0, availableWidth: available)
+                        },
+                        onResize: { ui.daemons.detailFraction = $0 }
+                    )
+
+                    DaemonDetailView(
+                        service: entry.service,
+                        domains: entry.domains,
+                        inFlight: model.daemonActionInFlight,
+                        canControlSystem: model.canControlSystem,
+                        statusMessage: model.daemonActionMessage,
+                        onAction: { requestAction($0, for: entry.service) },
+                        onReveal: { reveal(entry.service) },
+                        onClose: { ui.daemons.selection = nil }
+                    )
+                    .frame(width: detailWidth)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
+            .animation(.snappy(duration: 0.28), value: ui.daemons.selection)
+        }
+    }
+
+    private static let agentTint = Color(red: 0.24, green: 0.62, blue: 0.72)
+    private static let daemonTint = Color(red: 0.36, green: 0.50, blue: 0.90)
 
     private func bind<Value>(
         _ keyPath: WritableKeyPath<DaemonsUIState, Value>
@@ -73,24 +126,7 @@ struct DaemonsView: View {
             }
 
             controls
-            HStack(spacing: 12) {
-                tableCard
-                if let entry = selectedEntry {
-                    DaemonDetailView(
-                        service: entry.service,
-                        domains: entry.domains,
-                        inFlight: model.daemonActionInFlight,
-                        canControlSystem: model.canControlSystem,
-                        statusMessage: model.daemonActionMessage,
-                        onAction: { requestAction($0, for: entry.service) },
-                        onReveal: { reveal(entry.service) },
-                        onClose: { ui.daemons.selection = nil }
-                    )
-                    .frame(width: 330)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            .animation(.snappy(duration: 0.28), value: ui.daemons.selection)
+            splitContent
         }
         .padding(.horizontal, KBTheme.contentPadding)
         .padding(.top, 14)
@@ -158,68 +194,74 @@ struct DaemonsView: View {
             SummaryCard(
                 title: "Agents",
                 value: KBFormat.compactCount(agents),
-                caption: "launch agents",
+                caption: "",
                 systemImage: DaemonServiceType.agent.systemImage,
-                tint: Color(red: 0.24, green: 0.62, blue: 0.72),
+                tint: Self.agentTint,
                 action: { toggleType(.agent) },
                 isSelected: ui.daemons.types.contains(.agent),
                 filterHint: "Toggle launch agents",
-                helpText: "Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table."
+                helpText: "Launch agents: per-user GUI/user launchd jobs. Click to include or exclude them from the table.",
+                singleLine: true
             )
             SummaryCard(
                 title: "Daemons",
                 value: KBFormat.compactCount(daemons),
-                caption: "launch daemons",
+                caption: "",
                 systemImage: DaemonServiceType.daemon.systemImage,
-                tint: Color(red: 0.36, green: 0.50, blue: 0.90),
+                tint: Self.daemonTint,
                 action: { toggleType(.daemon) },
                 isSelected: ui.daemons.types.contains(.daemon),
                 filterHint: "Toggle launch daemons",
-                helpText: "Launch daemons: system launchd jobs. Click to include or exclude them from the table."
+                helpText: "Launch daemons: system launchd jobs. Click to include or exclude them from the table.",
+                singleLine: true
             )
             SummaryCard(
                 title: "Running",
                 value: KBFormat.compactCount(running),
-                caption: "active jobs",
+                caption: "",
                 systemImage: "bolt.fill",
                 tint: Color(red: 0.20, green: 0.70, blue: 0.42),
                 action: { toggleState(.running) },
                 isSelected: ui.daemons.states.contains(.running),
                 filterHint: "Toggle running services",
-                helpText: "Services with a live process (PID). Click to toggle this state."
+                helpText: "Services with a live process (PID). Click to toggle this state.",
+                singleLine: true
             )
             SummaryCard(
                 title: "Stopped",
                 value: KBFormat.compactCount(stopped),
-                caption: "loaded but idle",
+                caption: "",
                 systemImage: "pause.circle.fill",
                 tint: Color(red: 0.94, green: 0.56, blue: 0.18),
                 action: { toggleState(.stopped) },
                 isSelected: ui.daemons.states.contains(.stopped),
                 filterHint: "Toggle stopped services",
-                helpText: "Services loaded by launchd but not running. Click to toggle this state."
+                helpText: "Services loaded by launchd but not running. Click to toggle this state.",
+                singleLine: true
             )
             SummaryCard(
                 title: "Disabled",
                 value: KBFormat.compactCount(disabled),
-                caption: "launchd overrides",
+                caption: "",
                 systemImage: "slash.circle.fill",
-                tint: Color(red: 0.62, green: 0.42, blue: 0.95),
+                tint: .gray,
                 action: { toggleState(.disabled) },
                 isSelected: ui.daemons.states.contains(.disabled),
                 filterHint: "Toggle disabled services",
-                helpText: "Services disabled with launchd overrides (launchctl disable). Click to toggle this state."
+                helpText: "Services disabled with launchd overrides (launchctl disable). Click to toggle this state.",
+                singleLine: true
             )
             SummaryCard(
                 title: "Not loaded",
                 value: KBFormat.compactCount(unloaded),
-                caption: "plist present, not loaded",
+                caption: "",
                 systemImage: "circle.dashed",
                 tint: Color(red: 0.33, green: 0.57, blue: 0.94),
                 action: { toggleState(.unloaded) },
                 isSelected: ui.daemons.states.contains(.unloaded),
                 filterHint: "Toggle services not loaded by launchd",
-                helpText: "Services whose plist exists but launchd has not loaded. Click to toggle this state."
+                helpText: "Services whose plist exists but launchd has not loaded. Click to toggle this state.",
+                singleLine: true
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,7 +275,7 @@ struct DaemonsView: View {
                                   spacing: 8), count: 6)
     }
 
-    private static let cardMaxWidth: CGFloat = 140
+    private static let cardMaxWidth: CGFloat = 150
 
     private var controls: some View {
         ViewThatFits(in: .horizontal) {
@@ -303,20 +345,29 @@ struct DaemonsView: View {
                 }
                 .width(min: 180, ideal: 280)
 
+                TableColumn("PID", value: \.pidSortValue) { entry in
+                    Text(entry.service.pid.map { String($0) } ?? "—").monospacedDigit()
+                }
+                .width(min: 45, ideal: 60)
+
                 TableColumn("Type", value: \.typeSortRank) { entry in
                     Text(entry.service.serviceType.singularTitle)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(entry.service.serviceType == .agent
+                            ? Self.agentTint : Self.daemonTint)
                 }
                 .width(min: 60, ideal: 70)
+
+                TableColumn("Origin", value: \.originSortRank) { entry in
+                    Text(entry.service.origin.title)
+                        .foregroundStyle(.secondary)
+                }
+                .width(min: 55, ideal: 70)
 
                 TableColumn("Scope", value: \.scopeSortRank) { entry in
                     Text(entry.service.scope.title)
                 }
                 .width(min: 55, ideal: 70)
-
-                TableColumn("PID", value: \.pidSortValue) { entry in
-                    Text(entry.service.pid.map { String($0) } ?? "—").monospacedDigit()
-                }
-                .width(min: 45, ideal: 60)
 
                 TableColumn("State", value: \.stateSortRank) { entry in
                     DaemonStateBadge(state: entry.service.state)
@@ -350,10 +401,20 @@ struct DaemonsView: View {
                         requestAction(entry.service.isDisabled ? .enable : .disable,
                                       for: entry.service)
                     }
+                    Button("Inspect process") {
+                        inspectProcess(entry.service)
+                    }
+                    .disabled(entry.service.state != .running
+                              || entry.service.pid == nil)
                     Button("Reveal plist") { reveal(entry.service) }
                 }
             } primaryAction: { keys in
-                if let id = keys.first { ui.daemons.selection = id }
+                if let id = keys.first {
+                    ui.daemons.selection = id
+                    if let entry = entries.first(where: { $0.id == id }) {
+                        inspectProcess(entry.service)
+                    }
+                }
             }
             .overlay {
                 if filteredEntries.isEmpty {
@@ -384,9 +445,6 @@ struct DaemonsView: View {
 
     private var tableFilterHeader: some View {
         HStack(spacing: 10) {
-            Text("Services")
-                .font(.system(size: 12, weight: .semibold))
-
             TextField("Filter label, program or plist", text: bind(\.search))
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 240)
@@ -510,8 +568,36 @@ struct DaemonsView: View {
         }
     }
 
+    private func inspectProcess(_ service: KBDaemonService) {
+        guard service.state == .running, let pid = service.pid else {
+            SystemSoundPlayer.playPop()
+            return
+        }
+        let process = model.processes.first { $0.pid == pid }
+            ?? KBProcessInfo(pid: pid, name: service.label)
+        openWindow(id: ProcessInspectorWindow.id, value: process.id)
+    }
+
     private func reveal(_ service: KBDaemonService) {
         guard !service.plistPath.isEmpty else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: service.plistPath)])
+    }
+}
+
+
+enum DaemonsSplit {
+    static let dividerWidth: CGFloat = 10
+    static let detailMinimumWidth: CGFloat = 280
+    static let tableMinimumWidth: CGFloat = 420
+    static let defaultFraction: CGFloat = 0.30
+
+    /// Fraction of the split area given to the detail panel.
+    static func clampedFraction(_ fraction: CGFloat,
+                                availableWidth: CGFloat) -> CGFloat {
+        guard availableWidth > 0, fraction.isFinite else { return defaultFraction }
+        let lower = detailMinimumWidth / availableWidth
+        let upper = 1 - tableMinimumWidth / availableWidth
+        guard lower < upper else { return lower }
+        return min(max(fraction, lower), upper)
     }
 }

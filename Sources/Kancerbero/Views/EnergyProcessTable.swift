@@ -45,12 +45,17 @@ struct EnergyProcessTable: View {
         let maxEnergy = max(visibleRows.map { $0.energyWatts ?? 0 }.max() ?? 0, 0.000_001)
         return VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Text("Processes by energy")
-                    .font(.system(size: 12, weight: .semibold))
-
                 TextField("Filter processes", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
+                Text("\(visibleRows.count) of \(rows.count)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .frame(width: 80, alignment: .leading)
+                Spacer().frame(width: 4)
 
                 Button("Inspect Selected") {
                     inspect(selectedRow?.process)
@@ -66,11 +71,6 @@ struct EnergyProcessTable: View {
                         .help("macOS exposes other users' processes only through the root daemon.")
                 }
 
-                Text("\(visibleRows.count) of \(rows.count)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
             }
 
             Table(visibleRows, selection: selection, sortOrder: sortOrder) {

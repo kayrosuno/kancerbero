@@ -65,12 +65,17 @@ struct CPUProcessTable: View {
         let layout = processLayout
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Text("Processes")
-                    .font(.system(size: 12, weight: .semibold))
-
                 TextField("Filter processes", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
+                Text("\(layout.rows.count) of \(rows.count)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .frame(width: 80, alignment: .leading)
+                Spacer().frame(width: 4)
 
                 Toggle("Tree", isOn: treeMode)
                     .toggleStyle(.checkbox)
@@ -98,11 +103,6 @@ struct CPUProcessTable: View {
                         .help("CPU, memory and thread counts for other users require the root daemon; reinstall the current build if the daemon reports fewer processes than macOS.")
                 }
 
-                Text("\(layout.rows.count) of \(rows.count)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
             }
 
             table(layout)

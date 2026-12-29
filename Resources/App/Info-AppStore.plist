@@ -54,5 +54,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Kancerbero asks Finder to open the Get Info window for the selected item.</string>
 </dict>
 </plist>

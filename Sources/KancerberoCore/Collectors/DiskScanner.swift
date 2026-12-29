@@ -2,6 +2,62 @@ import Darwin
 import Dispatch
 import Foundation
 
+/// Thread-safe pause/cancel gate shared between the UI and a running scan.
+/// The scanner blocks at its checkpoints while paused and is woken by
+/// `resume()` or `cancel()`.
+public final class KBDiskScanControl: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var paused = false
+    private var cancelled = false
+
+    public init() {}
+
+    public func pause() {
+        condition.lock()
+        paused = true
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    public func resume() {
+        condition.lock()
+        paused = false
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    public func cancel() {
+        condition.lock()
+        cancelled = true
+        paused = false
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    public var isPaused: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return paused
+    }
+
+    public var isCancelled: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return cancelled
+    }
+
+    /// Blocks while paused. Returns false when the scan was cancelled.
+    func checkpoint() -> Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        while paused && !cancelled {
+            condition.wait()
+        }
+        if cancelled || Task.isCancelled { return false }
+        return true
+    }
+}
+
 /// Directory-size scanner built on `getattrlistbulk`, the same mechanism Disk
 /// Inspector uses. One C call per directory keeps cancellation responsive and
 /// avoids crossing the Swift/C boundary once per entry.
@@ -226,9 +282,44 @@ public enum DiskScanner {
         return .success(entries)
     }
 
+    /// Lists the direct regular files of one directory on demand, without
+    /// touching a scan. Used by the Contents table when the focused folder's
+    /// files were not retained in the snapshot (partial scans or retention
+    /// caps). Returns at most `limit` files, largest allocated size first.
+    public static func directFiles(in directory: String,
+                                   showHidden: Bool = true,
+                                   limit: Int = 200) -> [KBDiskFile] {
+        guard limit > 0 else { return [] }
+        var pointer: UnsafeMutablePointer<kb_disk_entry>?
+        var count = 0
+        guard kb_disk_list_directory(directory, &pointer, &count) == 0,
+              let pointer else { return [] }
+        defer { kb_disk_entries_free(pointer) }
+
+        var files: [KBDiskFile] = []
+        files.reserveCapacity(min(count, limit))
+        for index in 0..<count {
+            let entry = DiskEntry(pointer[index])
+            let name = entry.name
+            guard !name.isEmpty else { continue }
+            if (entry.flags & EntryFlag.directory) != 0 { continue }
+            if !showHidden && name.hasPrefix(".") { continue }
+            files.append(KBDiskFile(
+                name: name,
+                path: join(directory, name),
+                allocatedBytes: entry.allocSize,
+                logicalBytes: entry.totalSize,
+                isHidden: name.hasPrefix(".")
+            ))
+        }
+        files.sort { $0.allocatedBytes > $1.allocatedBytes }
+        return Array(files.prefix(limit))
+    }
+
     public static func scan(
         rootPath: String,
         options: KBDiskScanOptions,
+        control: KBDiskScanControl = KBDiskScanControl(),
         partial: @escaping @Sendable (KBDiskScanSnapshot) -> Void = { _ in },
         progress: @escaping @Sendable (KBDiskScanProgress) -> Void
     ) -> KBDiskScanSnapshot {
@@ -237,7 +328,8 @@ public enum DiskScanner {
              partial: partial,
              progress: progress,
              cloudLister: nil,
-             mountClassifier: nil)
+             mountClassifier: nil,
+             control: control)
     }
 
     static func scan(
@@ -246,8 +338,10 @@ public enum DiskScanner {
         partial: @escaping @Sendable (KBDiskScanSnapshot) -> Void = { _ in },
         progress: @escaping @Sendable (KBDiskScanProgress) -> Void,
         cloudLister: CloudLister?,
-        mountClassifier: MountClassifier?
+        mountClassifier: MountClassifier?,
+        control: KBDiskScanControl? = nil
     ) -> KBDiskScanSnapshot {
+        let control = control ?? KBDiskScanControl()
         let startedAt = Date()
         let startedUptime = DispatchTime.now().uptimeNanoseconds
         let root = (rootPath as NSString).standardizingPath
@@ -604,7 +698,7 @@ public enum DiskScanner {
             guard !stack.isEmpty else { return }
             let now = DispatchTime.now().uptimeNanoseconds
             guard force || now &- lastPartial >= 400_000_000 else { return }
-            if Task.isCancelled { return }
+            if Task.isCancelled || control.isPaused { return }
             lastPartial = now
 
             partial(KBDiskScanSnapshot(
@@ -652,7 +746,7 @@ public enum DiskScanner {
                                           allocated: ownAllocated)]
             while let directory = pending.popLast() {
                 if cancelled { break }
-                if Task.isCancelled {
+                if !control.checkpoint() {
                     cancelled = true
                     break
                 }
@@ -701,7 +795,7 @@ public enum DiskScanner {
                 defer { listing.free() }
 
                 for index in 0..<listing.count {
-                    if index & 0x1FF == 0 && Task.isCancelled {
+                    if index & 0x1FF == 0 && !control.checkpoint() {
                         cancelled = true
                         break
                     }
@@ -792,7 +886,7 @@ public enum DiskScanner {
 
         while let currentIndex = stack.indices.last {
             if cancelled { break }
-            if Task.isCancelled {
+            if !control.checkpoint() {
                 cancelled = true
                 break
             }
@@ -857,7 +951,7 @@ public enum DiskScanner {
                 stack[currentIndex].pending.removeAll(keepingCapacity: true)
 
                 for index in 0..<listing.count {
-                    if index & 0x1FF == 0 && Task.isCancelled {
+                    if index & 0x1FF == 0 && !control.checkpoint() {
                         cancelled = true
                         break
                     }

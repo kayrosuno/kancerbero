@@ -44,18 +44,24 @@ struct DiskAnalyzerView: View {
         Binding(get: { disk.showUSB }, set: { disk.showUSB = $0 })
     }
 
+    @State private var tableSnapshot: KBDiskScanSnapshot?
+    @State private var listedFiles: [String: [KBDiskFile]] = [:]
+    @State private var trashSelection: Set<String> = []
+    @State private var trashedPaths: Set<String> = []
+    @State private var pendingTrash: AnalyzerTrashRequest?
+    @State private var trashError: String?
+    @State private var pendingSelectionSwitch: PendingTrashSelection?
+
     var body: some View {
         VStack(spacing: 14) {
-            if let snapshot = disk.activeSnapshot,
-               !ui.cardsCollapsed(for: .disk) {
-                cards(snapshot)
-                    .transition(.opacity)
-            }
-
             controls
 
             if case .failed(let message) = disk.scanState {
                 banner(message, icon: "exclamationmark.triangle.fill", tint: .orange)
+            }
+
+            if let trashError {
+                banner(trashError, icon: "trash.slash.fill", tint: .orange)
             }
 
             if disk.isScanning {
@@ -67,17 +73,22 @@ struct DiskAnalyzerView: View {
                     banner(String(localized: "Scan cancelled. Showing partial results.", comment: "Disk analyzer banner"),
                            icon: "stop.circle", tint: Color.secondary)
                 }
-                if !snapshot.isPartial && !disk.deniedPaths.isEmpty {
-                    deniedBanner
-                }
-                if !snapshot.isPartial, !snapshot.cancelled,
-                   snapshot.truncation.treeTruncated {
-                    let cloudOnly = snapshot.truncation.reasons.isSubset(
-                        of: [.cloudStorage, .cloudPlaceholders, .cloudTimeout,
-                             .networkMounts, .externalMounts])
-                    banner(truncationMessage(snapshot),
-                           icon: cloudOnly ? "icloud" : "square.stack.3d.down.right",
-                           tint: cloudOnly ? .blue : .yellow)
+                if !snapshot.isPartial {
+                    let denied = !disk.deniedPaths.isEmpty
+                    let cloudOnly = !snapshot.cancelled
+                        && snapshot.truncation.treeTruncated
+                        && snapshot.truncation.reasons.isSubset(
+                            of: [.cloudStorage, .cloudPlaceholders, .cloudTimeout,
+                                 .networkMounts, .externalMounts])
+                    if (denied || cloudOnly) && !ui.disk.analyzerNoticesDismissed {
+                        noticesBanner(snapshot, denied: denied, cloud: cloudOnly)
+                    }
+                    if !snapshot.cancelled, snapshot.truncation.treeTruncated,
+                       !cloudOnly {
+                        banner(truncationMessage(snapshot),
+                               icon: "square.stack.3d.down.right",
+                               tint: .yellow)
+                    }
                 }
                 if !snapshot.isPartial, snapshot.mounts.rootCategory == .network {
                     banner("Scanning a network volume; this can be slow.",
@@ -85,17 +96,67 @@ struct DiskAnalyzerView: View {
                 }
                 HStack(spacing: 12) {
                     mapCard(snapshot)
-                    if let final = disk.scanSnapshot {
-                        rightPanel(final)
-                            .frame(width: 460)
-                    } else if disk.isScanning {
-                        scanningPanel
-                            .frame(width: 460)
-                    }
+                    rightColumn(panelSnapshot: disk.scanSnapshot ?? tableSnapshot)
                 }
-            } else if !disk.isScanning {
-                emptyState
+            } else {
+                HStack(spacing: 12) {
+                    emptyMapCard
+                    rightColumn(panelSnapshot: nil)
+                }
             }
+        }
+        .onChange(of: disk.isScanning) { _, scanning in
+            if scanning {
+                ui.disk.analyzerNoticesDismissed = false
+                trashSelection = []
+                trashedPaths = []
+                pendingTrash = nil
+                trashError = nil
+            }
+        }
+        .alert(trashConfirmTitle, isPresented: Binding(
+            get: { pendingTrash != nil },
+            set: { if !$0 { pendingTrash = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { pendingTrash = nil }
+            Button("Move to Trash", role: .destructive) {
+                guard let request = pendingTrash else { return }
+                pendingTrash = nil
+                Task { await performTrash(request) }
+            }
+        } message: {
+            Text(trashSummary(pendingTrash?.items ?? []))
+        }
+        .confirmationDialog(
+            "Clear the previous selection?",
+            isPresented: Binding(
+                get: { pendingSelectionSwitch != nil },
+                set: { if !$0 { pendingSelectionSwitch = nil } }
+            ),
+            presenting: pendingSelectionSwitch
+        ) { pending in
+            Button("Clear and Select") {
+                trashSelection = [pending.path]
+                pendingSelectionSwitch = nil
+            }
+            Button("Cancel", role: .cancel) {
+                pendingSelectionSwitch = nil
+            }
+        } message: { _ in
+            Text("The checked items are in another folder. Selecting this item clears the previous selection.")
+        }
+        .task(id: disk.isScanning) {
+            guard disk.isScanning else {
+                tableSnapshot = disk.scanSnapshot
+                return
+            }
+            while !Task.isCancelled && disk.isScanning {
+                tableSnapshot = disk.activeSnapshot
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        .task(id: fileListKey) {
+            await loadListedFilesIfNeeded()
         }
         .onAppear {
             if ui.disk.analyzerPathDraft == nil {
@@ -127,8 +188,10 @@ struct DiskAnalyzerView: View {
                 .buttonStyle(.bordered)
 
             if disk.isScanning {
-                Button("Cancel") { disk.cancelScan() }
+                scanPauseButton
+                Button("Stop") { disk.cancelScan() }
                     .buttonStyle(.bordered)
+                    .tint(.red)
             } else {
                 Button("Scan Again") {
                     Task { await disk.startScan() }
@@ -147,14 +210,18 @@ struct DiskAnalyzerView: View {
                 .buttonStyle(.bordered)
 
             if disk.isScanning {
-                Button("Cancel") { disk.cancelScan() }
+                scanPauseButton
+                Button("Stop") { disk.cancelScan() }
                     .buttonStyle(.bordered)
+                    .tint(.red)
             } else {
                 Button("Scan") { scan() }
                     .buttonStyle(.borderedProminent)
                     .tint(AppSection.disk.tint)
             }
 #endif
+
+            scanTimeLabel
 
             Spacer(minLength: 6)
 
@@ -176,17 +243,65 @@ struct DiskAnalyzerView: View {
         }
     }
 
+    @ViewBuilder
+    private var scanTimeLabel: some View {
+        if disk.isScanning {
+            Text(scanDurationText(disk.scanProgress?.elapsed ?? 0))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+        } else if let snapshot = disk.scanSnapshot {
+            Text("Total \(scanDurationText(snapshot.duration))")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+    }
+
+    private func scanDurationText(_ seconds: Double) -> String {
+        if seconds >= 60 {
+            let total = Int(seconds.rounded())
+            return String(format: "%dm %02ds", total / 60, total % 60)
+        }
+        return String(format: "%.1f s", seconds)
+    }
+
+    private var scanPauseButton: some View {
+        Button(disk.isScanPaused ? "Resume" : "Pause") {
+            if disk.isScanPaused {
+                disk.resumeScan()
+            } else {
+                disk.pauseScan()
+            }
+        }
+        .buttonStyle(.bordered)
+        .tint(disk.isScanPaused ? .green : .orange)
+        .help(disk.isScanPaused ? "Continue the scan" : "Pause the scan")
+    }
+
     private var progressCard: some View {
         HStack(spacing: 10) {
-            ProgressView().controlSize(.small)
+            if disk.isScanPaused {
+                Image(systemName: "pause.circle.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(disk.scanProgress?.path ?? disk.scanRootPath)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if let progress = disk.scanProgress {
-                    Text("\(KBFormat.compactCount(progress.files)) files · \(KBFormat.compactCount(progress.folders)) folders · \(KBFormat.bytes(progress.bytes, units: byteUnitSystem)) · \(String(format: "%.1f", progress.elapsed))s")
+                if disk.isScanPaused {
+                    Text("Paused")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                } else if let progress = disk.scanProgress {
+                    Text("\(KBFormat.compactCount(progress.files)) files · \(KBFormat.compactCount(progress.folders)) folders · \(KBFormat.bytes(progress.bytes, units: byteUnitSystem))")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -208,8 +323,10 @@ struct DiskAnalyzerView: View {
 
             Spacer()
 
-            Button("Cancel") { disk.cancelScan() }
+            scanPauseButton
+            Button("Stop") { disk.cancelScan() }
                 .buttonStyle(.bordered)
+                .tint(.red)
         }
         .padding(12)
         .background {
@@ -222,61 +339,181 @@ struct DiskAnalyzerView: View {
         }
     }
 
-    /// Four fixed tracks at the theme minimum, so widening the window leaves
-    /// free space to the right instead of stretching the cards.
-    private var cardColumns: [GridItem] {
-        Array(repeating: GridItem(.fixed(KBTheme.summaryCardMinWidth),
-                                  spacing: KBTheme.summaryGridSpacing), count: 4)
+    private var focusBinding: Binding<DiskAnalyzerFocus> {
+        Binding(get: { ui.disk.analyzerFocus },
+                set: { ui.disk.analyzerFocus = $0 })
     }
 
-    private func cards(_ snapshot: KBDiskScanSnapshot) -> some View {
-        LazyVGrid(columns: cardColumns,
-                  alignment: .leading,
-                  spacing: KBTheme.summaryGridSpacing) {
-            SummaryCard(
-                title: "Scanned",
-                value: KBFormat.bytes(snapshot.root.allocatedBytes, units: byteUnitSystem),
-                caption: snapshot.isPartial
-                    ? "scanning…"
-                    : LocalizedStringKey("\(snapshot.duration, format: .number.precision(.fractionLength(2))) s"),
-                systemImage: "chart.pie.fill",
-                tint: Color(red: 0.94, green: 0.56, blue: 0.18),
-                action: { ui.disk.analyzerFocus = .scanned },
-                isSelected: ui.disk.analyzerFocus == .scanned,
-                filterHint: "Show the full map and tables"
-            )
-            SummaryCard(
-                title: "Files",
-                value: KBFormat.compactCount(snapshot.root.fileCount),
-                caption: "counted on disk",
-                systemImage: "doc.on.doc",
-                tint: Color(red: 0.16, green: 0.62, blue: 0.94),
-                action: { toggleFocus(.files) },
-                isSelected: ui.disk.analyzerFocus == .files,
-                filterHint: "Show only files in the contents table"
-            )
-            SummaryCard(
-                title: "Folders",
-                value: KBFormat.compactCount(snapshot.root.folderCount),
-                caption: "directories visited",
-                systemImage: "folder.fill",
-                tint: Color(red: 0.20, green: 0.70, blue: 0.62),
-                action: { toggleFocus(.folders) },
-                isSelected: ui.disk.analyzerFocus == .folders,
-                filterHint: "Show only folders in the contents table"
-            )
-            SummaryCard(
-                title: "Denied",
-                value: KBFormat.compactCount(snapshot.deniedPaths.count),
-                caption: "paths without permission",
-                systemImage: "lock.fill",
-                tint: Color(red: 0.62, green: 0.42, blue: 0.95),
-                action: { toggleFocus(.denied) },
-                isSelected: ui.disk.analyzerFocus == .denied,
-                filterHint: "List paths that could not be read"
-            )
+    private func parentFolder(of path: String) -> String {
+        (path as NSString).deletingLastPathComponent
+    }
+
+    private func toggleTrashSelection(_ path: String, _ checked: Bool) {
+        if checked {
+            if let existing = trashSelection.first,
+               parentFolder(of: existing) != parentFolder(of: path) {
+                pendingSelectionSwitch = PendingTrashSelection(path: path)
+                return
+            }
+            trashSelection.insert(path)
+        } else {
+            trashSelection.remove(path)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var trashConfirmTitle: String {
+        let count = pendingTrash?.items.count ?? 0
+        return count == 1
+            ? String(localized: "Move 1 item to the Trash?", comment: "Analyzer trash confirmation")
+            : String(localized: "Move \(count) items to the Trash?", comment: "Analyzer trash confirmation")
+    }
+
+    private func trashSummary(_ items: [AnalyzerTrashCandidate]) -> String {
+        guard !items.isEmpty else { return "" }
+        let total = items.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
+        let lines = items.prefix(8).map { item in
+            "\(item.path)  (\(KBFormat.bytes(item.sizeBytes, units: byteUnitSystem)))"
+        }.joined(separator: "\n")
+        let more = items.count > 8 ? "\n…and \(items.count - 8) more" : ""
+        return "\(KBFormat.bytes(total, units: byteUnitSystem)) total\n\n\(lines)\(more)"
+    }
+
+    private func trashCandidates(for paths: Set<String>,
+                                 in snapshot: KBDiskScanSnapshot) -> [AnalyzerTrashCandidate] {
+        var items: [AnalyzerTrashCandidate] = []
+        for path in paths {
+            let name: String
+            let size: UInt64
+            if let node = snapshot.root.node(at: path) {
+                name = node.name
+                size = node.allocatedBytes
+            } else if let file = snapshot.file(at: path)
+                        ?? snapshot.largestFiles.first(where: { $0.path == path })
+                        ?? listedFiles.values.flatMap({ $0 }).first(where: { $0.path == path }) {
+                name = file.name
+                size = file.allocatedBytes
+            } else {
+                name = (path as NSString).lastPathComponent
+                size = 0
+            }
+            items.append(AnalyzerTrashCandidate(path: path, name: name, sizeBytes: size))
+        }
+        return items.sorted {
+            $0.path.localizedStandardCompare($1.path) == .orderedAscending
+        }
+    }
+
+    private func trashButtonTitle(in snapshot: KBDiskScanSnapshot) -> String {
+        guard !trashSelection.isEmpty else { return "Move to Trash" }
+        let items = trashCandidates(for: trashSelection, in: snapshot)
+        let total = items.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
+        return "Move to Trash (\(items.count) · \(KBFormat.bytes(total, units: byteUnitSystem)))"
+    }
+
+    private func requestTrash(in snapshot: KBDiskScanSnapshot) {
+        let paths = trashSelection
+        guard !paths.isEmpty else { return }
+        pendingTrash = AnalyzerTrashRequest(
+            items: trashCandidates(for: paths, in: snapshot))
+    }
+
+    private func performTrash(_ request: AnalyzerTrashRequest) async {
+        var failed: [String] = []
+        var removed: [String] = []
+        for item in request.items {
+            let path = item.path
+            let error = await Task.detached(priority: .userInitiated) { () -> String? in
+                do {
+                    try FileManager.default.trashItem(
+                        at: URL(fileURLWithPath: path), resultingItemURL: nil)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            }.value
+            if let error {
+                failed.append("\(item.name): \(error)")
+            } else {
+                removed.append(path)
+            }
+        }
+        if !removed.isEmpty {
+            trashedPaths.formUnion(removed)
+            SystemSoundPlayer.playMoveToTrash()
+            if let selected = disk.selectedNodeID, removed.contains(selected) {
+                disk.selectedNodeID = nil
+            }
+        }
+        trashSelection = []
+        if !failed.isEmpty {
+            trashError = failed.joined(separator: "\n")
+        }
+    }
+
+    private var fileListKey: String? {
+        guard let node = disk.currentNode else { return nil }
+        return "\(node.path)|\(disk.isScanning)"
+    }
+
+    private func filesForTable(_ node: KBDiskNode,
+                               snapshot: KBDiskScanSnapshot) -> [KBDiskFile] {
+        let retained = snapshot.files(in: node.path)
+        let limit = onDemandFileLimit
+        let expected = min(node.directFileCount, limit)
+        if !snapshot.isPartial, retained.count >= expected {
+            return retained
+        }
+        return listedFiles[node.path] ?? retained
+    }
+
+    private var onDemandFileLimit: Int {
+        max(1, disk.scanOptions.maxFilesRetainedPerDirectory)
+    }
+
+    private func loadListedFilesIfNeeded() async {
+        guard let node = disk.currentNode,
+              let snapshot = disk.activeSnapshot else { return }
+        let retained = snapshot.files(in: node.path)
+        let limit = onDemandFileLimit
+        let expected = min(node.directFileCount, limit)
+        if !snapshot.isPartial, retained.count >= expected { return }
+
+        let path = node.path
+        let files = await Task.detached(priority: .utility) {
+            DiskScanner.directFiles(in: path, limit: limit)
+        }.value
+        guard !Task.isCancelled else { return }
+        listedFiles = [path: files]
+    }
+
+    private func rightColumn(panelSnapshot: KBDiskScanSnapshot?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PillTabBar(selection: focusBinding)
+            if let panelSnapshot {
+                rightPanel(panelSnapshot)
+            } else {
+                scanningPanel
+            }
+        }
+        .frame(width: 460)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func chipDetail(_ snapshot: KBDiskScanSnapshot) -> String {
+        switch ui.disk.analyzerFocus {
+        case .scanned:
+            return String(localized: "\(KBFormat.bytes(snapshot.root.allocatedBytes, units: byteUnitSystem)) scanned",
+                          comment: "Disk analyzer chip detail")
+        case .files:
+            return String(localized: "\(snapshot.root.fileCount.formatted()) files scanned",
+                          comment: "Disk analyzer chip detail")
+        case .folders:
+            return String(localized: "\(snapshot.root.folderCount.formatted()) folders scanned",
+                          comment: "Disk analyzer chip detail")
+        case .denied:
+            return String(localized: "\(snapshot.deniedPaths.count) denied paths",
+                          comment: "Disk analyzer chip detail")
+        }
     }
 
     private func mapCard(_ snapshot: KBDiskScanSnapshot) -> some View {
@@ -356,18 +593,26 @@ struct DiskAnalyzerView: View {
 
             Spacer(minLength: 6)
 
-            if let node = disk.currentNode {
-                Text("\(KBFormat.compactCount(node.fileCount)) files · \(KBFormat.bytes(node.allocatedBytes, units: byteUnitSystem))")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
+            Text("\(KBFormat.bytes(snapshot.root.allocatedBytes, units: byteUnitSystem)) · \(snapshot.root.fileCount.formatted()) files · \(snapshot.root.folderCount.formatted()) folders")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
 
             if snapshot.isPartial {
-                ProgressView().controlSize(.mini)
-                Text("scanning…")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                if disk.isScanPaused {
+                    Image(systemName: "pause.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    Text("paused")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ProgressView().controlSize(.mini)
+                    Text("scanning…")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(.horizontal, 10)
@@ -376,7 +621,14 @@ struct DiskAnalyzerView: View {
 
     private var scanningPanel: some View {
         VStack(spacing: 10) {
-            ProgressView().controlSize(.small)
+            if disk.isScanning && !disk.isScanPaused {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: disk.isScanPaused
+                      ? "pause.circle" : "list.bullet.rectangle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.tertiary)
+            }
             Text("Contents and largest files appear when the scan finishes")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -396,7 +648,8 @@ struct DiskAnalyzerView: View {
     @ViewBuilder
     private func rightPanel(_ snapshot: KBDiskScanSnapshot) -> some View {
         if ui.disk.analyzerFocus == .denied {
-            DeniedPathsList(paths: disk.deniedPaths)
+            DeniedPathsList(paths: snapshot.isPartial
+                            ? snapshot.deniedPaths : disk.deniedPaths)
                 .frame(maxHeight: .infinity)
         } else if let node = disk.currentNode {
             if ui.disk.analyzerFocus == .folders {
@@ -407,7 +660,13 @@ struct DiskAnalyzerView: View {
                     filter: ui.disk.analyzerFocus,
                     selection: selection,
                     onSelect: { disk.drillDown(to: $0) },
-                    files: snapshot.files(in: node.path)
+                    files: filesForTable(node, snapshot: snapshot),
+                    titleDetail: chipDetail(snapshot),
+                    trashSelection: trashSelection,
+                    trashButtonTitle: trashButtonTitle(in: snapshot),
+                    excludedPaths: trashedPaths,
+                    onToggleSelection: toggleTrashSelection,
+                    onTrash: { requestTrash(in: snapshot) }
                 )
                 .frame(maxHeight: .infinity)
             } else {
@@ -427,7 +686,13 @@ struct DiskAnalyzerView: View {
                             filter: ui.disk.analyzerFocus,
                             selection: selection,
                             onSelect: { disk.drillDown(to: $0) },
-                            files: snapshot.files(in: node.path)
+                            files: filesForTable(node, snapshot: snapshot),
+                            titleDetail: chipDetail(snapshot),
+                            trashSelection: trashSelection,
+                            trashButtonTitle: trashButtonTitle(in: snapshot),
+                            excludedPaths: trashedPaths,
+                            onToggleSelection: toggleTrashSelection,
+                            onTrash: { requestTrash(in: snapshot) }
                         )
                         .frame(height: children)
 
@@ -438,9 +703,16 @@ struct DiskAnalyzerView: View {
                         )
                         .frame(height: DiskAnalyzerSplit.dividerHeight)
 
-                        DiskLargestFilesTable(files: snapshot.largestFiles,
-                                              selection: selection)
-                            .frame(height: largest)
+                        DiskLargestFilesTable(
+                            files: snapshot.largestFiles,
+                            selection: selection,
+                            trashSelection: trashSelection,
+                            trashButtonTitle: trashButtonTitle(in: snapshot),
+                            excludedPaths: trashedPaths,
+                            onToggleSelection: toggleTrashSelection,
+                            onTrash: { requestTrash(in: snapshot) }
+                        )
+                        .frame(height: largest)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -448,10 +720,17 @@ struct DiskAnalyzerView: View {
         }
     }
 
-    private func toggleFocus(_ newFocus: DiskAnalyzerFocus) {
-        withAnimation(.snappy(duration: 0.2)) {
-            ui.disk.analyzerFocus = ui.disk.analyzerFocus == newFocus ? .scanned : newFocus
-        }
+    private var emptyMapCard: some View {
+        emptyState
+            .background {
+                RoundedRectangle(cornerRadius: KBTheme.cardRadius, style: .continuous)
+                    .fill(.regularMaterial)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: KBTheme.cardRadius, style: .continuous)
+                    .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
     private var emptyState: some View {
@@ -479,31 +758,46 @@ struct DiskAnalyzerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var deniedBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.fill")
-                .foregroundStyle(.orange)
+    private func noticesBanner(_ snapshot: KBDiskScanSnapshot,
+                               denied: Bool,
+                               cloud: Bool) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                if denied {
+                    noticeLine(icon: "lock.fill", tint: .orange,
+                               text: deniedMessage)
+                }
+                if cloud {
+                    noticeLine(icon: "icloud", tint: .blue,
+                               text: truncationMessage(snapshot))
+                }
+            }
+            Spacer(minLength: 6)
+            if denied {
 #if APP_STORE
-            Text("\(disk.deniedPaths.count) paths are protected by macOS or outside the selected folder. Choose a wider folder to scan them.")
+                Button("Why?") {
+                    openWindow(id: AppStoreLimitationsWindow.id)
+                }
+                .buttonStyle(.link)
                 .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Why?") {
-                openWindow(id: AppStoreLimitationsWindow.id)
-            }
-            .buttonStyle(.link)
-            .font(.system(size: 10))
 #else
-            Text("\(disk.deniedPaths.count) paths could not be read. Grant Full Disk Access to scan them.")
+                Button("Open Settings") {
+                    appModel.openFullDiskAccessSettings()
+                }
+                .buttonStyle(.link)
                 .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Open Settings") {
-                appModel.openFullDiskAccessSettings()
-            }
-            .buttonStyle(.link)
-            .font(.system(size: 10))
 #endif
+            }
+            Button {
+                ui.disk.analyzerNoticesDismissed = true
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -514,6 +808,27 @@ struct DiskAnalyzerView: View {
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
+        }
+    }
+
+    private var deniedMessage: String {
+#if APP_STORE
+        String(localized: "\(disk.deniedPaths.count) paths are protected by macOS or outside the selected folder. Choose a wider folder to scan them.", comment: "Disk analyzer denied banner")
+#else
+        String(localized: "\(disk.deniedPaths.count) paths could not be read. Grant Full Disk Access to scan them.", comment: "Disk analyzer denied banner")
+#endif
+    }
+
+    private func noticeLine(icon: String, tint: Color, text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(text)
         }
     }
 
@@ -736,4 +1051,24 @@ private struct DiskAnalyzerDivider: View {
         .accessibilityValue(
             "\(Int((currentHeight / max(availableHeight, 1) * 100).rounded())) percent")
     }
+}
+
+
+private struct AnalyzerTrashCandidate: Identifiable {
+    let path: String
+    let name: String
+    let sizeBytes: UInt64
+
+    var id: String { path }
+}
+
+private struct AnalyzerTrashRequest: Identifiable {
+    let id = UUID()
+    let items: [AnalyzerTrashCandidate]
+}
+
+
+private struct PendingTrashSelection: Identifiable {
+    let path: String
+    var id: String { path }
 }

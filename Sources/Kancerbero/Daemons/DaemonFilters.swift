@@ -158,6 +158,13 @@ extension DaemonListEntry {
 
     var labelSortValue: String { service.label.lowercased() }
     var typeSortRank: Int { service.serviceType.sortRank }
+    var originSortRank: Int {
+        switch service.origin {
+        case .apple: return 0
+        case .custom: return 1
+        case .unknown: return 2
+        }
+    }
     var scopeSortRank: Int { service.scope.sortRank }
     var pidSortValue: Int32 { service.pid ?? .max }
     var stateSortRank: Int { service.state.sortRank }

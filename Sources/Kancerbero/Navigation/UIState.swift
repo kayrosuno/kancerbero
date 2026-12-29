@@ -303,6 +303,8 @@ struct NetworkingUIState: Equatable {
 
 struct DaemonsUIState: Equatable {
     var search = ""
+    /// Session-only share of the table/detail split given to the detail panel.
+    var detailFraction: CGFloat = DaemonsSplit.defaultFraction
     var types: Set<DaemonServiceType> = DaemonFilter.allTypes
     var scopes: Set<DaemonScope> = DaemonFilter.allScopes
     var origins: Set<DaemonOrigin> = DaemonFilter.allOrigins
@@ -334,6 +336,8 @@ struct DiskUIState: Equatable {
     /// Session-only height of the Analyzer's Largest files card. Contents takes
     /// the remainder; both are clamped by DiskAnalyzerSplit.
     var analyzerLargestFilesHeight: CGFloat = DiskAnalyzerSplit.defaultLargestHeight
+    /// User dismissed the analyzer's denied/cloud notices; reset on a new scan.
+    var analyzerNoticesDismissed = false
     /// nil means "use DiskModel.scanRootPath".
     var analyzerPathDraft: String?
 

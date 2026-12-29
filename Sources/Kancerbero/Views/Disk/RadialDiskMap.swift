@@ -26,11 +26,11 @@ struct RadialDiskMap: View {
     @State private var hoveredID: String?
     @State private var tooltipID: String?
     @State private var tooltipTask: Task<Void, Never>?
+    @State private var tooltipSize: CGSize = .zero
+    @State private var hoverLocation: CGPoint = .zero
 
     private let maxDepth = 3
     private let minimumLabelAngle = 0.28
-
-    private static let palette = KBTheme.diskChartPalette
 
     var body: some View {
         GeometryReader { proxy in
@@ -48,13 +48,34 @@ struct RadialDiskMap: View {
                 if let tooltipID,
                    let sector = layout.sectors.first(where: { $0.id == tooltipID }) {
                     tooltip(sector)
-                        .padding(8)
+                        .onGeometryChange(for: CGSize.self) { geometry in
+                            geometry.size
+                        } action: { newSize in
+                            tooltipSize = newSize
+                        }
+                        .opacity(tooltipSize == .zero ? 0 : 1)
+                        .position(tooltipPosition(for: sector, in: layout,
+                                                  tooltipSize: tooltipSize,
+                                                  cursor: hoverLocation))
+                        .allowsHitTesting(false)
+                        .animation(.snappy(duration: 0.12), value: tooltipID)
                 }
             }
             .contentShape(Rectangle())
+            .contextMenu {
+                if let node = contextNode(in: layout) {
+                    Button("Show in Finder") {
+                        showInFinder(node)
+                    }
+                    Button("Get Info") {
+                        FinderInfo.show(atPath: node.path)
+                    }
+                }
+            }
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let location):
+                    hoverLocation = location
                     hoveredID = sector(at: location, layout: layout)?.id
                 case .ended:
                     hoveredID = nil
@@ -128,6 +149,7 @@ struct RadialDiskMap: View {
         let centerRadius: CGFloat
         let maxRadius: CGFloat
         let canvasRadius: CGFloat
+        let canvasSize: CGSize
     }
 
     private func makeLayout(in size: CGSize) -> Layout {
@@ -149,6 +171,10 @@ struct RadialDiskMap: View {
         let visible = focus.children
             .filter { showHidden || !$0.isHidden }
             .sorted { $0.allocatedBytes > $1.allocatedBytes }
+        // The largest top-level child bounds every descendant's size, so it
+        // gives a stable scale for the whole scan at any ring level.
+        let referenceSize = max(root.children.map(\.allocatedBytes).max()
+                                ?? root.allocatedBytes, 1)
 
         var angle = start
         for (index, child) in visible.enumerated() {
@@ -162,7 +188,8 @@ struct RadialDiskMap: View {
                 endAngle: angle + span,
                 innerRadius: centerRadius,
                 outerRadius: centerRadius + ringWidth,
-                color: color(index: index, depth: 0),
+                color: color(size: child.allocatedBytes,
+                             referenceSize: referenceSize),
                 label: child.name,
                 size: child.allocatedBytes
             )
@@ -174,9 +201,9 @@ struct RadialDiskMap: View {
                     depth: 1,
                     start: angle,
                     end: angle + span,
-                    colorIndex: index,
                     centerRadius: centerRadius,
                     ringWidth: ringWidth,
+                    referenceSize: referenceSize,
                     sectors: &sectors
                 )
             }
@@ -264,16 +291,16 @@ struct RadialDiskMap: View {
 
         return Layout(sectors: sectors, center: center,
                       centerRadius: centerRadius, maxRadius: maxRadius,
-                      canvasRadius: canvasRadius)
+                      canvasRadius: canvasRadius, canvasSize: size)
     }
 
     private func appendChildren(of node: KBDiskNode,
                                 depth: Int,
                                 start: Double,
                                 end: Double,
-                                colorIndex: Int,
                                 centerRadius: CGFloat,
                                 ringWidth: CGFloat,
+                                referenceSize: UInt64,
                                 sectors: inout [Sector]) {
         guard depth < maxDepth else { return }
         let total = max(node.allocatedBytes, 1)
@@ -297,7 +324,8 @@ struct RadialDiskMap: View {
                 endAngle: angle + span,
                 innerRadius: inner,
                 outerRadius: outer,
-                color: color(index: colorIndex, depth: depth),
+                color: color(size: child.allocatedBytes,
+                             referenceSize: referenceSize),
                 label: child.name,
                 size: child.allocatedBytes
             ))
@@ -307,9 +335,9 @@ struct RadialDiskMap: View {
                     depth: depth + 1,
                     start: angle,
                     end: angle + span,
-                    colorIndex: colorIndex,
                     centerRadius: centerRadius,
                     ringWidth: ringWidth,
+                    referenceSize: referenceSize,
                     sectors: &sectors
                 )
             }
@@ -345,10 +373,20 @@ struct RadialDiskMap: View {
             && (showPackageContents || !node.isPackage)
     }
 
-    private func color(index: Int, depth: Int) -> Color {
-        let base = Self.palette[index % Self.palette.count]
-        let opacity = depth == 0 ? 1.0 : max(0.55, 0.88 - Double(depth) * 0.12)
-        return base.opacity(opacity)
+    /// Single blue-gray ash hue; at the same ring level the larger a sector
+    /// is relative to its largest sibling, the more saturated it becomes.
+    /// Blue-gray ash whose tone depends only on the sector's size relative
+    /// to the whole scan: bigger folders are darker, whatever their ring.
+    private func color(size: UInt64, referenceSize: UInt64) -> Color {
+        let share = referenceSize > 0
+            ? min(1, Double(size) / Double(referenceSize))
+            : 0
+        let weight = sqrt(share)
+        let saturation = 0.10 + 0.35 * weight
+        let brightness = 0.90 - 0.58 * weight
+        return Color(hue: KBTheme.diskMapHue,
+                     saturation: saturation,
+                     brightness: brightness)
     }
 
     // MARK: - Drawing
@@ -476,6 +514,97 @@ struct RadialDiskMap: View {
         .frame(width: centerRadius * 1.7, height: centerRadius * 1.7)
     }
 
+    /// Places the floating tooltip next to the mouse pointer. It may sit over
+    /// the hovered sector, but never over the sector's own label text.
+    private func tooltipPosition(for sector: Sector,
+                                 in layout: Layout,
+                                 tooltipSize: CGSize,
+                                 cursor: CGPoint) -> CGPoint {
+        let center = layout.center
+        let size = layout.canvasSize
+        let margin: CGFloat = 4
+        let halfW = tooltipSize.width / 2
+        let halfH = tooltipSize.height / 2
+        guard halfW > 0, halfH > 0 else { return center }
+
+        func fits(_ point: CGPoint) -> Bool {
+            point.x >= halfW + margin && point.x <= size.width - halfW - margin
+                && point.y >= halfH + margin && point.y <= size.height - halfH - margin
+        }
+        func clamped(_ point: CGPoint) -> CGPoint {
+            CGPoint(
+                x: min(max(point.x, halfW + margin),
+                       max(halfW + margin, size.width - halfW - margin)),
+                y: min(max(point.y, halfH + margin),
+                       max(halfH + margin, size.height - halfH - margin))
+            )
+        }
+        func tooltipRect(_ point: CGPoint) -> CGRect {
+            CGRect(x: point.x - halfW, y: point.y - halfH,
+                   width: tooltipSize.width, height: tooltipSize.height)
+        }
+
+        let labelRect = sectorLabelRect(sector, in: layout)
+
+        func overlapArea(_ point: CGPoint) -> CGFloat {
+            guard let labelRect else { return 0 }
+            let intersection = tooltipRect(point).intersection(labelRect)
+            return intersection.isNull ? 0 : intersection.width * intersection.height
+        }
+        func rightCandidate(gap: CGFloat) -> CGPoint {
+            CGPoint(x: cursor.x + gap + halfW, y: cursor.y)
+        }
+        func otherCandidates(gap: CGFloat) -> [CGPoint] {
+            [
+                CGPoint(x: cursor.x, y: cursor.y + gap + halfH),
+                CGPoint(x: cursor.x - gap - halfW, y: cursor.y),
+                CGPoint(x: cursor.x, y: cursor.y - gap - halfH),
+                CGPoint(x: cursor.x + gap + halfW, y: cursor.y + gap + halfH),
+                CGPoint(x: cursor.x - gap - halfW, y: cursor.y + gap + halfH),
+                CGPoint(x: cursor.x + gap + halfW, y: cursor.y - gap - halfH),
+                CGPoint(x: cursor.x - gap - halfW, y: cursor.y - gap - halfH),
+            ]
+        }
+        let gaps: [CGFloat] = [12, 24, 40]
+        // Prefer the right side of the pointer at any distance before trying
+        // the other directions.
+        let ordered = gaps.map(rightCandidate)
+            + gaps.flatMap { otherCandidates(gap: $0) }
+
+        for candidate in ordered where fits(candidate) && overlapArea(candidate) == 0 {
+            return candidate
+        }
+
+        // Last resort: the closest fitting position with the least overlap.
+        let fitting = ordered.filter(fits)
+        if let best = fitting.min(by: { overlapArea($0) < overlapArea($1) }) {
+            return best
+        }
+        return clamped(CGPoint(x: cursor.x + 12 + halfW, y: cursor.y))
+    }
+
+    /// Bounding box of the two-line label drawn inside a sector, or nil when
+    /// the sector is too small to show one.
+    private func sectorLabelRect(_ sector: Sector, in layout: Layout) -> CGRect? {
+        let span = sector.endAngle - sector.startAngle
+        guard span >= minimumLabelAngle,
+              sector.outerRadius - sector.innerRadius >= 20 else { return nil }
+        let middle = (sector.startAngle + sector.endAngle) / 2
+        let radius = (sector.innerRadius + sector.outerRadius) / 2
+        let point = CGPoint(
+            x: layout.center.x + cos(middle) * radius,
+            y: layout.center.y + sin(middle) * radius
+        )
+        let nameSize = (sector.label as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: 10, weight: .medium)])
+        let valueSize = (KBFormat.bytes(sector.size, units: byteUnitSystem) as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: 9)])
+        let width = max(nameSize.width, valueSize.width) + 6
+        let height = nameSize.height + valueSize.height + 4
+        return CGRect(x: point.x - width / 2, y: point.y - height / 2,
+                      width: width, height: height)
+    }
+
     private func tooltip(_ sector: Sector) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(sector.label)
@@ -496,7 +625,34 @@ struct RadialDiskMap: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(.quaternary.opacity(0.6), lineWidth: 1)
         }
+        .frame(maxWidth: 200, alignment: .leading)
         .allowsHitTesting(false)
+    }
+
+    private func contextNode(in layout: Layout) -> KBDiskNode? {
+        if isInsideCenter(hoverLocation, layout: layout) {
+            return focus
+        }
+        if let hoveredID,
+           let sector = layout.sectors.first(where: { $0.id == hoveredID }),
+           let node = sector.node, !node.isAggregate {
+            return node
+        }
+        if let selectedPath,
+           let sector = layout.sectors.first(where: { $0.node?.path == selectedPath }),
+           let node = sector.node, !node.isAggregate {
+            return node
+        }
+        return nil
+    }
+
+    private func showInFinder(_ node: KBDiskNode) {
+        let url = URL(fileURLWithPath: node.path)
+        if node.isDirectory {
+            NSWorkspace.shared.open(url)
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
     }
 
     // MARK: - Hit testing

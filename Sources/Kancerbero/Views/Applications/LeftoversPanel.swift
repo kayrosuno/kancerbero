@@ -214,8 +214,10 @@ struct LeftoversPanel: View {
             }
             .disabled(model.selectedBundle == nil)
 
-            Button("Move to Trash", action: onTrash)
-                .buttonStyle(.borderedProminent)
+            Button(action: onTrash) {
+                Label("Move to Trash", systemImage: "trash")
+            }
+            .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .disabled(model.isTrashing || model.selectedBundle == nil)
         }

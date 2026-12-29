@@ -89,21 +89,20 @@ struct InterfacesView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Text("Interfaces")
-                    .font(.system(size: 12, weight: .semibold))
-
                 TextField("Filter interfaces", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
                     .help("Filter by name, type, state, MAC or IP")
-
-                Spacer(minLength: 8)
 
                 Text(context)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .contentTransition(.numericText())
+                    .frame(width: 160, alignment: .leading)
+                Spacer().frame(width: 4)
+
+                Spacer(minLength: 8)
             }
 
             Table(displayRows, selection: selection, sortOrder: sortOrder) {
@@ -305,13 +304,16 @@ struct ConnectionsView: View {
                 Text(KBFormat.bytes(source.counters.txBytes)).monospacedDigit()
             }
             .width(min: 75, ideal: 80)
-            TableColumn("Rate", value: \KBNStatSource.rates.totalBytesPerSecond) { source in
-                Text(KBFormat.bitRate(source.rates.totalBytesPerSecond))
+            TableColumn("RX bit/s", value: \KBNStatSource.rates.rxBytesPerSecond) { source in
+                Text(KBFormat.bitRate(source.rates.rxBytesPerSecond))
                     .monospacedDigit()
-                    .help("RX \(KBFormat.bitRate(source.rates.rxBytesPerSecond)) · "
-                          + "TX \(KBFormat.bitRate(source.rates.txBytesPerSecond))")
             }
-            .width(min: 80, ideal: 96)
+            .width(min: 70, ideal: 84)
+            TableColumn("TX bit/s", value: \KBNStatSource.rates.txBytesPerSecond) { source in
+                Text(KBFormat.bitRate(source.rates.txBytesPerSecond))
+                    .monospacedDigit()
+            }
+            .width(min: 70, ideal: 84)
             TableColumn("Iface", value: \KBNStatSource.interfaceName) { source in
                 Text(source.interfaceName.isEmpty ? "—" : source.interfaceName).monospaced()
             }
@@ -322,21 +324,18 @@ struct ConnectionsView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Text("Connections")
-                    .font(.system(size: 12, weight: .semibold))
-
                 TextField("Filter process", text: connectionSearch)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
                     .help("Filter by process name or PID")
-
-                Spacer(minLength: 8)
 
                 Text(context)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .contentTransition(.numericText())
+                    .frame(width: 190, alignment: .leading)
+                Spacer().frame(width: 4)
 
                 Toggle("Resolve names", isOn: resolveNames)
                     .toggleStyle(.checkbox)
@@ -349,6 +348,8 @@ struct ConnectionsView: View {
                     }
                 }
                 .disabled(selectedSource == nil)
+
+                Spacer(minLength: 0)
             }
 
             Table(displayRows, selection: selection, sortOrder: sortOrder) {
@@ -414,7 +415,7 @@ struct ConnectionsView: View {
             : "—"
         TableClipboard.copy(
             headers: ["Process", "PID", "Guard", "Local", "Remote", "Proto",
-                      "State", "RX", "TX", "Rate", "Iface"],
+                      "State", "RX", "TX", "RX bit/s", "TX bit/s", "Iface"],
             rows: [[
                 source.processName.isEmpty ? "Unknown" : source.processName,
                 "\(source.pid)",
@@ -425,7 +426,8 @@ struct ConnectionsView: View {
                 source.stateDisplay,
                 KBFormat.bytes(source.counters.rxBytes),
                 KBFormat.bytes(source.counters.txBytes),
-                KBFormat.bitRate(source.rates.totalBytesPerSecond),
+                KBFormat.bitRate(source.rates.rxBytesPerSecond),
+                KBFormat.bitRate(source.rates.txBytesPerSecond),
                 source.interfaceName.isEmpty ? "—" : source.interfaceName
             ]])
     }
@@ -650,10 +652,16 @@ struct ProcessesView: View {
                                 ? KBFormat.bytes(row.counters.txBytes) : "—")
             }
             .width(min: 75, ideal: 90)
-            TableColumn("Rate", value: \ProcessInventoryRow.rates.totalBytesPerSecond) { row in
-                ProcessRateCell(row: row)
+            TableColumn("RX bit/s", value: \ProcessInventoryRow.rates.rxBytesPerSecond) { row in
+                ByteCounterCell(text: row.connectionCount > 0
+                                ? KBFormat.bitRate(row.rates.rxBytesPerSecond) : "—")
             }
-            .width(min: 70, ideal: 80)
+            .width(min: 70, ideal: 84)
+            TableColumn("TX bit/s", value: \ProcessInventoryRow.rates.txBytesPerSecond) { row in
+                ByteCounterCell(text: row.connectionCount > 0
+                                ? KBFormat.bitRate(row.rates.txBytesPerSecond) : "—")
+            }
+            .width(min: 70, ideal: 84)
             TableColumn("Path", value: \ProcessInventoryRow.process.path) { row in
                 ProcessPathCell(path: row.process.path)
             }
@@ -664,13 +672,17 @@ struct ProcessesView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Text("Processes")
-                    .font(.system(size: 12, weight: .semibold))
-
                 TextField("Filter processes", text: search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
                     .help("Filter by name, path, PID or user")
+                Text(context)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+                    .frame(width: 210, alignment: .leading)
+                Spacer().frame(width: 4)
 
                 Button("Inspect Selected") {
                     inspect(selectedRow?.process)
@@ -678,12 +690,6 @@ struct ProcessesView: View {
                 .disabled(selectedRow == nil)
 
                 Spacer()
-
-                Text(context)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
             }
 
             Table(displayRows, selection: selection, sortOrder: sortOrder) {
@@ -757,7 +763,7 @@ struct ProcessesView: View {
             : "—"
         TableClipboard.copy(
             headers: ["Process", "PID", "Guard", "Domain", "Protocols", "Type",
-                      "Flows", "RX", "TX", "Rate", "Path"],
+                      "Flows", "RX", "TX", "RX bit/s", "TX bit/s", "Path"],
             rows: [[
                 displayName(row),
                 "\(row.process.pid)",
@@ -768,7 +774,8 @@ struct ProcessesView: View {
                 hasFlows ? "\(row.connectionCount)" : "—",
                 hasFlows ? KBFormat.bytes(row.counters.rxBytes) : "—",
                 hasFlows ? KBFormat.bytes(row.counters.txBytes) : "—",
-                hasFlows ? KBFormat.bitRate(row.rates.totalBytesPerSecond) : "—",
+                hasFlows ? KBFormat.bitRate(row.rates.rxBytesPerSecond) : "—",
+                hasFlows ? KBFormat.bitRate(row.rates.txBytesPerSecond) : "—",
                 row.process.path.isEmpty ? "—" : row.process.path
             ]])
     }
@@ -905,20 +912,6 @@ private struct ByteCounterCell: View {
 
     var body: some View {
         Text(text).monospacedDigit()
-    }
-}
-
-private struct ProcessRateCell: View {
-    let row: ProcessInventoryRow
-
-    var body: some View {
-        Text(row.connectionCount > 0
-             ? KBFormat.bitRate(row.rates.totalBytesPerSecond) : "—")
-            .monospacedDigit()
-            .help(row.connectionCount > 0
-                  ? "RX \(KBFormat.bitRate(row.rates.rxBytesPerSecond)) · "
-                    + "TX \(KBFormat.bitRate(row.rates.txBytesPerSecond))"
-                  : "")
     }
 }
 

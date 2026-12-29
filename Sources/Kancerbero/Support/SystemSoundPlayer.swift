@@ -17,9 +17,25 @@ enum SystemSoundPlayer {
         return soundID
     }()
 
+    private static let popID: SystemSoundID? = {
+        var soundID: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(
+            URL(fileURLWithPath: "/System/Library/Sounds/Pop.aiff") as CFURL,
+            &soundID) == kAudioServicesNoError else {
+            return nil
+        }
+        return soundID
+    }()
+
     /// The crunch Finder plays when an item is moved to the Trash.
     static func playMoveToTrash() {
         guard let moveToTrashID else { return }
         AudioServicesPlaySystemSoundWithCompletion(moveToTrashID, nil)
+    }
+
+    /// Short pop used as negative feedback for double-clicking an idle service.
+    static func playPop() {
+        guard let popID else { return }
+        AudioServicesPlaySystemSoundWithCompletion(popID, nil)
     }
 }

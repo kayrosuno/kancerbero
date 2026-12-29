@@ -12,6 +12,15 @@ struct DiskChildrenTable: View {
     let onSelect: (KBDiskNode) -> Void
     /// Direct files retained for this directory by the scan, largest first.
     var files: [KBDiskFile] = []
+    /// Chip-dependent summary shown in the header (for example
+    /// "1,234 folders scanned").
+    var titleDetail: String? = nil
+    /// Paths checked for moving to the Trash.
+    let trashSelection: Set<String>
+    let trashButtonTitle: String
+    var excludedPaths: Set<String> = []
+    let onToggleSelection: (String, Bool) -> Void
+    let onTrash: () -> Void
 
     @Environment(\.byteUnitSystem) private var byteUnitSystem
 
@@ -20,12 +29,14 @@ struct DiskChildrenTable: View {
         return node.children
             .filter { showHidden || !$0.isHidden }
             .filter { showPackageContents || !$0.isPackage || $0.allocatedBytes > 0 }
+            .filter { !excludedPaths.contains($0.path) }
     }
 
     private var fileRows: [KBDiskNode] {
         guard filter != .folders else { return [] }
         return files
             .filter { showHidden || !$0.isHidden }
+            .filter { !excludedPaths.contains($0.path) }
             .map(KBDiskNode.init(displayFile:))
     }
 
@@ -46,16 +57,34 @@ struct DiskChildrenTable: View {
         return filter == .files ? retained : "\(rows.count) items · \(retained)"
     }
 
+    private var combinedHeaderText: String {
+        guard let titleDetail, !titleDetail.isEmpty else { return headerText }
+        return "\(titleDetail) · \(headerText)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("Contents")
                     .font(.system(size: 11, weight: .semibold))
                 Spacer()
-                Text(headerText)
+                Text(combinedHeaderText)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .lineLimit(1)
+                Divider().frame(height: 12)
+                Button {
+                    onTrash()
+                } label: {
+                    Label(trashButtonTitle, systemImage: "trash")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(trashSelection.isEmpty ? Color.secondary : Color.red)
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .disabled(trashSelection.isEmpty)
+                .help("Move the checked items to the Trash")
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
@@ -80,6 +109,22 @@ struct DiskChildrenTable: View {
                 }
             } else {
                 Table(rows, selection: tableSelection(rows: rows)) {
+                    TableColumn("") { child in
+                        Toggle("", isOn: Binding(
+                            get: { trashSelection.contains(child.path) },
+                            set: { checked in
+                                guard !child.isAggregate else { return }
+                                onToggleSelection(child.path, checked)
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.checkbox)
+                        .controlSize(.small)
+                        .disabled(child.isAggregate)
+                        .accessibilityLabel("Select \(child.name)")
+                    }
+                    .width(min: 22, ideal: 24)
+
                     TableColumn("Name") { child in
                         HStack(spacing: 6) {
                             Image(systemName: icon(for: child))
@@ -103,6 +148,11 @@ struct DiskChildrenTable: View {
                         }
                         .contextMenu {
                             Button("Reveal in Finder") { reveal(child) }
+                            if !child.isAggregate {
+                                Button("Get Info") {
+                                    FinderInfo.show(atPath: child.path)
+                                }
+                            }
                             Button("Copy Path") { copy(child.path) }
                             if child.isDirectory && !child.isAggregate {
                                 Divider()

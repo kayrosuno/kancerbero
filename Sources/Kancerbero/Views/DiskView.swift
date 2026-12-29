@@ -47,11 +47,36 @@ struct DiskView: View {
             HStack(spacing: 12) {
                 PillTabBar(selection: $tab, selectionAnimation: pillAnimation)
 
-                GraphModeSelector(
-                    mode: unitSystemBinding,
-                    accessibilityLabel: "Disk size units",
-                    help: "Show disk and file sizes in decimal (KB) or binary (KiB) units",
-                    legacyWidth: 150)
+                if tab == .volumes, let inventory = disk.inventory {
+                    SectionStatsStrip(
+                        accent: AppSection.disk.tint,
+                        stats: [
+                            SectionStat(id: "disks",
+                                        value: inventory.items.count,
+                                        title: "Disks",
+                                        systemImage: "internaldrive.fill",
+                                        tint: AppSection.disk.tint),
+                            SectionStat(id: "mounted",
+                                        value: inventory.mountedVolumes.count,
+                                        title: "Mounted",
+                                        systemImage: "externaldrive.fill",
+                                        tint: Color(red: 0.20, green: 0.70, blue: 0.62))
+                        ]
+                    )
+                    .transition(.opacity)
+                } else if tab == .filesystems {
+                    SectionStatsStrip(
+                        accent: AppSection.disk.tint,
+                        stats: [
+                            SectionStat(id: "mounted",
+                                        value: disk.filesystemSnapshot?.filesystems.count ?? 0,
+                                        title: "Mounted",
+                                        systemImage: "externaldrive.fill",
+                                        tint: Color(red: 0.20, green: 0.70, blue: 0.62))
+                        ]
+                    )
+                    .transition(.opacity)
+                }
 
                 Spacer()
                 if let label = contextLabel {
@@ -60,6 +85,13 @@ struct DiskView: View {
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                 }
+
+                GraphModeSelector(
+                    mode: unitSystemBinding,
+                    accessibilityLabel: "Disk size units",
+                    help: "Show disk and file sizes in decimal (KB) or binary (KiB) units",
+                    legacyWidth: 150,
+                    compact: true)
             }
 
             Group {
@@ -114,14 +146,9 @@ struct DiskView: View {
     private var contextLabel: String? {
         switch tab {
         case .volumes:
-            let disks = disk.inventory?.items.count ?? 0
-            let volumes = disk.inventory?.mountedVolumes.count ?? 0
-            return String(localized: "\(disks) disks", comment: "Disk tab summary")
-                + " · "
-                + String(localized: "\(volumes) mounted volumes", comment: "Disk tab summary")
+            return nil
         case .filesystems:
-            let systemCount = disk.filesystemSnapshot?.filesystems.count ?? 0
-            return String(localized: "\(systemCount) filesystems", comment: "Disk tab summary")
+            return nil
         case .analyzer:
             if disk.isScanning {
                 if let live = disk.liveSnapshot {

@@ -68,15 +68,18 @@ struct RoutesView: View {
 
     private var toolbar: some View {
         HStack(spacing: 10) {
-            Text("Routes")
-                .font(.system(size: 12, weight: .semibold))
-
             TextField("Filter routes", text: search)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 220)
                 .help("Filter by destination, gateway, flags, interface or family")
 
-            Spacer(minLength: 8)
+            Text(context)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .contentTransition(.numericText())
+                .frame(width: 130, alignment: .leading)
+            Spacer().frame(width: 4)
 
             if routeTable.isLoading {
                 ProgressView().controlSize(.mini)
@@ -92,12 +95,6 @@ struct RoutesView: View {
                 .controlSize(.small)
                 .help("Reverse-resolve the IP addresses of visible routes")
 
-            Text(context)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .contentTransition(.numericText())
-
             Button {
                 Task { await routeTable.refresh() }
             } label: {
@@ -106,6 +103,8 @@ struct RoutesView: View {
             .buttonStyle(.plain)
             .help("Refresh routes")
             .accessibilityLabel("Refresh routes")
+
+            Spacer(minLength: 0)
         }
     }
 

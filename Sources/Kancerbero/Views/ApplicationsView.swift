@@ -99,9 +99,9 @@ struct ApplicationsView: View {
 
             HStack(alignment: .center, spacing: 12) {
                 PillTabBar(selection: $tab, selectionAnimation: pillAnimation)
-                Spacer(minLength: 8)
                 sectionStats
                     .transition(.opacity)
+                Spacer(minLength: 8)
             }
 
             Group {
@@ -395,77 +395,5 @@ struct ApplicationsView: View {
             || item.hasPrefix(home + "/Library/Group Containers/")
             || item.hasPrefix(home + "/Library/Application Scripts/")
             || item.hasPrefix("/Library/Containers/")
-    }
-}
-
-private struct SectionStat: Identifiable {
-    let id: String
-    let value: Int
-    let title: LocalizedStringKey
-    let systemImage: String
-    let tint: Color
-}
-
-/// Large at-a-glance counters shown beside the tab pills. Each number keeps
-/// its own tint while the container picks up the selected tab's accent.
-private struct SectionStatsStrip: View {
-    let accent: Color
-    let stats: [SectionStat]
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
-                if index > 0 {
-                    Rectangle()
-                        .fill(.quaternary.opacity(0.7))
-                        .frame(width: 1, height: 30)
-                }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: stat.systemImage)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(stat.tint)
-                        Text(stat.value.formatted())
-                            .font(.system(size: 22, weight: .semibold,
-                                          design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                            .contentTransition(.numericText())
-                    }
-                    Text(stat.title)
-                        .font(.system(size: 9, weight: .semibold))
-                        .textCase(.uppercase)
-                        .tracking(0.6)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(stat.value) \(stat.title)")
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
-        .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: [accent.opacity(0.12), .clear],
-                                     startPoint: .topLeading,
-                                     endPoint: .bottomTrailing))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [accent.opacity(0.35),
-                                 Color.primary.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
-        .accessibilityElement(children: .contain)
     }
 }

@@ -2,6 +2,34 @@ import Foundation
 import Observation
 import KancerberoCore
 
+/// Session-only column widths for the Applications inventory table.
+struct ApplicationsColumnWidths: Equatable {
+    var name: CGFloat = 200
+    var identifier: CGFloat = 200
+    var kind: CGFloat = 90
+    var source: CGFloat = 70
+    var size: CGFloat = 70
+
+    static let nameRange: ClosedRange<CGFloat> = 120...420
+    static let identifierRange: ClosedRange<CGFloat> = 100...420
+    static let kindRange: ClosedRange<CGFloat> = 60...180
+    static let sourceRange: ClosedRange<CGFloat> = 55...160
+    static let sizeRange: ClosedRange<CGFloat> = 55...140
+
+    static func clamp(_ value: CGFloat,
+                      to range: ClosedRange<CGFloat>) -> CGFloat {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+}
+
+enum ApplicationsSortColumn: String, Sendable {
+    case name
+    case identifier
+    case kind
+    case scope
+    case size
+}
+
 @MainActor
 @Observable
 final class ApplicationsModel {
@@ -13,6 +41,9 @@ final class ApplicationsModel {
     var kindFilter = Set(KBAppKind.allCases)
     var scopeFilter = Set(KBAppScope.allCases)
     var selectedPath: String?
+    var sortColumn: ApplicationsSortColumn = .name
+    var sortAscending = true
+    var columnWidths = ApplicationsColumnWidths()
 
     var leftovers: [KBLeftover] = []
     var isScanningLeftovers = false
@@ -72,10 +103,59 @@ final class ApplicationsModel {
 
     var visibleBundles: [KBAppBundle] {
         let query = normalizedQuery
-        return bundles.filter { bundle in
+        let filtered = bundles.filter { bundle in
             kindFilter.contains(bundle.kind)
                 && matchesBaseFacets(bundle, query: query)
         }
+        return filtered.sorted(by: precedes)
+    }
+
+    func sort(by column: ApplicationsSortColumn) {
+        if sortColumn == column {
+            sortAscending.toggle()
+        } else {
+            sortColumn = column
+            sortAscending = true
+        }
+    }
+
+    private func precedes(_ lhs: KBAppBundle, _ rhs: KBAppBundle) -> Bool {
+        if sortColumn == .size {
+            switch (lhs.sizeBytes, rhs.sizeBytes) {
+            case let (left?, right?) where left != right:
+                return sortAscending ? left < right : left > right
+            case (.some, .none):
+                return true
+            case (.none, .some):
+                return false
+            default:
+                break
+            }
+        } else {
+            let order: ComparisonResult
+            switch sortColumn {
+            case .name:
+                order = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            case .identifier:
+                order = (lhs.bundleIdentifier ?? lhs.path)
+                    .localizedCaseInsensitiveCompare(rhs.bundleIdentifier ?? rhs.path)
+            case .kind:
+                order = lhs.kind.title.localizedCaseInsensitiveCompare(rhs.kind.title)
+            case .scope:
+                order = lhs.scope.title.localizedCaseInsensitiveCompare(rhs.scope.title)
+            case .size:
+                order = .orderedSame
+            }
+            if order != .orderedSame {
+                return sortAscending ? order == .orderedAscending : order == .orderedDescending
+            }
+        }
+
+        let byName = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+        if byName != .orderedSame {
+            return byName == .orderedAscending
+        }
+        return lhs.path < rhs.path
     }
 
     private func matchesBaseFacets(_ bundle: KBAppBundle, query: String) -> Bool {
