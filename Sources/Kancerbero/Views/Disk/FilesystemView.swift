@@ -22,7 +22,7 @@ struct FilesystemView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             header
 
             if let error = disk.filesystemError {
@@ -50,7 +50,7 @@ struct FilesystemView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
-        .padding(12)
+        .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)

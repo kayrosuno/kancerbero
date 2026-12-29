@@ -57,12 +57,6 @@ struct DiskDeviceTable: View {
         }
     }
 
-    private var diskTint: Color { AppSection.disk.tint }
-
-    private var softTeal: Color {
-        Color(.sRGB, red: 0.200, green: 0.702, blue: 0.620, opacity: 1)
-    }
-
     private var search: Binding<String> {
         Binding(
             get: { ui.disk.volumesDiskSearch },
@@ -145,32 +139,15 @@ struct DiskDeviceTable: View {
             header
             table
         }
-        .padding(6)
+        .padding(8)
         .background {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .fill(.regularMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                        .fill(LinearGradient(
-                            colors: [diskTint.opacity(0.07),
-                                     softTeal.opacity(0.035),
-                                     .clear],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing))
-                }
         }
         .overlay {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [diskTint.opacity(0.26),
-                                 softTeal.opacity(0.18),
-                                 Color.white.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing),
-                    lineWidth: 1)
+                .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
         .accessibilityLabel("Physical disks")
     }
 
