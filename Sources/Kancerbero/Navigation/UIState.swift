@@ -338,6 +338,8 @@ struct DiskUIState: Equatable {
     var analyzerLargestFilesHeight: CGFloat = DiskAnalyzerSplit.defaultLargestHeight
     /// User dismissed the analyzer's denied/cloud notices; reset on a new scan.
     var analyzerNoticesDismissed = false
+    /// Session-only share of the Analyzer width given to the right panel.
+    var analyzerRightFraction: CGFloat = DiskAnalyzerPanelSplit.defaultRightFraction
     /// nil means "use DiskModel.scanRootPath".
     var analyzerPathDraft: String?
 

@@ -20,6 +20,8 @@ struct RadialDiskMap: View {
     let onSelect: (KBDiskNode) -> Void
     let onPick: (KBDiskNode?) -> Void
     let onCenterTap: () -> Void
+    /// Paths already moved to the Trash: removed from the map until a rescan.
+    var excludedPaths: Set<String> = []
 
     @Environment(\.byteUnitSystem) private var byteUnitSystem
 
@@ -164,17 +166,20 @@ struct RadialDiskMap: View {
         let start = -Double.pi / 2
         let end = 3 * Double.pi / 2
         let isRootVolume = focus.id == root.id && (volumeCapacity ?? 0) > 0
-        let total = isRootVolume
+        let excludedBytes = excludedDirectBytes(of: focus)
+        let baseTotal = isRootVolume
             ? max(focus.allocatedBytes, volumeCapacity ?? 0)
             : max(focus.allocatedBytes, 1)
+        let total = max(baseTotal > excludedBytes ? baseTotal - excludedBytes : 1, 1)
 
         let visible = focus.children
-            .filter { showHidden || !$0.isHidden }
+            .filter { (showHidden || !$0.isHidden) && !isExcluded($0.path) }
             .sorted { $0.allocatedBytes > $1.allocatedBytes }
-        // The largest top-level child bounds every descendant's size, so it
-        // gives a stable scale for the whole scan at any ring level.
-        let referenceSize = max(root.children.map(\.allocatedBytes).max()
-                                ?? root.allocatedBytes, 1)
+        // Recalculate the color scale from what is visible right now: the
+        // largest direct child of the focused folder bounds every displayed
+        // ring, so tones adapt as the user drills in or up.
+        let referenceSize = max(visible.first?.allocatedBytes
+                                ?? focus.allocatedBytes, 1)
 
         var angle = start
         for (index, child) in visible.enumerated() {
@@ -211,7 +216,7 @@ struct RadialDiskMap: View {
         }
 
         if !showHidden {
-            let hidden = focus.children.filter(\.isHidden)
+            let hidden = focus.children.filter { $0.isHidden && !isExcluded($0.path) }
             let hiddenSize = hidden.reduce(UInt64(0)) { $0 &+ $1.allocatedBytes }
             if hiddenSize > 0 {
                 let span = (end - start) * Double(hiddenSize) / Double(total)
@@ -233,7 +238,7 @@ struct RadialDiskMap: View {
 
         let visibleSize = visible.reduce(UInt64(0)) { $0 &+ $1.allocatedBytes }
         let hiddenSize = showHidden ? 0 : focus.children
-            .filter(\.isHidden)
+            .filter { $0.isHidden && !isExcluded($0.path) }
             .reduce(UInt64(0)) { $0 &+ $1.allocatedBytes }
         let accounted = visibleSize &+ hiddenSize
         let residual = total > accounted ? total - accounted : 0
@@ -244,6 +249,7 @@ struct RadialDiskMap: View {
         // residual, so the ring still spans exactly [-pi/2, 3pi/2).
         var injectedFileSize: UInt64 = 0
         if let selectedFile,
+           !isExcluded(selectedFile.path),
            (selectedFile.path as NSString).deletingLastPathComponent == focus.path {
             let candidate = min(selectedFile.allocatedBytes, residual)
             let span = (end - start) * Double(candidate) / Double(total)
@@ -294,6 +300,19 @@ struct RadialDiskMap: View {
                       canvasRadius: canvasRadius, canvasSize: size)
     }
 
+    private func isExcluded(_ path: String) -> Bool {
+        guard !excludedPaths.isEmpty else { return false }
+        if excludedPaths.contains(path) { return true }
+        return excludedPaths.contains { path.hasPrefix($0 + "/") }
+    }
+
+    private func excludedDirectBytes(of node: KBDiskNode) -> UInt64 {
+        guard !excludedPaths.isEmpty else { return 0 }
+        return node.children
+            .filter { isExcluded($0.path) }
+            .reduce(UInt64(0)) { $0 &+ $1.allocatedBytes }
+    }
+
     private func appendChildren(of node: KBDiskNode,
                                 depth: Int,
                                 start: Double,
@@ -303,9 +322,11 @@ struct RadialDiskMap: View {
                                 referenceSize: UInt64,
                                 sectors: inout [Sector]) {
         guard depth < maxDepth else { return }
-        let total = max(node.allocatedBytes, 1)
+        let excludedBytes = excludedDirectBytes(of: node)
+        let total = max(node.allocatedBytes > excludedBytes
+                        ? node.allocatedBytes - excludedBytes : 1, 1)
         let visible = node.children
-            .filter { showHidden || !$0.isHidden }
+            .filter { (showHidden || !$0.isHidden) && !isExcluded($0.path) }
             .sorted { $0.allocatedBytes > $1.allocatedBytes }
         guard !visible.isEmpty else { return }
 
@@ -345,7 +366,7 @@ struct RadialDiskMap: View {
         }
 
         if !showHidden {
-            let hidden = node.children.filter(\.isHidden)
+            let hidden = node.children.filter { $0.isHidden && !isExcluded($0.path) }
             let hiddenSize = hidden.reduce(UInt64(0)) { $0 &+ $1.allocatedBytes }
             if hiddenSize > 0 {
                 let span = (end - start) * Double(hiddenSize) / Double(total)

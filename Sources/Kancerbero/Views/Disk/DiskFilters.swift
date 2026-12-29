@@ -134,6 +134,26 @@ extension KBDiskItem {
     }
 }
 
+/// Fraction of the Analyzer's horizontal split given to the right panel
+/// (chips + Contents / Largest files).
+enum DiskAnalyzerPanelSplit {
+    static let dividerWidth: CGFloat = 10
+    static let leftMinimumWidth: CGFloat = 280
+    static let rightMinimumWidth: CGFloat = 360
+    static let defaultRightFraction: CGFloat = 0.44
+
+    static func clampedFraction(_ fraction: CGFloat,
+                                availableWidth: CGFloat) -> CGFloat {
+        guard availableWidth > 0, fraction.isFinite else {
+            return defaultRightFraction
+        }
+        let lower = rightMinimumWidth / availableWidth
+        let upper = 1 - leftMinimumWidth / availableWidth
+        guard lower < upper else { return defaultRightFraction }
+        return min(max(fraction, lower), upper)
+    }
+}
+
 /// Layout constants and clamping for the Analyzer's two right-hand tables.
 enum DiskAnalyzerSplit {
     /// Height of the horizontal divider row; the 1 pt line is centered in it

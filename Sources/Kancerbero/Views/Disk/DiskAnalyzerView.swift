@@ -50,6 +50,7 @@ struct DiskAnalyzerView: View {
     @State private var trashedPaths: Set<String> = []
     @State private var pendingTrash: AnalyzerTrashRequest?
     @State private var trashError: String?
+    @State private var trashErrorDialog: AnalyzerTrashError?
     @State private var pendingSelectionSwitch: PendingTrashSelection?
 
     var body: some View {
@@ -61,7 +62,12 @@ struct DiskAnalyzerView: View {
             }
 
             if let trashError {
-                banner(trashError, icon: "trash.slash.fill", tint: .orange)
+                trashErrorBanner(trashError)
+                    .sheet(item: $trashErrorDialog) { error in
+                        AnalyzerTrashErrorSheet(error: error) {
+                            trashErrorDialog = nil
+                        }
+                    }
             }
 
             if disk.isScanning {
@@ -94,14 +100,12 @@ struct DiskAnalyzerView: View {
                     banner("Scanning a network volume; this can be slow.",
                            icon: "wifi", tint: .orange)
                 }
-                HStack(spacing: 12) {
+                panelSplit(panelSnapshot: disk.scanSnapshot ?? tableSnapshot) {
                     mapCard(snapshot)
-                    rightColumn(panelSnapshot: disk.scanSnapshot ?? tableSnapshot)
                 }
             } else {
-                HStack(spacing: 12) {
+                panelSplit(panelSnapshot: nil) {
                     emptyMapCard
-                    rightColumn(panelSnapshot: nil)
                 }
             }
         }
@@ -112,20 +116,24 @@ struct DiskAnalyzerView: View {
                 trashedPaths = []
                 pendingTrash = nil
                 trashError = nil
+                trashErrorDialog = nil
             }
         }
-        .alert(trashConfirmTitle, isPresented: Binding(
+        .sheet(isPresented: Binding(
             get: { pendingTrash != nil },
             set: { if !$0 { pendingTrash = nil } }
         )) {
-            Button("Cancel", role: .cancel) { pendingTrash = nil }
-            Button("Move to Trash", role: .destructive) {
-                guard let request = pendingTrash else { return }
-                pendingTrash = nil
-                Task { await performTrash(request) }
+            if let request = pendingTrash {
+                AnalyzerTrashConfirmSheet(
+                    request: request,
+                    byteUnitSystem: byteUnitSystem,
+                    onCancel: { pendingTrash = nil },
+                    onConfirm: {
+                        pendingTrash = nil
+                        Task { await performTrash(request) }
+                    }
+                )
             }
-        } message: {
-            Text(trashSummary(pendingTrash?.items ?? []))
         }
         .confirmationDialog(
             "Clear the previous selection?",
@@ -361,23 +369,6 @@ struct DiskAnalyzerView: View {
         }
     }
 
-    private var trashConfirmTitle: String {
-        let count = pendingTrash?.items.count ?? 0
-        return count == 1
-            ? String(localized: "Move 1 item to the Trash?", comment: "Analyzer trash confirmation")
-            : String(localized: "Move \(count) items to the Trash?", comment: "Analyzer trash confirmation")
-    }
-
-    private func trashSummary(_ items: [AnalyzerTrashCandidate]) -> String {
-        guard !items.isEmpty else { return "" }
-        let total = items.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
-        let lines = items.prefix(8).map { item in
-            "\(item.path)  (\(KBFormat.bytes(item.sizeBytes, units: byteUnitSystem)))"
-        }.joined(separator: "\n")
-        let more = items.count > 8 ? "\n…and \(items.count - 8) more" : ""
-        return "\(KBFormat.bytes(total, units: byteUnitSystem)) total\n\n\(lines)\(more)"
-    }
-
     private func trashCandidates(for paths: Set<String>,
                                  in snapshot: KBDiskScanSnapshot) -> [AnalyzerTrashCandidate] {
         var items: [AnalyzerTrashCandidate] = []
@@ -446,7 +437,42 @@ struct DiskAnalyzerView: View {
         }
         trashSelection = []
         if !failed.isEmpty {
-            trashError = failed.joined(separator: "\n")
+            let message = failed.joined(separator: "\n")
+            trashError = message
+            trashErrorDialog = AnalyzerTrashError(message: message)
+        }
+    }
+
+    private func trashErrorBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "trash.slash.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Spacer(minLength: 6)
+            Button {
+                trashError = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .fill(.regularMaterial)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
         }
     }
 
@@ -486,6 +512,46 @@ struct DiskAnalyzerView: View {
         listedFiles = [path: files]
     }
 
+    private func panelSplit<Left: View>(
+        panelSnapshot: KBDiskScanSnapshot?,
+        @ViewBuilder left: () -> Left
+    ) -> some View {
+        let leftContent = left()
+        return GeometryReader { proxy in
+            let available = max(0, proxy.size.width
+                                - DiskAnalyzerPanelSplit.dividerWidth)
+            let fraction = DiskAnalyzerPanelSplit.clampedFraction(
+                ui.disk.analyzerRightFraction, availableWidth: available)
+            let rightWidth = (available * fraction)
+                .rounded(.toNearestOrAwayFromZero)
+            let leftWidth = max(0, available - rightWidth)
+
+            HStack(spacing: 0) {
+                leftContent
+                    .frame(width: leftWidth, height: proxy.size.height)
+
+                PanelResizeDivider(
+                    height: proxy.size.height,
+                    width: DiskAnalyzerPanelSplit.dividerWidth,
+                    fraction: fraction,
+                    availableWidth: available,
+                    accessibilityLabel: "Resize analyzer panels",
+                    help: "Drag to resize the map and tables",
+                    clamp: {
+                        DiskAnalyzerPanelSplit.clampedFraction(
+                            $0, availableWidth: available)
+                    },
+                    onResize: { ui.disk.analyzerRightFraction = $0 }
+                )
+
+                rightColumn(panelSnapshot: panelSnapshot)
+                    .frame(width: rightWidth, height: proxy.size.height)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height,
+                   alignment: .leading)
+        }
+    }
+
     private func rightColumn(panelSnapshot: KBDiskScanSnapshot?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PillTabBar(selection: focusBinding)
@@ -495,8 +561,7 @@ struct DiskAnalyzerView: View {
                 scanningPanel
             }
         }
-        .frame(width: 460)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func chipDetail(_ snapshot: KBDiskScanSnapshot) -> String {
@@ -538,7 +603,8 @@ struct DiskAnalyzerView: View {
                         guard let node = disk.currentNode,
                               node.id != snapshot.root.id else { return }
                         disk.drillUp()
-                    }
+                    },
+                    excludedPaths: trashedPaths
                 )
                 .id(node.id)
                 .padding(8)
@@ -1071,4 +1137,118 @@ private struct AnalyzerTrashRequest: Identifiable {
 private struct PendingTrashSelection: Identifiable {
     let path: String
     var id: String { path }
+}
+
+
+private struct AnalyzerTrashConfirmSheet: View {
+    let request: AnalyzerTrashRequest
+    let byteUnitSystem: KBByteUnitSystem
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    private var totalBytes: UInt64 {
+        request.items.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
+    }
+
+    private var title: String {
+        request.items.count == 1
+            ? String(localized: "Move 1 item to the Trash?", comment: "Analyzer trash confirmation")
+            : String(localized: "Move \(request.items.count) items to the Trash?", comment: "Analyzer trash confirmation")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.system(size: 16, weight: .semibold))
+
+            Text("\(request.items.count) items · \(KBFormat.bytes(totalBytes, units: byteUnitSystem)) total")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+
+            ScrollView([.vertical, .horizontal]) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(request.items) { item in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(item.path)
+                                .font(.system(size: 11, design: .monospaced))
+                                .fixedSize(horizontal: true, vertical: false)
+                            Text(KBFormat.bytes(item.sizeBytes, units: byteUnitSystem))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                }
+                .padding(10)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: min(max(CGFloat(request.items.count) * 20 + 24, 60), 320))
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(.quaternary.opacity(0.25))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Move to Trash", action: onConfirm)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 600)
+    }
+}
+
+
+private struct AnalyzerTrashError: Identifiable {
+    let id = UUID()
+    let message: String
+}
+
+private struct AnalyzerTrashErrorSheet: View {
+    let error: AnalyzerTrashError
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Some items could not be moved to the Trash",
+                  systemImage: "trash.slash.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.orange)
+
+            ScrollView([.vertical, .horizontal]) {
+                Text(error.message)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(10)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: min(max(CGFloat(error.message.split(separator: "\n").count) * 18 + 30, 80), 320))
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(.quaternary.opacity(0.25))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(.quaternary.opacity(0.5), lineWidth: 1)
+            }
+
+            HStack {
+                Spacer()
+                Button("OK", action: onClose)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 600)
+    }
 }
