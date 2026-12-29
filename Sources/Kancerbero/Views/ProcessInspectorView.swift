@@ -426,35 +426,40 @@ struct ProcessInspectorWindowView: View {
     }
 
     private func heroBackground(_ process: KBProcessInfo) -> some View {
-        ZStack {
-            LinearGradient(
-                colors: [headerTint.opacity(0.34), headerTint.opacity(0.10),
-                         .clear],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing)
-            RadialGradient(colors: [headerTint.opacity(0.28), .clear],
-                           center: .topLeading,
-                           startRadius: 8,
-                           endRadius: 380)
-            LinearGradient(colors: [.white.opacity(0.08), .clear],
-                           startPoint: .top,
-                           endPoint: .bottom)
-            Image(systemName: processSymbol(process))
-                .font(.system(size: 150, weight: .bold))
-                .foregroundStyle(headerTint.opacity(0.14))
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .offset(x: 34, y: 10)
-                .allowsHitTesting(false)
+        GeometryReader { proxy in
+            ZStack {
+                LinearGradient(
+                    colors: [headerTint.opacity(0.34), headerTint.opacity(0.10),
+                             .clear],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                RadialGradient(colors: [headerTint.opacity(0.28), .clear],
+                               center: .topLeading,
+                               startRadius: 8,
+                               endRadius: 380)
+                LinearGradient(colors: [.white.opacity(0.08), .clear],
+                               startPoint: .top,
+                               endPoint: .bottom)
+                Image(systemName: processSymbol(process))
+                    .font(.system(size: 150, weight: .bold))
+                    .foregroundStyle(headerTint.opacity(0.14))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .offset(x: 34, y: 10)
+                    .allowsHitTesting(false)
+            }
+            // GeometryReader fixes the background to the exact header size so
+            // the 150 pt decorative glyph can never spill behind the tabs.
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [headerTint.opacity(0.7), headerTint.opacity(0.12),
+                             .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing)
+                    .frame(height: 1)
+            }
         }
-        .overlay(alignment: .bottom) {
-            LinearGradient(
-                colors: [headerTint.opacity(0.7), headerTint.opacity(0.12),
-                         .clear],
-                startPoint: .leading,
-                endPoint: .trailing)
-                .frame(height: 1)
-        }
-        .clipped()
     }
 
     private var endedView: some View {

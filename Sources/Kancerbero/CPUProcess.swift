@@ -20,6 +20,7 @@ struct CPUProcessRow: Identifiable, Hashable, Sendable {
     var gpuTimeSortValue: UInt64 { gpuTimeNanoseconds ?? 0 }
     var residentSortValue: UInt64 { process.usage?.residentBytes ?? 0 }
     var virtualSortValue: UInt64 { process.usage?.virtualBytes ?? 0 }
+    var footprintSortValue: UInt64 { process.usage?.physFootprintBytes ?? 0 }
     var prioritySortValue: Int32 { process.usage?.priority ?? Int32.max }
     var niceSortValue: Int32 { process.nice ?? 0 }
     var threadsSortValue: Int { process.usage?.threads ?? 0 }
@@ -64,6 +65,10 @@ struct CPUProcessRow: Identifiable, Hashable, Sendable {
 
     var virtualText: String {
         process.usage.map { KBFormat.bytes($0.virtualBytes) } ?? "—"
+    }
+
+    var footprintText: String {
+        process.usage?.physFootprintBytes.map { KBFormat.bytes($0) } ?? "—"
     }
 
     var cpuText: String {

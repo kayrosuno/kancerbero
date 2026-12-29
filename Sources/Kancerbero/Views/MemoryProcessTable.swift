@@ -84,6 +84,8 @@ struct MemoryProcessTable: View {
                 pidColumn
                 userColumn
                 residentColumn
+                virtualColumn
+                assignedColumn
                 memoryColumn
                 threadsColumn
             }
@@ -126,26 +128,48 @@ struct MemoryProcessTable: View {
                 .lineLimit(1)
                 .help(row.process.path.isEmpty ? row.commandText : row.process.path)
         }
-        .width(min: 160, ideal: 320)
+        .width(min: 140, ideal: 260)
     }
 
     private var residentColumn: some TableColumnContent<CPUProcessRow,
                                                         KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Memory", value: \.residentSortValue) { row in
+        TableColumn("Resident", value: \.residentSortValue) { row in
             Text(row.residentText)
                 .monospacedDigit()
+                .help("Resident memory currently held in physical RAM.")
         }
-        .width(min: 80, ideal: 100)
+        .width(min: 66, ideal: 80)
+    }
+
+    private var virtualColumn: some TableColumnContent<CPUProcessRow,
+                                                       KeyPathComparator<CPUProcessRow>> {
+        TableColumn("Virtual", value: \.virtualSortValue) { row in
+            Text(row.virtualText)
+                .monospacedDigit()
+                .help("Virtual memory reserved in the process address space; not necessarily backed by RAM.")
+        }
+        .width(min: 66, ideal: 80)
+    }
+
+    private var assignedColumn: some TableColumnContent<CPUProcessRow,
+                                                        KeyPathComparator<CPUProcessRow>> {
+        TableColumn("Assigned", value: \.footprintSortValue) { row in
+            Text(row.footprintText)
+                .monospacedDigit()
+                .help("Physical memory footprint assigned to the process (Activity Monitor memory).")
+        }
+        .width(min: 66, ideal: 80)
     }
 
     private var memoryColumn: some TableColumnContent<CPUProcessRow,
                                                       KeyPathComparator<CPUProcessRow>> {
-        TableColumn("MEM%", value: \.memorySortValue) { row in
+        TableColumn("Mem %", value: \.memorySortValue) { row in
             Text(row.memoryText)
                 .monospacedDigit()
                 .foregroundStyle(memoryColor(row.memoryPercent))
+                .help("Resident memory as a percentage of physical RAM.")
         }
-        .width(min: 55, ideal: 65)
+        .width(min: 50, ideal: 58)
     }
 
     private var threadsColumn: some TableColumnContent<CPUProcessRow,
@@ -153,8 +177,9 @@ struct MemoryProcessTable: View {
         TableColumn("Threads", value: \.threadsSortValue) { row in
             Text(row.threadsText)
                 .monospacedDigit()
+                .help("Number of threads in the process.")
         }
-        .width(min: 55, ideal: 70)
+        .width(min: 50, ideal: 60)
     }
 
     private var pidColumn: some TableColumnContent<CPUProcessRow,
@@ -162,8 +187,9 @@ struct MemoryProcessTable: View {
         TableColumn("PID", value: \.process.pid) { row in
             Text(String(row.process.pid))
                 .monospacedDigit()
+                .help("Process identifier (PID).")
         }
-        .width(min: 50, ideal: 60)
+        .width(min: 44, ideal: 52)
     }
 
     private var userColumn: some TableColumnContent<CPUProcessRow,
@@ -171,8 +197,9 @@ struct MemoryProcessTable: View {
         TableColumn("USER", value: \.userSortValue) { row in
             Text(model.userName(for: row.process.uid))
                 .lineLimit(1)
+                .help("User that owns the process.")
         }
-        .width(min: 70, ideal: 110)
+        .width(min: 60, ideal: 80)
     }
 
     private var selectedRow: CPUProcessRow? {

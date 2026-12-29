@@ -176,11 +176,17 @@ struct CPUProcessTable: View {
                 commandCell(row, layout: layout)
             }
             .width(min: 110, ideal: 140)
-            pidColumn
-            userColumn
-            priorityColumn
-            virtualColumn
-            residentColumn
+            Group {
+                pidColumn
+                userColumn
+                priorityColumn
+            }
+            Group {
+                virtualColumn
+                residentColumn
+                threadsColumn
+                footprintColumn
+            }
             stateColumn
             cpuAndGPUColumns
         }
@@ -206,7 +212,7 @@ struct CPUProcessTable: View {
         TableColumn("PID", value: \.process.pid) { row in
             pidCell(row)
         }
-        .width(min: 44, ideal: 52)
+        .width(min: 36, ideal: 40)
     }
 
     private var userColumn: some TableColumnContent<CPUProcessRow,
@@ -214,7 +220,7 @@ struct CPUProcessTable: View {
         TableColumn("USER", value: \.userSortValue) { row in
             userCell(row)
         }
-        .width(min: 60, ideal: 74)
+        .width(min: 48, ideal: 56)
     }
 
     private var priorityColumn: some TableColumnContent<CPUProcessRow,
@@ -222,31 +228,51 @@ struct CPUProcessTable: View {
         TableColumn("PRI/NI", value: \.prioritySortValue) { row in
             priorityCell(row)
         }
-        .width(min: 50, ideal: 56)
+        .width(min: 38, ideal: 42)
     }
 
     private var virtualColumn: some TableColumnContent<CPUProcessRow,
                                                        KeyPathComparator<CPUProcessRow>> {
-        TableColumn("VIRT", value: \.virtualSortValue) { row in
+        TableColumn("Virtual", value: \.virtualSortValue) { row in
             numericText(row.virtualText)
+                .help("Virtual memory reserved in the process address space; not necessarily backed by RAM.")
         }
-        .width(min: 60, ideal: 66)
+        .width(min: 46, ideal: 52)
     }
 
     private var residentColumn: some TableColumnContent<CPUProcessRow,
                                                         KeyPathComparator<CPUProcessRow>> {
-        TableColumn("RES", value: \.residentSortValue) { row in
+        TableColumn("Resident", value: \.residentSortValue) { row in
             numericText(row.residentText)
+                .help("Resident memory currently held in physical RAM.")
         }
-        .width(min: 60, ideal: 66)
+        .width(min: 46, ideal: 52)
+    }
+
+    private var threadsColumn: some TableColumnContent<CPUProcessRow,
+                                                       KeyPathComparator<CPUProcessRow>> {
+        TableColumn("Threads", value: \.threadsSortValue) { row in
+            numericText(row.threadsText)
+                .help("Number of threads in the process.")
+        }
+        .width(min: 28, ideal: 32)
+    }
+
+    private var footprintColumn: some TableColumnContent<CPUProcessRow,
+                                                         KeyPathComparator<CPUProcessRow>> {
+        TableColumn("Assigned", value: \.footprintSortValue) { row in
+            numericText(row.footprintText)
+                .help("Physical memory footprint assigned to the process (Activity Monitor memory).")
+        }
+        .width(min: 46, ideal: 52)
     }
 
     private var stateColumn: some TableColumnContent<CPUProcessRow,
                                                      KeyPathComparator<CPUProcessRow>> {
-        TableColumn("S/THR", value: \.stateSortValue) { row in
+        TableColumn("S", value: \.stateSortValue) { row in
             stateCell(row)
         }
-        .width(min: 40, ideal: 48)
+        .width(min: 20, ideal: 24)
     }
 
     private var cpuColumnView: some TableColumnContent<CPUProcessRow,
@@ -254,23 +280,25 @@ struct CPUProcessTable: View {
         TableColumn("CPU%", value: \.cpuSortValue) { row in
             cpuCell(row)
         }
-        .width(min: 50, ideal: 56)
+        .width(min: 42, ideal: 48)
     }
 
     private var memoryColumn: some TableColumnContent<CPUProcessRow,
                                                       KeyPathComparator<CPUProcessRow>> {
-        TableColumn("MEM%", value: \.memorySortValue) { row in
+        TableColumn("Mem %", value: \.memorySortValue) { row in
             numericText(row.memoryText)
+                .help("Resident memory as a percentage of physical RAM.")
         }
-        .width(min: 50, ideal: 56)
+        .width(min: 42, ideal: 46)
     }
 
     private var timeColumn: some TableColumnContent<CPUProcessRow,
                                                     KeyPathComparator<CPUProcessRow>> {
         TableColumn("TIME+", value: \.timeSortValue) { row in
             numericText(row.timeText)
+                .help("Cumulative CPU time consumed by the process.")
         }
-        .width(min: 60, ideal: 66)
+        .width(min: 54, ideal: 60)
     }
 
     private var gpuColumn: some TableColumnContent<CPUProcessRow,
@@ -278,7 +306,7 @@ struct CPUProcessTable: View {
         TableColumn("%GPU", value: \.gpuSortValue) { row in
             gpuCell(row)
         }
-        .width(min: 50, ideal: 56)
+        .width(min: 40, ideal: 44)
     }
 
     private var gpuTimeColumn: some TableColumnContent<CPUProcessRow,
@@ -286,7 +314,7 @@ struct CPUProcessTable: View {
         TableColumn("GPU Time", value: \.gpuTimeSortValue) { row in
             gpuTimeCell(row)
         }
-        .width(min: 64, ideal: 72)
+        .width(min: 54, ideal: 60)
     }
 
     /// SwiftUI's TableColumnBuilder accepts at most ten top-level columns.
@@ -307,11 +335,13 @@ struct CPUProcessTable: View {
     private func pidCell(_ row: CPUProcessRow) -> some View {
         Text(String(row.process.pid))
             .monospacedDigit()
+            .help("Process identifier (PID).")
     }
 
     private func userCell(_ row: CPUProcessRow) -> some View {
         Text(model.userName(for: row.process.uid))
             .lineLimit(1)
+            .help("User that owns the process.")
     }
 
     private func priorityCell(_ row: CPUProcessRow) -> some View {
@@ -321,15 +351,16 @@ struct CPUProcessTable: View {
     }
 
     private func stateCell(_ row: CPUProcessRow) -> some View {
-        Text(row.stateThreadsText)
+        Text(row.stateText)
             .monospaced()
-            .help("\(row.stateHelp) / \(row.threadsText) threads")
+            .help("Process state: \(row.stateHelp).")
     }
 
     private func cpuCell(_ row: CPUProcessRow) -> some View {
         Text(row.cpuText)
             .monospacedDigit()
             .foregroundStyle(cpuColor(row.cpuPercent))
+            .help("CPU usage over the sample interval; 100% is one core.")
     }
 
     private func gpuCell(_ row: CPUProcessRow) -> some View {

@@ -18,7 +18,8 @@ struct TrafficModeSelector: View {
         GraphModeSelector(mode: $mode,
                           accessibilityLabel: "Traffic graph units",
                           help: "Show the graph in bits per second or packets per second",
-                          legacyWidth: 124)
+                          legacyWidth: 124,
+                          compact: true)
     }
 }
 

@@ -289,7 +289,7 @@ struct ConnectionsView: View {
             TableColumn("Proto", value: \KBNStatSource.protocolSortRank) { source in
                 Text(source.connectionProtocol.displayName).monospaced()
             }
-            .width(min: 45, ideal: 50)
+            .width(min: 38, ideal: 42)
             TableColumn("State", value: \KBNStatSource.stateDisplay) { source in
                 Text(source.stateDisplay)
             }
