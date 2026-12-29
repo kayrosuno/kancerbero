@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import KancerberoCore
 
@@ -127,7 +128,7 @@ struct DiskDeviceTable: View {
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             if ids.count == 1, let id = ids.first,
                let row = rows.first(where: { $0.id == id }) {
-                DiskItemContextMenu(item: row.disk)
+                DiskDeviceContextMenu(disk: row.disk)
             }
         }
         .background {
@@ -156,5 +157,39 @@ struct DiskDeviceTable: View {
         }
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
         .accessibilityLabel("Physical disks")
+    }
+}
+
+/// Context menu for the physical-disks table: Eject, Copy ID and Get Info.
+private struct DiskDeviceContextMenu: View {
+    let disk: KBDiskItem
+
+    @Environment(DiskModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    private var target: KBDiskOperationTarget {
+        .disk(disk.id, identity: .init(disk))
+    }
+
+    private var displayName: String {
+        disk.name.isEmpty ? disk.deviceIdentifier : disk.name
+    }
+
+    var body: some View {
+        Button("Eject") {
+            Task { await model.perform(.eject, on: target, name: displayName) }
+        }
+        .disabled(!model.canPerform(.eject, on: target))
+
+        Button("Copy ID") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(disk.deviceIdentifier,
+                                           forType: .string)
+        }
+
+        Button("Get Info") {
+            openWindow(id: DiskItemInfoWindow.id,
+                       value: disk.deviceIdentifier)
+        }
     }
 }
