@@ -58,7 +58,7 @@ struct DiskView: View {
                                         tint: AppSection.disk.tint),
                             SectionStat(id: "mounted",
                                         value: inventory.mountedVolumes.count,
-                                        title: "Mounted",
+                                        title: "Physical volumes",
                                         systemImage: "externaldrive.fill",
                                         tint: Color(red: 0.20, green: 0.70, blue: 0.62))
                         ]
@@ -70,7 +70,7 @@ struct DiskView: View {
                         stats: [
                             SectionStat(id: "mounted",
                                         value: disk.filesystemSnapshot?.filesystems.count ?? 0,
-                                        title: "Mounted",
+                                        title: "Filesystems mounted",
                                         systemImage: "externaldrive.fill",
                                         tint: Color(red: 0.20, green: 0.70, blue: 0.62))
                         ]

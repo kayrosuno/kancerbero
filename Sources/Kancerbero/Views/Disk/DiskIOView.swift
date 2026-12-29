@@ -95,7 +95,8 @@ struct DiskIOView: View {
         GraphModeSelector(mode: graphMode,
                           accessibilityLabel: "Disk graph type",
                           help: "Show disk throughput in bytes or operations per second",
-                          legacyWidth: 150)
+                          legacyWidth: 150,
+                          compact: true)
     }
 
     private var sampleCount: some View {

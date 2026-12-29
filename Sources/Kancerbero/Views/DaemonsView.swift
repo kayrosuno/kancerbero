@@ -17,11 +17,11 @@ struct DaemonsView: View {
             let divider = entry != nil ? DaemonsSplit.dividerWidth : 0
             let available = max(0, proxy.size.width - divider)
             let fraction = DaemonsSplit.clampedFraction(
-                ui.daemons.detailFraction, availableWidth: available)
-            let detailWidth = entry != nil
+                ui.daemons.tableFraction, availableWidth: available)
+            let tableWidth = entry != nil
                 ? (available * fraction).rounded(.toNearestOrAwayFromZero)
-                : 0
-            let tableWidth = max(0, available - detailWidth)
+                : available
+            let detailWidth = max(0, available - tableWidth)
 
             HStack(spacing: 0) {
                 tableCard
@@ -38,7 +38,7 @@ struct DaemonsView: View {
                         clamp: {
                             DaemonsSplit.clampedFraction($0, availableWidth: available)
                         },
-                        onResize: { ui.daemons.detailFraction = $0 }
+                        onResize: { ui.daemons.tableFraction = $0 }
                     )
 
                     DaemonDetailView(
@@ -589,15 +589,17 @@ enum DaemonsSplit {
     static let dividerWidth: CGFloat = 10
     static let detailMinimumWidth: CGFloat = 280
     static let tableMinimumWidth: CGFloat = 420
-    static let defaultFraction: CGFloat = 0.30
+    static let defaultTableFraction: CGFloat = 0.70
 
-    /// Fraction of the split area given to the detail panel.
+    /// Fraction of the split area given to the table panel.
     static func clampedFraction(_ fraction: CGFloat,
                                 availableWidth: CGFloat) -> CGFloat {
-        guard availableWidth > 0, fraction.isFinite else { return defaultFraction }
-        let lower = detailMinimumWidth / availableWidth
-        let upper = 1 - tableMinimumWidth / availableWidth
-        guard lower < upper else { return lower }
+        guard availableWidth > 0, fraction.isFinite else {
+            return defaultTableFraction
+        }
+        let lower = tableMinimumWidth / availableWidth
+        let upper = 1 - detailMinimumWidth / availableWidth
+        guard lower < upper else { return defaultTableFraction }
         return min(max(fraction, lower), upper)
     }
 }

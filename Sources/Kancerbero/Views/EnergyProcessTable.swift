@@ -71,6 +71,8 @@ struct EnergyProcessTable: View {
                         .help("macOS exposes other users' processes only through the root daemon.")
                 }
 
+
+                ColumnGuideButton(entries: energyColumnGuide)
             }
 
             Table(visibleRows, selection: selection, sortOrder: sortOrder) {
@@ -81,6 +83,8 @@ struct EnergyProcessTable: View {
                 impactColumn(maxEnergy: maxEnergy)
                 wakeupsColumn
                 cpuColumn
+                gpuColumn
+                memoryColumn
                 sleepColumn
             }
             .background(FixedProcessRowHeight())
@@ -113,6 +117,20 @@ struct EnergyProcessTable: View {
         }
     }
 
+    private var energyColumnGuide: [ColumnGuideEntry] {
+        [
+            ColumnGuideEntry(name: "PID", detail: "Process identifier."),
+            ColumnGuideEntry(name: "USER", detail: "User that owns the process."),
+            ColumnGuideEntry(name: "Energy", detail: "Energy rate attributed to the process over the sample interval."),
+            ColumnGuideEntry(name: "Impact", detail: "Energy relative to the busiest process in this list."),
+            ColumnGuideEntry(name: "Wake-ups", detail: "Interrupt and package idle wake-ups per second."),
+            ColumnGuideEntry(name: "CPU%", detail: "CPU usage over the sample interval; 100% is one core."),
+            ColumnGuideEntry(name: "%GPU", detail: "GPU busy time over the sample interval (IOAccelerator AppUsage)."),
+            ColumnGuideEntry(name: "Mem %", detail: "Resident memory as a percentage of physical RAM."),
+            ColumnGuideEntry(name: "Preventing Sleep", detail: "The process holds a sleep-prevention assertion."),
+        ]
+    }
+
     // MARK: - Columns
 
     private var commandColumn: some TableColumnContent<CPUProcessRow,
@@ -122,7 +140,7 @@ struct EnergyProcessTable: View {
                 .lineLimit(1)
                 .help(row.process.path.isEmpty ? row.commandText : row.process.path)
         }
-        .width(min: 150, ideal: 280)
+        .width(min: 130, ideal: 210)
     }
 
     private var energyColumn: some TableColumnContent<CPUProcessRow,
@@ -132,7 +150,7 @@ struct EnergyProcessTable: View {
                 .monospacedDigit()
                 .foregroundStyle(row.energyWatts != nil ? .primary : .secondary)
         }
-        .width(min: 70, ideal: 85)
+        .width(min: 62, ideal: 74)
     }
 
     private func impactColumn(maxEnergy: Double) -> some TableColumnContent<CPUProcessRow,
@@ -143,7 +161,7 @@ struct EnergyProcessTable: View {
                 .foregroundStyle(impactColor(row, maxEnergy: maxEnergy))
                 .help("Energy relative to the busiest process in this list")
         }
-        .width(min: 60, ideal: 72)
+        .width(min: 54, ideal: 64)
     }
 
     private var wakeupsColumn: some TableColumnContent<CPUProcessRow,
@@ -152,7 +170,7 @@ struct EnergyProcessTable: View {
             Text(row.wakeupsText)
                 .monospacedDigit()
         }
-        .width(min: 70, ideal: 85)
+        .width(min: 62, ideal: 74)
     }
 
     private var cpuColumn: some TableColumnContent<CPUProcessRow,
@@ -161,7 +179,17 @@ struct EnergyProcessTable: View {
             Text(row.cpuText)
                 .monospacedDigit()
         }
-        .width(min: 55, ideal: 62)
+        .width(min: 44, ideal: 50)
+    }
+
+    private var gpuColumn: some TableColumnContent<CPUProcessRow,
+                                                   KeyPathComparator<CPUProcessRow>> {
+        TableColumn("%GPU", value: \.gpuSortValue) { row in
+            Text(row.gpuText)
+                .monospacedDigit()
+                .help("GPU time over the sample interval (IOAccelerator AppUsage).")
+        }
+        .width(min: 42, ideal: 48)
     }
 
     private var pidColumn: some TableColumnContent<CPUProcessRow,
@@ -170,7 +198,7 @@ struct EnergyProcessTable: View {
             Text(String(row.process.pid))
                 .monospacedDigit()
         }
-        .width(min: 50, ideal: 60)
+        .width(min: 42, ideal: 48)
     }
 
     private var userColumn: some TableColumnContent<CPUProcessRow,
@@ -179,7 +207,7 @@ struct EnergyProcessTable: View {
             Text(model.userName(for: row.process.uid))
                 .lineLimit(1)
         }
-        .width(min: 70, ideal: 100)
+        .width(min: 58, ideal: 76)
     }
 
     private var sleepColumn: some TableColumnContent<CPUProcessRow,
@@ -193,7 +221,17 @@ struct EnergyProcessTable: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .width(min: 100, ideal: 130)
+        .width(min: 88, ideal: 108)
+    }
+
+    private var memoryColumn: some TableColumnContent<CPUProcessRow,
+                                                      KeyPathComparator<CPUProcessRow>> {
+        TableColumn("Mem %", value: \.memorySortValue) { row in
+            Text(row.memoryText)
+                .monospacedDigit()
+                .help("Memory: resident memory as a percentage of physical RAM.")
+        }
+        .width(min: 46, ideal: 52)
     }
 
     private var selectedRow: CPUProcessRow? {

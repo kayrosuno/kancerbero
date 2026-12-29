@@ -37,29 +37,17 @@ struct DiskVolumesView: View {
         VStack(spacing: 10) {
             deviceTabBar
 
-            // The header sits flush against the two panels, like a table
-            // header; only the tab bar keeps its 10 pt gap.
-            VStack(spacing: 0) {
-                if let active = disk.inventory.flatMap({ activeDisk(in: $0) }) {
-                    DiskVolumesHeader(
-                        disk: active,
-                        capacityText: treeCapacityText(active),
-                        usedText: treeUsedText(active),
-                        freeText: treeFreeText(active))
-                }
-
-                Group {
-                    if let maximized = effectiveMaximized {
-                        maximizedCard(maximized)
-                            .transition(.opacity)
-                    } else {
-                        GeometryReader { proxy in
-                            columns(width: proxy.size.width, height: proxy.size.height)
-                        }
+            Group {
+                if let maximized = effectiveMaximized {
+                    maximizedCard(maximized)
+                        .transition(.opacity)
+                } else {
+                    GeometryReader { proxy in
+                        columns(width: proxy.size.width, height: proxy.size.height)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(layoutAnimation, value: disk.selectedItemID)
         .animation(layoutAnimation, value: effectiveMaximized)
@@ -88,9 +76,8 @@ struct DiskVolumesView: View {
         if let inventory = disk.inventory, !inventory.items.isEmpty {
             let devices = visibleDisks(inventory)
             if !devices.isEmpty {
-                DiskDeviceTabBar(disks: devices,
-                                 selection: deviceSelection(devices),
-                                 selectionAnimation: layoutAnimation)
+                DiskDeviceTable(disks: devices,
+                                selection: deviceSelection(devices))
             }
         }
     }
@@ -161,13 +148,14 @@ struct DiskVolumesView: View {
     }
 
     private func treeCard(isMaximized: Bool) -> some View {
-        VStack(spacing: 0) {
-            treeControlStrip(isMaximized: isMaximized)
+        let active = disk.inventory.flatMap { activeDisk(in: $0) }
+        return VStack(spacing: 0) {
+            treeControlStrip(isMaximized: isMaximized, active: active)
 
             Divider().opacity(0.5)
 
             if let inventory = disk.inventory {
-                if let active = activeDisk(in: inventory) {
+                if let active {
                     volumeTree(disk: active)
                 } else if !inventory.items.isEmpty {
                     ContentUnavailableView(
@@ -212,17 +200,27 @@ struct DiskVolumesView: View {
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
-    /// Thin strip with the tree panel's controls; the disk name and the
-    /// informational chips live in the shared header above both cards.
-    private func treeControlStrip(isMaximized: Bool) -> some View {
-        HStack(spacing: 6) {
+    /// Left panel title with the active disk's informational chips.
+    private func treeControlStrip(isMaximized: Bool,
+                                  active: KBDiskItem?) -> some View {
+        HStack(spacing: 8) {
+            if let active {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    DiskVolumesHeader(
+                        disk: active,
+                        capacityText: treeCapacityText(active),
+                        usedText: treeUsedText(active),
+                        freeText: treeFreeText(active))
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            }
             Spacer(minLength: 0)
             DiskExpandButton(isMaximized: isMaximized, subject: "Volumes panel") {
                 toggleMaximize(.tree)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 
     // MARK: - Tree
@@ -852,8 +850,11 @@ struct DiskVolumesView: View {
     // MARK: - Disk tabs
 
     private func deviceSelection(_ devices: [KBDiskItem]) -> Binding<String?> {
-        Binding(
-            get: { ui.disk.volumesDiskID ?? devices.first?.deviceIdentifier },
+        let fallback = disk.inventory.flatMap {
+            defaultDisk(in: $0, devices: devices)
+        }?.deviceIdentifier
+        return Binding(
+            get: { ui.disk.volumesDiskID ?? fallback },
             set: { newValue in
                 guard let newValue else { return }
                 selectDisk(newValue)
@@ -887,6 +888,17 @@ struct DiskVolumesView: View {
         }
     }
 
+    private func defaultDisk(in inventory: KBDiskInventorySnapshot,
+                             devices: [KBDiskItem]) -> KBDiskItem? {
+        if let boot = inventory.bootDisk,
+           let match = devices.first(where: {
+               $0.deviceIdentifier == boot.deviceIdentifier
+           }) {
+            return match
+        }
+        return devices.first(where: { $0.isInternal == true }) ?? devices.first
+    }
+
     private func activeDisk(in inventory: KBDiskInventorySnapshot) -> KBDiskItem? {
         let devices = visibleDisks(inventory)
         if let identifier = ui.disk.volumesDiskID,
@@ -895,7 +907,7 @@ struct DiskVolumesView: View {
            }) {
             return match
         }
-        return devices.first
+        return defaultDisk(in: inventory, devices: devices)
     }
 
     private func reconcileDevices() {
@@ -942,7 +954,8 @@ struct DiskVolumesView: View {
             ui.disk.volumesDiskID = boot.deviceIdentifier
             return
         }
-        ui.disk.volumesDiskID = devices.first?.deviceIdentifier
+        ui.disk.volumesDiskID = defaultDisk(in: inventory, devices: devices)?
+            .deviceIdentifier
     }
 
     private func reconcileSelection() {

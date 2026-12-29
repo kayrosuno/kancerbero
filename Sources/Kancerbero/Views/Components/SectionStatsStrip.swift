@@ -15,7 +15,7 @@ struct SectionStatsStrip: View {
     let accent: Color
     let stats: [SectionStat]
 
-    static let height: CGFloat = 37
+    static let height: CGFloat = 30
 
     var body: some View {
         HStack(spacing: 10) {

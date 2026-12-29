@@ -303,8 +303,8 @@ struct NetworkingUIState: Equatable {
 
 struct DaemonsUIState: Equatable {
     var search = ""
-    /// Session-only share of the table/detail split given to the detail panel.
-    var detailFraction: CGFloat = DaemonsSplit.defaultFraction
+    /// Session-only share of the table/detail split given to the table panel.
+    var tableFraction: CGFloat = DaemonsSplit.defaultTableFraction
     var types: Set<DaemonServiceType> = DaemonFilter.allTypes
     var scopes: Set<DaemonScope> = DaemonFilter.allScopes
     var origins: Set<DaemonOrigin> = DaemonFilter.allOrigins
@@ -346,7 +346,7 @@ struct DiskUIState: Equatable {
     var ioSearch = ""
     var ioSelectedProcess: KBProcessKey?
     var ioSortOrder: [KeyPathComparator<CPUProcessRow>] = [
-        KeyPathComparator(\CPUProcessRow.diskSortValue, order: .reverse)
+        KeyPathComparator(\CPUProcessRow.diskBytesWrittenSortValue, order: .reverse)
     ]
     var ioPendingSelectionPID: Int32?
     var ioGraphMode: DiskIOGraphMode = .data

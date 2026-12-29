@@ -36,7 +36,9 @@ struct DiskIOProcessTable: View {
     private var displayRows: [CPUProcessRow] {
         let filtered = rows.filter { $0.matches(ui.disk.ioSearch, userNames: model.userNames) }
         if ui.disk.ioSortOrder.isEmpty {
-            return filtered.sorted { $0.diskSortValue > $1.diskSortValue }
+            return filtered.sorted {
+                $0.diskBytesWrittenSortValue > $1.diskBytesWrittenSortValue
+            }
         }
         return filtered.sorted(using: ui.disk.ioSortOrder)
     }
@@ -85,6 +87,7 @@ struct DiskIOProcessTable: View {
                         .help("Per-process disk counters for other users require the root daemon; reinstall the current build if the daemon is outdated.")
                 }
 
+                ColumnGuideButton(entries: diskIOColumnGuide)
             }
 
             Table(visibleRows, selection: selection, sortOrder: sortOrder) {
@@ -126,6 +129,19 @@ struct DiskIOProcessTable: View {
                   !ids.contains(selected) else { return }
             ui.disk.ioSelectedProcess = nil
         }
+    }
+
+    private var diskIOColumnGuide: [ColumnGuideEntry] {
+        [
+            ColumnGuideEntry(name: "PID", detail: "Process identifier."),
+            ColumnGuideEntry(name: "USER", detail: "User that owns the process."),
+            ColumnGuideEntry(name: "Read/s", detail: "Disk bytes read per second over the sample interval."),
+            ColumnGuideEntry(name: "Write/s", detail: "Disk bytes written per second over the sample interval."),
+            ColumnGuideEntry(name: "Bytes Read", detail: "Cumulative bytes read by the process."),
+            ColumnGuideEntry(name: "Bytes Written", detail: "Cumulative bytes written by the process."),
+            ColumnGuideEntry(name: "Write IOPS", detail: "Cumulative logical write operations reported by rusage_info_v6."),
+            ColumnGuideEntry(name: "State", detail: "Process state and number of threads."),
+        ]
     }
 
     // MARK: - Columns
@@ -180,12 +196,12 @@ struct DiskIOProcessTable: View {
 
     private var writesColumn: some TableColumnContent<CPUProcessRow,
                                                       KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Writes", value: \.logicalWritesSortValue) { row in
+        TableColumn("Write IOPS", value: \.logicalWritesSortValue) { row in
             Text(row.logicalWritesText)
                 .monospacedDigit()
-                .help("Logical writes reported by rusage_info_v6")
+                .help("Cumulative logical write operations reported by rusage_info_v6")
         }
-        .width(min: 65, ideal: 80)
+        .width(min: 72, ideal: 86)
     }
 
     private var stateColumn: some TableColumnContent<CPUProcessRow,

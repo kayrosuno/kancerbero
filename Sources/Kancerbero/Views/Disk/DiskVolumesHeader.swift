@@ -16,27 +16,8 @@ struct DiskVolumesHeader: View {
     private var tint: Color { AppSection.disk.tint }
 
     var body: some View {
-        HStack(spacing: 8) {
-            chips
-                .layoutPriority(1)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            LinearGradient(colors: [tint.opacity(0.16),
-                                    tint.opacity(0.06),
-                                    .clear],
-                           startPoint: .leading, endPoint: .trailing)
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(tint.opacity(0.30))
-                .frame(height: 1)
-        }
-        .accessibilityElement(children: .combine)
+        chips
+            .accessibilityElement(children: .combine)
     }
 
     private var chips: some View {

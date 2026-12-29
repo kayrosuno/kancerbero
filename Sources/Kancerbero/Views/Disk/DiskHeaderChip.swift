@@ -17,25 +17,28 @@ struct DiskHeaderChip: View {
     static let capacityTint = Color(.sRGB, red: 0.161, green: 0.620,
                                     blue: 0.941, opacity: 1)
 
+    /// Compact height for the header above the details table.
+    static let height: CGFloat = 18
+
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 1.5) {
             Image(systemName: icon)
-                .font(.system(size: emphasized ? 10.5 : 10, weight: .semibold))
+                .font(.system(size: emphasized ? 8.5 : 8, weight: .semibold))
                 .foregroundStyle(tint)
             if showsLabel {
                 Text(label)
-                    .font(.system(size: emphasized ? 9.5 : 8.5, weight: .medium))
+                    .font(.system(size: emphasized ? 7.5 : 7, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             Text(value)
-                .font(.system(size: emphasized ? 11 : 10.5, weight: .semibold))
+                .font(.system(size: emphasized ? 9.5 : 9, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, emphasized ? 6 : 5)
-        .padding(.vertical, emphasized ? 3 : 2.5)
+        .padding(.horizontal, emphasized ? 4 : 3)
+        .frame(height: Self.height)
         .background {
             Capsule().fill(tint.opacity(emphasized ? 0.16 : 0.14))
         }

@@ -577,7 +577,8 @@ final class AppModel {
         switch visibleSection {
         case .networking: return [.socketInventory]
         case .cpu: return [.processGPU, .temperature]
-        case .energy: return [.powerAssertions]
+        case .memory: return [.processGPU]
+        case .energy: return [.processGPU, .powerAssertions]
         default: return []
         }
     }

@@ -77,17 +77,21 @@ struct MemoryProcessTable: View {
                         .help("CPU, memory and thread counts for other users require the root daemon; reinstall the current build if the daemon reports fewer processes than macOS.")
                 }
 
+
+                ColumnGuideButton(entries: memoryColumnGuide)
             }
 
             Table(visibleRows, selection: selection, sortOrder: sortOrder) {
                 commandColumn
                 pidColumn
                 userColumn
-                residentColumn
                 virtualColumn
                 assignedColumn
-                memoryColumn
+                residentColumn
                 threadsColumn
+                memoryColumn
+                cpuColumn
+                gpuColumn
             }
             .background(FixedProcessRowHeight())
             .contextMenu(forSelectionType: KBProcessKey.self) { keys in
@@ -119,6 +123,20 @@ struct MemoryProcessTable: View {
         }
     }
 
+    private var memoryColumnGuide: [ColumnGuideEntry] {
+        [
+            ColumnGuideEntry(name: "PID", detail: "Process identifier."),
+            ColumnGuideEntry(name: "USER", detail: "User that owns the process."),
+            ColumnGuideEntry(name: "M. Virtual", detail: "Virtual memory reserved in the process address space; not necessarily backed by RAM."),
+            ColumnGuideEntry(name: "M. Assigned", detail: "Physical memory footprint assigned to the process (Activity Monitor memory)."),
+            ColumnGuideEntry(name: "M. Resident", detail: "Resident memory currently held in physical RAM."),
+            ColumnGuideEntry(name: "TH", detail: "Number of threads in the process."),
+            ColumnGuideEntry(name: "Mem %", detail: "Resident memory as a percentage of physical RAM."),
+            ColumnGuideEntry(name: "CPU%", detail: "CPU usage over the sample interval; 100% is one core."),
+            ColumnGuideEntry(name: "%GPU", detail: "GPU busy time over the sample interval (IOAccelerator AppUsage)."),
+        ]
+    }
+
     // MARK: - Columns
 
     private var commandColumn: some TableColumnContent<CPUProcessRow,
@@ -133,32 +151,32 @@ struct MemoryProcessTable: View {
 
     private var residentColumn: some TableColumnContent<CPUProcessRow,
                                                         KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Resident", value: \.residentSortValue) { row in
+        TableColumn("M. Resident", value: \.residentSortValue) { row in
             Text(row.residentText)
                 .monospacedDigit()
-                .help("Resident memory currently held in physical RAM.")
+                .help("Memory: resident memory currently held in physical RAM.")
         }
-        .width(min: 66, ideal: 80)
+        .width(min: 72, ideal: 84)
     }
 
     private var virtualColumn: some TableColumnContent<CPUProcessRow,
                                                        KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Virtual", value: \.virtualSortValue) { row in
+        TableColumn("M. Virtual", value: \.virtualSortValue) { row in
             Text(row.virtualText)
                 .monospacedDigit()
-                .help("Virtual memory reserved in the process address space; not necessarily backed by RAM.")
+                .help("Memory: virtual memory reserved in the process address space; not necessarily backed by RAM.")
         }
-        .width(min: 66, ideal: 80)
+        .width(min: 72, ideal: 84)
     }
 
     private var assignedColumn: some TableColumnContent<CPUProcessRow,
                                                         KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Assigned", value: \.footprintSortValue) { row in
+        TableColumn("M. Assigned", value: \.footprintSortValue) { row in
             Text(row.footprintText)
                 .monospacedDigit()
-                .help("Physical memory footprint assigned to the process (Activity Monitor memory).")
+                .help("Memory: physical footprint assigned to the process (Activity Monitor memory).")
         }
-        .width(min: 66, ideal: 80)
+        .width(min: 72, ideal: 84)
     }
 
     private var memoryColumn: some TableColumnContent<CPUProcessRow,
@@ -167,19 +185,19 @@ struct MemoryProcessTable: View {
             Text(row.memoryText)
                 .monospacedDigit()
                 .foregroundStyle(memoryColor(row.memoryPercent))
-                .help("Resident memory as a percentage of physical RAM.")
+                .help("Memory: resident memory as a percentage of physical RAM.")
         }
-        .width(min: 50, ideal: 58)
+        .width(min: 46, ideal: 52)
     }
 
     private var threadsColumn: some TableColumnContent<CPUProcessRow,
                                                        KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Threads", value: \.threadsSortValue) { row in
+        TableColumn("TH", value: \.threadsSortValue) { row in
             Text(row.threadsText)
                 .monospacedDigit()
                 .help("Number of threads in the process.")
         }
-        .width(min: 50, ideal: 60)
+        .width(min: 32, ideal: 38)
     }
 
     private var pidColumn: some TableColumnContent<CPUProcessRow,
@@ -200,6 +218,26 @@ struct MemoryProcessTable: View {
                 .help("User that owns the process.")
         }
         .width(min: 60, ideal: 80)
+    }
+
+    private var cpuColumn: some TableColumnContent<CPUProcessRow,
+                                                   KeyPathComparator<CPUProcessRow>> {
+        TableColumn("CPU%", value: \.cpuSortValue) { row in
+            Text(row.cpuText)
+                .monospacedDigit()
+                .help("CPU usage over the sample interval; 100% is one core.")
+        }
+        .width(min: 42, ideal: 48)
+    }
+
+    private var gpuColumn: some TableColumnContent<CPUProcessRow,
+                                                   KeyPathComparator<CPUProcessRow>> {
+        TableColumn("%GPU", value: \.gpuSortValue) { row in
+            Text(row.gpuText)
+                .monospacedDigit()
+                .help("GPU busy time over the sample interval (IOAccelerator AppUsage).")
+        }
+        .width(min: 42, ideal: 48)
     }
 
     private var selectedRow: CPUProcessRow? {

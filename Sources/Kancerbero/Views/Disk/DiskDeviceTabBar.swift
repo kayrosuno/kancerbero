@@ -1,111 +1,155 @@
 import SwiftUI
 import KancerberoCore
 
-/// One pill per physical disk. `PillTabBar` needs a static `CaseIterable`
-/// item type, so the runtime list of disks gets its own compact bar with the
-/// same capsule styling.
-struct DiskDeviceTabBar: View {
+/// Compact scrollable, sortable table of physical disks shown above the
+/// Volumes panels. Selecting a row switches the tree and detail panels.
+struct DiskDeviceTable: View {
     let disks: [KBDiskItem]
     @Binding var selection: String?
-    var selectionAnimation: Animation? = .snappy(duration: 0.28)
 
     @Environment(\.byteUnitSystem) private var byteUnitSystem
-    @Namespace private var namespace
+    @State private var sortOrder = [KeyPathComparator(\Row.number)]
 
-    private var tint: Color { DiskPalette.tint(for: .physicalDisk) }
+    private struct Row: Identifiable {
+        let number: Int
+        let disk: KBDiskItem
+        var id: String { disk.deviceIdentifier }
+
+        var numberSortValue: Int { number }
+        var nameSortValue: String { disk.name.lowercased() }
+        var idSortValue: String { disk.deviceIdentifier.lowercased() }
+        var connectionSortValue: String { disk.volumesConnectionLabel.lowercased() }
+        var partitionMapLabel: String {
+            guard disk.kind == .physicalDisk,
+                  let raw = disk.content, !raw.isEmpty else { return "—" }
+            let lowered = raw.lowercased()
+            if lowered.contains("guid") {
+                return String(localized: "GUID", comment: "Partition map")
+            }
+            if lowered.contains("fdisk") || lowered.contains("mbr") {
+                return String(localized: "MBR", comment: "Partition map")
+            }
+            if lowered.contains("apple_partition") {
+                return String(localized: "Apple", comment: "Partition map")
+            }
+            return raw.replacingOccurrences(of: "_", with: " ")
+        }
+        var partitionMapSortValue: String { partitionMapLabel.lowercased() }
+        var capacityBytes: UInt64? {
+            if disk.sizeBytes > 0 { return disk.sizeBytes }
+            let used = usedBytes ?? 0
+            let free = freeBytes ?? 0
+            return used + free > 0 ? used + free : nil
+        }
+        var usedBytes: UInt64? { disk.spaceUsage.usedBytes }
+        var freeBytes: UInt64? { disk.spaceUsage.freeBytes }
+        var capacitySortValue: UInt64 { capacityBytes ?? 0 }
+        var usedSortValue: UInt64 { usedBytes ?? 0 }
+        var freeSortValue: UInt64 { freeBytes ?? 0 }
+    }
+
+    private var diskTint: Color { AppSection.disk.tint }
+
+    private var softTeal: Color {
+        Color(.sRGB, red: 0.200, green: 0.702, blue: 0.620, opacity: 1)
+    }
+
+    private var rows: [Row] {
+        let base = disks.enumerated().map {
+            Row(number: $0.offset + 1, disk: $0.element)
+        }
+        return base.sorted(using: sortOrder)
+    }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                row
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .fixedSize(horizontal: false, vertical: true)
-            .onChange(of: selection) { _, identifier in
-                guard let identifier else { return }
-                withAnimation(selectionAnimation) {
-                    proxy.scrollTo(identifier, anchor: .center)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Physical disks")
-    }
-
-    private var row: some View {
-        HStack(spacing: 4) {
-            ForEach(Array(disks.enumerated()), id: \.element.id) { index, disk in
-                tab(for: disk, number: index + 1)
-                    .id(disk.deviceIdentifier)
-            }
-        }
-        .padding(4)
-        .background { Capsule().fill(.quaternary.opacity(0.4)) }
-        .overlay { Capsule().strokeBorder(.quaternary.opacity(0.55), lineWidth: 1) }
-        .animation(selectionAnimation, value: selection)
-    }
-
-    private func tab(for disk: KBDiskItem, number: Int) -> some View {
-        let isSelected = selection == disk.deviceIdentifier
-        let capacity = KBFormat.bytes(disk.sizeBytes, units: byteUnitSystem)
-        let connection = disk.volumesConnectionLabel
-        let summary = "\(disk.deviceIdentifier) · \(connection) · \(disk.volumesMediaLabel) · \(capacity)"
-        // The tab truncates the media name; the hover popover shows it whole.
-        let popover = "\(disk.name)\n\(summary)"
-
-        return Button {
-            selection = disk.deviceIdentifier
-        } label: {
-            HStack(spacing: 6) {
-                Text("\(number)")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("#", value: \.numberSortValue) { row in
+                Text("\(row.number)")
+                    .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
-                    .frame(width: 17, height: 17)
-                    .background {
-                        Circle()
-                            .fill(isSelected
-                                  ? Color.white.opacity(0.22)
-                                  : Color.primary.opacity(0.08))
-                    }
-                    .overlay {
-                        Circle()
-                            .strokeBorder(isSelected
-                                          ? Color.white.opacity(0.45)
-                                          : Color.primary.opacity(0.16),
-                                          lineWidth: 0.75)
-                    }
-                Image(systemName: disk.isRemovable == true
-                      ? "externaldrive" : "internaldrive")
-                    .font(.system(size: 10, weight: .semibold))
-                Text(disk.deviceIdentifier)
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                if !disk.name.isEmpty, disk.name != disk.deviceIdentifier {
-                    Text(disk.name)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                Text(connection)
-                    .font(.system(size: 9.5, weight: .medium))
-                    .opacity(0.8)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .foregroundStyle(isSelected ? Color.white : Color.secondary)
-            .background {
-                if isSelected {
-                    Capsule()
-                        .fill(KBTheme.gradient(tint))
-                        .matchedGeometryEffect(id: "diskTabPill", in: namespace)
-                        .shadow(color: tint.opacity(0.35), radius: 4, y: 2)
-                }
+            .width(min: 24, ideal: 28, max: 34)
+
+            TableColumn("Disk", value: \.nameSortValue) { row in
+                Text(row.disk.name.isEmpty ? row.disk.deviceIdentifier : row.disk.name)
+                    .lineLimit(1)
+                    .help(row.disk.name)
             }
-            .contentShape(Capsule())
+            .width(min: 100, ideal: 160)
+
+            TableColumn("ID", value: \.idSortValue) { row in
+                Text(row.disk.deviceIdentifier)
+                    .font(.system(size: 11, design: .monospaced))
+            }
+            .width(min: 62, ideal: 76)
+
+            TableColumn("Connection", value: \.connectionSortValue) { row in
+                Text(row.disk.volumesConnectionLabel)
+                    .foregroundStyle(.secondary)
+            }
+            .width(min: 62, ideal: 74)
+
+            TableColumn("Partition Map", value: \.partitionMapSortValue) { row in
+                Text(row.partitionMapLabel)
+                    .foregroundStyle(.secondary)
+                    .help(row.disk.content ?? row.partitionMapLabel)
+            }
+            .width(min: 74, ideal: 88)
+
+            TableColumn("Capacity", value: \.capacitySortValue) { row in
+                Text(row.capacityBytes.map {
+                    KBFormat.bytes($0, units: byteUnitSystem)
+                } ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            }
+            .width(min: 64, ideal: 74)
+
+            TableColumn("Used", value: \.usedSortValue) { row in
+                Text(row.usedBytes.map {
+                    KBFormat.bytes($0, units: byteUnitSystem)
+                } ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            }
+            .width(min: 64, ideal: 74)
+
+            TableColumn("Free", value: \.freeSortValue) { row in
+                Text(row.freeBytes.map {
+                    KBFormat.bytes($0, units: byteUnitSystem)
+                } ?? "—")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            }
+            .width(min: 64, ideal: 74)
         }
-        .buttonStyle(.plain)
-        .hoverHelpPopover(verbatim: popover, maxWidth: 320,
-                          onActivate: { selection = disk.deviceIdentifier })
-        .accessibilityLabel("Disk \(number), \(disk.name), \(summary)")
-        .accessibilityHint("Shows this disk's volumes")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .tableStyle(.inset)
+        .frame(height: 140)
+        .background {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [diskTint.opacity(0.07),
+                                     softTeal.opacity(0.035),
+                                     .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [diskTint.opacity(0.26),
+                                 softTeal.opacity(0.18),
+                                 Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing),
+                    lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .accessibilityLabel("Physical disks")
     }
 }

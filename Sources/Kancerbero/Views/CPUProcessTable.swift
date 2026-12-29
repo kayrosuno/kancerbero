@@ -103,6 +103,8 @@ struct CPUProcessTable: View {
                         .help("CPU, memory and thread counts for other users require the root daemon; reinstall the current build if the daemon reports fewer processes than macOS.")
                 }
 
+
+                ColumnGuideButton(entries: cpuColumnGuide)
             }
 
             table(layout)
@@ -168,6 +170,24 @@ struct CPUProcessTable: View {
         openWindow(id: ProcessInspectorWindow.id, value: process.id)
     }
 
+    private var cpuColumnGuide: [ColumnGuideEntry] {
+        [
+            ColumnGuideEntry(name: "PID", detail: "Process identifier."),
+            ColumnGuideEntry(name: "USER", detail: "User that owns the process."),
+            ColumnGuideEntry(name: "PRI/NI", detail: "Kernel scheduling priority and nice value."),
+            ColumnGuideEntry(name: "M. Virtual", detail: "Virtual memory reserved in the process address space; not necessarily backed by RAM."),
+            ColumnGuideEntry(name: "M. Assigned", detail: "Physical memory footprint assigned to the process (Activity Monitor memory)."),
+            ColumnGuideEntry(name: "M. Resident", detail: "Resident memory currently held in physical RAM."),
+            ColumnGuideEntry(name: "TH", detail: "Number of threads in the process."),
+            ColumnGuideEntry(name: "S", detail: "Process state: R running, S sleeping, I idle, T stopped, Z zombie."),
+            ColumnGuideEntry(name: "CPU%", detail: "CPU usage over the sample interval; 100% is one core."),
+            ColumnGuideEntry(name: "Mem %", detail: "Resident memory as a percentage of physical RAM."),
+            ColumnGuideEntry(name: "TIME+", detail: "Cumulative CPU time consumed by the process."),
+            ColumnGuideEntry(name: "%GPU", detail: "GPU busy time over the sample interval (IOAccelerator AppUsage)."),
+            ColumnGuideEntry(name: "GPU Time", detail: "Cumulative GPU time."),
+        ]
+    }
+
     /// The Command column needs the layout for indentation and disclosure, so
     /// the table is built here where `layout` can be captured.
     private func table(_ layout: CPUProcessTreeLayout) -> some View {
@@ -182,13 +202,21 @@ struct CPUProcessTable: View {
                 priorityColumn
             }
             Group {
-                virtualColumn
-                residentColumn
+                stateColumn
                 threadsColumn
-                footprintColumn
+                cpuColumnView
+                timeColumn
+                memoryColumn
             }
-            stateColumn
-            cpuAndGPUColumns
+            Group {
+                virtualColumn
+                footprintColumn
+                residentColumn
+            }
+            Group {
+                gpuColumn
+                gpuTimeColumn
+            }
         }
         .background(FixedProcessRowHeight())
         .contextMenu(forSelectionType: KBProcessKey.self) { keys in
@@ -233,38 +261,38 @@ struct CPUProcessTable: View {
 
     private var virtualColumn: some TableColumnContent<CPUProcessRow,
                                                        KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Virtual", value: \.virtualSortValue) { row in
+        TableColumn("M. Virtual", value: \.virtualSortValue) { row in
             numericText(row.virtualText)
-                .help("Virtual memory reserved in the process address space; not necessarily backed by RAM.")
+                .help("Memory: virtual memory reserved in the process address space; not necessarily backed by RAM.")
         }
-        .width(min: 46, ideal: 52)
+        .width(min: 54, ideal: 62)
     }
 
     private var residentColumn: some TableColumnContent<CPUProcessRow,
                                                         KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Resident", value: \.residentSortValue) { row in
+        TableColumn("M. Resident", value: \.residentSortValue) { row in
             numericText(row.residentText)
-                .help("Resident memory currently held in physical RAM.")
+                .help("Memory: resident memory currently held in physical RAM.")
         }
-        .width(min: 46, ideal: 52)
+        .width(min: 54, ideal: 62)
     }
 
     private var threadsColumn: some TableColumnContent<CPUProcessRow,
                                                        KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Threads", value: \.threadsSortValue) { row in
+        TableColumn("TH", value: \.threadsSortValue) { row in
             numericText(row.threadsText)
                 .help("Number of threads in the process.")
         }
-        .width(min: 28, ideal: 32)
+        .width(min: 22, ideal: 26)
     }
 
     private var footprintColumn: some TableColumnContent<CPUProcessRow,
                                                          KeyPathComparator<CPUProcessRow>> {
-        TableColumn("Assigned", value: \.footprintSortValue) { row in
+        TableColumn("M. Assigned", value: \.footprintSortValue) { row in
             numericText(row.footprintText)
-                .help("Physical memory footprint assigned to the process (Activity Monitor memory).")
+                .help("Memory: physical footprint assigned to the process (Activity Monitor memory).")
         }
-        .width(min: 46, ideal: 52)
+        .width(min: 54, ideal: 62)
     }
 
     private var stateColumn: some TableColumnContent<CPUProcessRow,
@@ -272,7 +300,7 @@ struct CPUProcessTable: View {
         TableColumn("S", value: \.stateSortValue) { row in
             stateCell(row)
         }
-        .width(min: 20, ideal: 24)
+        .width(min: 16, ideal: 20)
     }
 
     private var cpuColumnView: some TableColumnContent<CPUProcessRow,
@@ -287,9 +315,9 @@ struct CPUProcessTable: View {
                                                       KeyPathComparator<CPUProcessRow>> {
         TableColumn("Mem %", value: \.memorySortValue) { row in
             numericText(row.memoryText)
-                .help("Resident memory as a percentage of physical RAM.")
+                .help("Memory: resident memory as a percentage of physical RAM.")
         }
-        .width(min: 42, ideal: 46)
+        .width(min: 46, ideal: 52)
     }
 
     private var timeColumn: some TableColumnContent<CPUProcessRow,
@@ -298,7 +326,7 @@ struct CPUProcessTable: View {
             numericText(row.timeText)
                 .help("Cumulative CPU time consumed by the process.")
         }
-        .width(min: 54, ideal: 60)
+        .width(min: 62, ideal: 70)
     }
 
     private var gpuColumn: some TableColumnContent<CPUProcessRow,
@@ -315,21 +343,6 @@ struct CPUProcessTable: View {
             gpuTimeCell(row)
         }
         .width(min: 54, ideal: 60)
-    }
-
-    /// SwiftUI's TableColumnBuilder accepts at most ten top-level columns.
-    /// Grouping keeps the CPU/GPU block under one argument, like the grouped
-    /// columns in NetworkingTables.
-    @TableColumnBuilder<CPUProcessRow, KeyPathComparator<CPUProcessRow>>
-    private var cpuAndGPUColumns: some TableColumnContent<CPUProcessRow,
-                                                          KeyPathComparator<CPUProcessRow>> {
-        Group {
-            cpuColumnView
-            memoryColumn
-            timeColumn
-            gpuColumn
-            gpuTimeColumn
-        }
     }
 
     private func pidCell(_ row: CPUProcessRow) -> some View {
