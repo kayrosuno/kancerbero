@@ -34,20 +34,10 @@ struct DiskVolumesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            deviceTabBar
-
-            Group {
-                if let maximized = effectiveMaximized {
-                    maximizedCard(maximized)
-                        .transition(.opacity)
-                } else {
-                    GeometryReader { proxy in
-                        columns(width: proxy.size.width, height: proxy.size.height)
-                    }
-                }
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                volumesLayout(height: proxy.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .animation(layoutAnimation, value: disk.selectedItemID)
         .animation(layoutAnimation, value: effectiveMaximized)
@@ -70,14 +60,54 @@ struct DiskVolumesView: View {
         }
     }
 
-    /// One tab per physical disk, above both panels so it survives maximize.
+    /// Physical disk table above both panels, separated by a draggable
+    /// divider whose position the user controls.
     @ViewBuilder
-    private var deviceTabBar: some View {
-        if let inventory = disk.inventory, !inventory.items.isEmpty {
-            let devices = visibleDisks(inventory)
-            if !devices.isEmpty {
+    private func volumesLayout(height: CGFloat) -> some View {
+        let devices = disk.inventory.map { visibleDisks($0) } ?? []
+        if !devices.isEmpty {
+            let available = max(0, height
+                                   - DiskVolumesSplit.dividerHeight)
+            let tableHeight = ui.disk.volumesDiskTableHeight.map {
+                DiskVolumesSplit.clampedDiskTableHeight(
+                    $0, availableHeight: available)
+            } ?? DiskVolumesSplit.fittedDiskTableHeight(
+                diskCount: devices.count, availableHeight: available)
+            VStack(spacing: 0) {
                 DiskDeviceTable(disks: devices,
                                 selection: deviceSelection(devices))
+                    .frame(height: tableHeight)
+
+                HorizontalPanelResizeDivider(
+                    availableHeight: available,
+                    currentHeight: tableHeight,
+                    dragDirection: 1,
+                    accessibilityLabel: "Resize disk table",
+                    help: "Drag to resize the disk table and panels",
+                    clamp: {
+                        DiskVolumesSplit.clampedDiskTableHeight(
+                            $0, availableHeight: available)
+                    },
+                    onResize: { ui.disk.volumesDiskTableHeight = $0 }
+                )
+                .frame(height: DiskVolumesSplit.dividerHeight)
+
+                panelContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            panelContent
+        }
+    }
+
+    @ViewBuilder
+    private var panelContent: some View {
+        if let maximized = effectiveMaximized {
+            maximizedCard(maximized)
+                .transition(.opacity)
+        } else {
+            GeometryReader { proxy in
+                columns(width: proxy.size.width, height: proxy.size.height)
             }
         }
     }

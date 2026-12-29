@@ -762,9 +762,16 @@ struct DiskAnalyzerView: View {
                         )
                         .frame(height: children)
 
-                        DiskAnalyzerDivider(
+                        HorizontalPanelResizeDivider(
                             availableHeight: available,
                             currentHeight: largest,
+                            dragDirection: -1,
+                            accessibilityLabel: "Resize Analyzer tables",
+                            help: "Drag to resize the Analyzer tables",
+                            clamp: {
+                                DiskAnalyzerSplit.clampedLargestHeight(
+                                    $0, availableHeight: available)
+                            },
                             onResize: { ui.disk.analyzerLargestFilesHeight = $0 }
                         )
                         .frame(height: DiskAnalyzerSplit.dividerHeight)
@@ -1058,67 +1065,6 @@ private struct DeniedPathsList: View {
         }
     }
 }
-
-/// Horizontal divider between the Analyzer's Contents and Largest files cards.
-/// Modeled on `VolumePanelDivider` in DiskVolumesView.
-private struct DiskAnalyzerDivider: View {
-    let availableHeight: CGFloat
-    let currentHeight: CGFloat
-    let onResize: (CGFloat) -> Void
-
-    @State private var startHeight: CGFloat?
-    @State private var hovering = false
-
-    var body: some View {
-        ZStack {
-            Color.clear
-            Rectangle()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.8)
-                      : Color.primary.opacity(0.18))
-                .frame(height: 1)
-            Capsule()
-                .fill(hovering
-                      ? Color.accentColor.opacity(0.9)
-                      : Color.primary.opacity(0.22))
-                .frame(width: 36, height: 3)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { value in
-                    let base = startHeight ?? currentHeight
-                    if startHeight == nil {
-                        startHeight = currentHeight
-                    }
-                    // Largest files sits below the divider: dragging down shrinks it.
-                    let candidate = base - value.translation.height
-                    let next = DiskAnalyzerSplit.clampedLargestHeight(
-                        candidate, availableHeight: availableHeight)
-                    if next != currentHeight {
-                        onResize(next)
-                    }
-                }
-                .onEnded { _ in
-                    startHeight = nil
-                }
-        )
-        .onHover { inside in
-            hovering = inside
-            (inside ? NSCursor.resizeUpDown : NSCursor.arrow).set()
-        }
-        .onDisappear {
-            NSCursor.arrow.set()
-        }
-        .help("Drag to resize the Analyzer tables")
-        .accessibilityLabel("Resize Analyzer tables")
-        .accessibilityHint("Drag up or down")
-        .accessibilityValue(
-            "\(Int((currentHeight / max(availableHeight, 1) * 100).rounded())) percent")
-    }
-}
-
 
 private struct AnalyzerTrashCandidate: Identifiable {
     let path: String

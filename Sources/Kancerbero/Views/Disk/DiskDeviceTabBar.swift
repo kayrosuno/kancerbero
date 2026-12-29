@@ -124,7 +124,12 @@ struct DiskDeviceTable: View {
             .width(min: 64, ideal: 74)
         }
         .tableStyle(.inset)
-        .frame(height: 140)
+        .contextMenu(forSelectionType: Row.ID.self) { ids in
+            if ids.count == 1, let id = ids.first,
+               let row = rows.first(where: { $0.id == id }) {
+                DiskItemContextMenu(item: row.disk)
+            }
+        }
         .background {
             RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
                 .fill(.regularMaterial)

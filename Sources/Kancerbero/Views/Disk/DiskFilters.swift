@@ -60,6 +60,19 @@ enum DiskVolumesSplit {
     static let treeMinimumWidth: CGFloat = 300
     static let detailsMinimumWidth: CGFloat = 360
     static let defaultFraction: CGFloat = 0.55
+    /// Height of the horizontal divider row between the disk table and the
+    /// Volumes panels; the 1 pt line is centered in it.
+    static let dividerHeight: CGFloat = 12
+    static let diskTableMinimumHeight: CGFloat = 80
+    static let panelsMinimumHeight: CGFloat = 220
+    static let defaultDiskTableHeight: CGFloat = 140
+    /// Approximate SwiftUI inset-table metrics used to size the disk table
+    /// to its rows before scrolling is needed.
+    static let diskTableHeaderHeight: CGFloat = 28
+    static let diskTableRowHeight: CGFloat = 24
+    /// With many disks the table never takes more than half the available
+    /// height, leaving the rest for the panels below.
+    static let diskTableMaxFraction: CGFloat = 0.5
 
     static func clampedFraction(_ fraction: CGFloat,
                                 availableWidth: CGFloat) -> CGFloat {
@@ -70,6 +83,27 @@ enum DiskVolumesSplit {
         let upper = 1 - detailsMinimumWidth / availableWidth
         guard lower < upper else { return defaultFraction }
         return min(max(fraction, lower), upper)
+    }
+
+    static func clampedDiskTableHeight(_ height: CGFloat,
+                                       availableHeight: CGFloat) -> CGFloat {
+        guard availableHeight > 0 else { return 0 }
+        let requested = height.isFinite ? height : defaultDiskTableHeight
+        let floor = min(diskTableMinimumHeight, availableHeight * 0.5)
+        let ceiling = max(floor, availableHeight - panelsMinimumHeight)
+        return min(max(requested, floor), ceiling)
+    }
+
+    /// Height that shows every disk row, capped at half the available height.
+    static func fittedDiskTableHeight(diskCount: Int,
+                                      availableHeight: CGFloat) -> CGFloat {
+        guard availableHeight > 0 else { return 0 }
+        let rows = diskTableHeaderHeight
+            + CGFloat(max(diskCount, 1)) * diskTableRowHeight
+        let cap = max(diskTableMinimumHeight,
+                      availableHeight * diskTableMaxFraction)
+        return clampedDiskTableHeight(min(rows, cap),
+                                      availableHeight: availableHeight)
     }
 }
 

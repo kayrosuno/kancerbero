@@ -330,6 +330,11 @@ struct DiskUIState: Equatable {
     /// 0.55 = a little more room for the indented disclosure tree. Ignored
     /// while no item is selected or a panel is maximized.
     var volumesSplitFraction: CGFloat = DiskVolumesSplit.defaultFraction
+    /// Session-only height override for the Volumes physical-disks table.
+    /// nil fits the table to its rows (capped at half the height); dragging
+    /// the divider stores an explicit height. The panels below take the
+    /// remainder, clamped by DiskVolumesSplit.
+    var volumesDiskTableHeight: CGFloat?
     /// Detail card maximized over the Volumes area.
     var maximizedVolumesPanel: DiskVolumesPanel?
     var analyzerFocus: DiskAnalyzerFocus = .scanned
