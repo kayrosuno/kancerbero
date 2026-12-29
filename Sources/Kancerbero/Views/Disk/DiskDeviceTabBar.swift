@@ -8,6 +8,7 @@ struct DiskDeviceTable: View {
     let disks: [KBDiskItem]
     @Binding var selection: String?
 
+    @Environment(UIState.self) private var ui
     @Environment(\.byteUnitSystem) private var byteUnitSystem
     @State private var sortOrder = [KeyPathComparator(\Row.number)]
 
@@ -47,6 +48,13 @@ struct DiskDeviceTable: View {
         var capacitySortValue: UInt64 { capacityBytes ?? 0 }
         var usedSortValue: UInt64 { usedBytes ?? 0 }
         var freeSortValue: UInt64 { freeBytes ?? 0 }
+
+        func matches(_ loweredQuery: String) -> Bool {
+            nameSortValue.localizedCaseInsensitiveContains(loweredQuery)
+                || idSortValue.localizedCaseInsensitiveContains(loweredQuery)
+                || connectionSortValue.localizedCaseInsensitiveContains(loweredQuery)
+                || partitionMapSortValue.localizedCaseInsensitiveContains(loweredQuery)
+        }
     }
 
     private var diskTint: Color { AppSection.disk.tint }
@@ -55,14 +63,133 @@ struct DiskDeviceTable: View {
         Color(.sRGB, red: 0.200, green: 0.702, blue: 0.620, opacity: 1)
     }
 
+    private var search: Binding<String> {
+        Binding(
+            get: { ui.disk.volumesDiskSearch },
+            set: { ui.disk.volumesDiskSearch = $0 }
+        )
+    }
+
+    private var query: String {
+        ui.disk.volumesDiskSearch
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+    }
+
     private var rows: [Row] {
         let base = disks.enumerated().map {
             Row(number: $0.offset + 1, disk: $0.element)
         }
-        return base.sorted(using: sortOrder)
+        let filtered = query.isEmpty
+            ? base
+            : base.filter { $0.matches(query) }
+        return filtered.sorted(using: sortOrder)
+    }
+
+    private func mountedVolumeCount(in disk: KBDiskItem) -> Int {
+        var count = disk.mountPoint?.isEmpty == false ? 1 : 0
+        func visit(_ item: KBDiskItem) {
+            for child in item.children {
+                if child.mountPoint?.isEmpty == false { count += 1 }
+                visit(child)
+            }
+        }
+        visit(disk)
+        return count
+    }
+
+    /// Mounted physical volumes under the rows currently shown by the filter.
+    private var mountedCounts: (visible: Int, total: Int) {
+        var visible = 0
+        var total = 0
+        for (index, disk) in disks.enumerated() {
+            let count = mountedVolumeCount(in: disk)
+            total += count
+            if query.isEmpty
+                || Row(number: index + 1, disk: disk).matches(query) {
+                visible += count
+            }
+        }
+        return (visible, total)
+    }
+
+    private var diskCountText: String {
+        let visible = rows.count
+        let total = disks.count
+        if query.isEmpty || visible == total {
+            return String(localized: "\(visible) disks", comment: "Disk table count")
+        }
+        return String(localized: "\(visible) of \(total) disks", comment: "Disk table count")
+    }
+
+    private var mountedCountText: String {
+        let counts = mountedCounts
+        if query.isEmpty || counts.visible == counts.total {
+            return String(localized: "\(counts.visible) mounted volumes", comment: "Mounted physical volumes count")
+        }
+        return String(localized: "\(counts.visible) of \(counts.total) mounted volumes", comment: "Mounted physical volumes count")
+    }
+
+    private var summaryText: String {
+        String(localized: "\(diskCountText) and \(mountedCountText)",
+               comment: "Disk and mounted volume table summary")
+    }
+
+    private var filesystemsNote: String {
+        String(localized: "Volumes counts mounted volumes in the disk inventory; the Filesystems tab also lists network, virtual and synthetic mounts.",
+               comment: "Explanation for volume count difference")
     }
 
     var body: some View {
+        VStack(spacing: 8) {
+            header
+            table
+        }
+        .padding(6)
+        .background {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [diskTint.opacity(0.07),
+                                     softTeal.opacity(0.035),
+                                     .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [diskTint.opacity(0.26),
+                                 softTeal.opacity(0.18),
+                                 Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing),
+                    lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .accessibilityLabel("Physical disks")
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            TextField("Filter disks", text: search)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 220)
+            Text(summaryText)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .help(filesystemsNote)
+            Spacer(minLength: 8)
+        }
+    }
+
+    private var table: some View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn("#", value: \.numberSortValue) { row in
                 Text("\(row.number)")
@@ -131,32 +258,6 @@ struct DiskDeviceTable: View {
                 DiskDeviceContextMenu(disk: row.disk)
             }
         }
-        .background {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                        .fill(LinearGradient(
-                            colors: [diskTint.opacity(0.07),
-                                     softTeal.opacity(0.035),
-                                     .clear],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing))
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: KBTheme.smallRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [diskTint.opacity(0.26),
-                                 softTeal.opacity(0.18),
-                                 Color.white.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing),
-                    lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
-        .accessibilityLabel("Physical disks")
     }
 }
 

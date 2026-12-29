@@ -1,8 +1,8 @@
 import SwiftUI
 import KancerberoCore
 
-/// Shared header above the Volumes tree and detail cards: the disk name and
-/// every informational chip, shown once instead of in both cards.
+/// Shared header above the Volumes tree: the active disk's capacity, usage
+/// and component counts as a discreet single line of text.
 struct DiskVolumesHeader: View {
     let disk: KBDiskItem
     let capacityText: String
@@ -13,45 +13,33 @@ struct DiskVolumesHeader: View {
         DiskComponentCount.counts(for: disk)
     }
 
-    private var tint: Color { AppSection.disk.tint }
+    private var segments: [String] {
+        var result: [String] = [
+            String(localized: "Capacity \(capacityText)", comment: "Disk header summary"),
+            String(localized: "Used \(usedText)", comment: "Disk header summary"),
+            String(localized: "Free \(freeText)", comment: "Disk header summary")
+        ]
+        for count in counts {
+            result.append("\(count.value) \(count.label)")
+        }
+        return result
+    }
+
+    private var summary: String {
+        segments.joined(separator: " · ")
+    }
 
     var body: some View {
-        chips
-            .accessibilityElement(children: .combine)
+        Text(verbatim: summary)
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .help(segments.joined(separator: "\n"))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(segments.joined(separator: ", "))
     }
-
-    private var chips: some View {
-        HStack(spacing: 6) {
-            DiskHeaderChip(icon: "internaldrive", label: String(localized: "Capacity", comment: "Disk header chip"),
-                           value: capacityText,
-                           tint: DiskHeaderChip.capacityTint,
-                           emphasized: true, help: String(localized: "Disk capacity", comment: "Disk header chip help"))
-            DiskHeaderChip(icon: "chart.bar.fill", label: String(localized: "Used", comment: "Disk header chip"),
-                           value: usedText, tint: Self.usedTint,
-                           help: String(localized: "Used space", comment: "Disk header chip help"))
-            DiskHeaderChip(icon: "circle.dashed", label: String(localized: "Free", comment: "Disk header chip"),
-                           value: freeText, tint: Self.freeTint,
-                           help: String(localized: "Free space", comment: "Disk header chip help"))
-            if !counts.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(counts) { count in
-                        DiskHeaderChip(icon: count.icon,
-                                       label: count.label.capitalized,
-                                       value: "\(count.value)",
-                                       tint: count.tint,
-                                       help: "\(count.value) \(count.label)")
-                    }
-                }
-                .padding(.leading, 4)
-            }
-        }
-        .fixedSize()
-    }
-
-    private static let usedTint = Color(.sRGB, red: 0.94, green: 0.56,
-                                        blue: 0.18, opacity: 1)
-    private static let freeTint = Color(.sRGB, red: 0.20, green: 0.70,
-                                        blue: 0.62, opacity: 1)
 }
 
 /// Partitions, containers and volumes under the disk shown in the header.
@@ -59,8 +47,6 @@ private struct DiskComponentCount: Identifiable {
     let id: String
     let value: Int
     let label: String
-    let icon: String
-    let tint: Color
 
     static func counts(for disk: KBDiskItem) -> [DiskComponentCount] {
         guard disk.kind == .physicalDisk
@@ -94,23 +80,17 @@ private struct DiskComponentCount: Identifiable {
         if partitions > 0 {
             result.append(DiskComponentCount(
                 id: "partitions", value: partitions,
-                label: partitions == 1 ? "partition" : "partitions",
-                icon: "square.split.2x1",
-                tint: Color(red: 0.55, green: 0.45, blue: 0.92)))
+                label: partitions == 1 ? "partition" : "partitions"))
         }
         if containers > 0 {
             result.append(DiskComponentCount(
                 id: "containers", value: containers,
-                label: containers == 1 ? "container" : "containers",
-                icon: "square.stack.3d.up",
-                tint: Color(red: 0.16, green: 0.62, blue: 0.94)))
+                label: containers == 1 ? "container" : "containers"))
         }
         if volumes > 0 {
             result.append(DiskComponentCount(
                 id: "volumes", value: volumes,
-                label: volumes == 1 ? "volume" : "volumes",
-                icon: "externaldrive.fill",
-                tint: Color(red: 0.20, green: 0.70, blue: 0.62)))
+                label: volumes == 1 ? "volume" : "volumes"))
         }
         return result
     }

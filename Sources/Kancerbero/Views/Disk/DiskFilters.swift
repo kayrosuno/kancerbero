@@ -70,6 +70,8 @@ enum DiskVolumesSplit {
     /// to its rows before scrolling is needed.
     static let diskTableHeaderHeight: CGFloat = 28
     static let diskTableRowHeight: CGFloat = 24
+    /// Filter row, spacing and card padding above and around the disk table.
+    static let diskTableChromeHeight: CGFloat = 42
     /// With many disks the table never takes more than half the available
     /// height, leaving the rest for the panels below.
     static let diskTableMaxFraction: CGFloat = 0.5
@@ -98,7 +100,7 @@ enum DiskVolumesSplit {
     static func fittedDiskTableHeight(diskCount: Int,
                                       availableHeight: CGFloat) -> CGFloat {
         guard availableHeight > 0 else { return 0 }
-        let rows = diskTableHeaderHeight
+        let rows = diskTableChromeHeight + diskTableHeaderHeight
             + CGFloat(max(diskCount, 1)) * diskTableRowHeight
         let cap = max(diskTableMinimumHeight,
                       availableHeight * diskTableMaxFraction)

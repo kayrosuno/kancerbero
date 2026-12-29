@@ -335,6 +335,8 @@ struct DiskUIState: Equatable {
     /// the divider stores an explicit height. The panels below take the
     /// remainder, clamped by DiskVolumesSplit.
     var volumesDiskTableHeight: CGFloat?
+    /// Session-only filter text for the Volumes physical-disks table.
+    var volumesDiskSearch = ""
     /// Detail card maximized over the Volumes area.
     var maximizedVolumesPanel: DiskVolumesPanel?
     var analyzerFocus: DiskAnalyzerFocus = .scanned

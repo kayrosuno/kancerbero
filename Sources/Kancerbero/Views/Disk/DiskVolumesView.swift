@@ -230,19 +230,17 @@ struct DiskVolumesView: View {
         .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
-    /// Left panel title with the active disk's informational chips.
+    /// Left panel title with the active disk's summary line.
     private func treeControlStrip(isMaximized: Bool,
                                   active: KBDiskItem?) -> some View {
         HStack(spacing: 8) {
             if let active {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    DiskVolumesHeader(
-                        disk: active,
-                        capacityText: treeCapacityText(active),
-                        usedText: treeUsedText(active),
-                        freeText: treeFreeText(active))
-                }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                DiskVolumesHeader(
+                    disk: active,
+                    capacityText: treeCapacityText(active),
+                    usedText: treeUsedText(active),
+                    freeText: treeFreeText(active))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 0)
             DiskExpandButton(isMaximized: isMaximized, subject: "Volumes panel") {

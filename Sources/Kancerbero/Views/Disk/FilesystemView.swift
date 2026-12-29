@@ -77,18 +77,26 @@ struct FilesystemView: View {
         }
     }
 
+    private var mountedCountHelp: String {
+        String(localized: "Every mounted filesystem in the system mount table, including network, virtual and synthetic mounts. The Volumes tab only counts mounted volumes from the disk inventory.",
+               comment: "Explanation for mounted filesystem count")
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             TextField("Filter filesystems", text: $search)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 210)
 
-            Text("\(rows.count) of \(filesystems.count)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .frame(width: 80, alignment: .leading)
+            HStack(spacing: 4) {
+                Text("\(rows.count) of \(filesystems.count)")
+                    .monospacedDigit()
+                Text("filesystems mounted including network, virtual and synthetic mounts")
+                    .help(mountedCountHelp)
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
             Spacer().frame(width: 4)
 
             Spacer(minLength: 8)

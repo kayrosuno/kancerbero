@@ -47,37 +47,6 @@ struct DiskView: View {
             HStack(spacing: 12) {
                 PillTabBar(selection: $tab, selectionAnimation: pillAnimation)
 
-                if tab == .volumes, let inventory = disk.inventory {
-                    SectionStatsStrip(
-                        accent: AppSection.disk.tint,
-                        stats: [
-                            SectionStat(id: "disks",
-                                        value: inventory.items.count,
-                                        title: "Disks",
-                                        systemImage: "internaldrive.fill",
-                                        tint: AppSection.disk.tint),
-                            SectionStat(id: "mounted",
-                                        value: inventory.mountedVolumes.count,
-                                        title: "Physical volumes",
-                                        systemImage: "externaldrive.fill",
-                                        tint: Color(red: 0.20, green: 0.70, blue: 0.62))
-                        ]
-                    )
-                    .transition(.opacity)
-                } else if tab == .filesystems {
-                    SectionStatsStrip(
-                        accent: AppSection.disk.tint,
-                        stats: [
-                            SectionStat(id: "mounted",
-                                        value: disk.filesystemSnapshot?.filesystems.count ?? 0,
-                                        title: "Filesystems mounted",
-                                        systemImage: "externaldrive.fill",
-                                        tint: Color(red: 0.20, green: 0.70, blue: 0.62))
-                        ]
-                    )
-                    .transition(.opacity)
-                }
-
                 Spacer()
                 if let label = contextLabel {
                     Text(label)
