@@ -6,6 +6,26 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Kancerbero</title>
         <item>
+            <title>0.6.2612300052</title>
+            <pubDate>Wed, 30 Dec 2026 01:53:48 +0100</pubDate>
+            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v0.6.2612300052</link>
+            <sparkle:version>2612300052</sparkle:version>
+            <sparkle:shortVersionString>0.6.2612300052</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.6.2612300052/Kancerbero-0.6.2612300052.zip" length="14336423" type="application/octet-stream" sparkle:edSignature="R2yZeDzXvp7NFCZrKYOIi+hxAgeaMqoIl+h7Rpb96IOdu+L+UeUBeXQZxKEqIz98BzMHZu+d0PeF5TRrW+8cAQ=="/>
+        </item>
+        <item>
+            <title>0.6.2612300047</title>
+            <pubDate>Wed, 30 Dec 2026 01:49:16 +0100</pubDate>
+            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v0.6.2612300052</link>
+            <sparkle:version>2612300047</sparkle:version>
+            <sparkle:shortVersionString>0.6.2612300047</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.6.2612300052/Kancerbero-0.6.2612300047.zip" length="14336405" type="application/octet-stream" sparkle:edSignature="8H980ZkZ0FCIMgOk3pQkP8/c0RG7zTLhD+BPDMCbesBmbsg4ePw6Ejr8934cpJ0cjCLhY++bxwb9o2Swp+wdDg=="/>
+        </item>
+        <item>
             <title>0.5.2612281105</title>
             <pubDate>Mon, 28 Dec 2026 12:06:52 +0100</pubDate>
             <link>https://github.com/kayrosuno/kancerbero/releases/tag/v0.5.2612281105</link>
@@ -13,31 +33,11 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.5.2612281105</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.5.2612281105/Kancerbero-0.5.2612281105.zip" length="14117022" type="application/octet-stream" sparkle:edSignature="7xHK2ximTZnO9KI83CdziXfQCaHfCl7K+Jny/pi0Ax0YzIFVLPKHcKdrfrOcs+D+kn+GgD06w3Eg6xpGTBe9Dg=="/>
-        </item>
-        <item>
-            <title>0.5.2612212328</title>
-            <pubDate>Tue, 22 Dec 2026 00:29:47 +0100</pubDate>
-            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v0.5.2612212328</link>
-            <sparkle:version>2612212328</sparkle:version>
-            <sparkle:shortVersionString>0.5.2612212328</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.5.2612281105/Kancerbero-0.5.2612212328.zip" length="14041828" type="application/octet-stream" sparkle:edSignature="VGF8Ug4oZKdBjMsjog1GkPKM/cdbeHTYR+3ppPbf/+o528rkLdFOEbkD7Q/DMe5kHCc7y9HaQoaF9nMoty/6AQ=="/>
-        </item>
-        <item>
-            <title>0.4.2612081820</title>
-            <pubDate>Tue, 08 Dec 2026 19:21:15 +0100</pubDate>
-            <link>https://github.com/kayrosuno/kancerbero/releases/tag/v0.4.2612081820</link>
-            <sparkle:version>2612081820</sparkle:version>
-            <sparkle:shortVersionString>0.4.2612081820</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.4.2612081820/Kancerbero-0.4.2612081820.zip" length="10074578" type="application/octet-stream" sparkle:edSignature="MG/iUT1SSsouAdHcXHO7SYp9n7KjiesIINC/BYWu4IrW0SB3rAtG8W0oex0bZyflbJaf81SJqV7SGDnPB6OlDg=="/>
+            <enclosure url="https://github.com/kayrosuno/kancerbero/releases/download/v0.6.2612300052/Kancerbero-0.5.2612281105.zip" length="14117022" type="application/octet-stream" sparkle:edSignature="7xHK2ximTZnO9KI83CdziXfQCaHfCl7K+Jny/pi0Ax0YzIFVLPKHcKdrfrOcs+D+kn+GgD06w3Eg6xpGTBe9Dg=="/>
         </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: tvZPeRSdqJHpaHPjy++sFcHMNDei+9+Cn+TXE5pW8gUR4F51+QS8Vrw9lYjrprUCQffTENaVRvl5/aTwyBX5CQ==
+edSignature: QmX38dyo+UA4yPh787NyNxJY1qw3+MDIWCT1zjHJ+Hbwi3KImRpCg3lUtx52/Oyqx+LkB5YPy7UPGlDqhHuZDw==
 length: 2909
 -->
